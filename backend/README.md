@@ -308,6 +308,8 @@ the production registry. No whole-product V&V pass is implied.
 Production is the Render service at `https://billington-api.onrender.com`; `GET /health`
 reports the deployed commit. Publication is owned by the
 [managed delivery gate](../ops/ci/README.md); this README gives no manual deploy command.
+Railway was tried and abandoned in 2026; [roadmap.md](roadmap.md) is a labeled historical
+record, not operating instructions.
 
 Database vendor, backups and alerting are unverified (`FEAT-1793644501`).
 

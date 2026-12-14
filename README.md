@@ -197,6 +197,8 @@ removed on purpose (PR #149). See the [privacy inventory](docs/privacy.md).
 - [Backend API Reference](docs/backend-api.md) — Full endpoint documentation
 - [Privacy](docs/privacy.md) — What Billington stores and sends to service providers
 - [App Store privacy label answers](docs/app-privacy-label.md) — Prepared, not submitted
+- [Roadmap](backend/roadmap.md) — Historical phase plan, not an operating guide
+- [Market Analysis](docs/market-analysis.md) — Historical origin story and 2025 assumptions
 
 ## License
 
