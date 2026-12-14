@@ -86,10 +86,11 @@ export default async function TabPage({
         ),
     ).values(),
   );
-  // De-duplication keeps first-seen order, so this is the first Venmo method.
   const venmoId =
-    paymentMethods.find((pm) => pm.name?.toLowerCase().includes("venmo"))
-      ?.identifier || null;
+    tab.bills
+      .flatMap((b) => b.payment_methods || [])
+      .find((pm) => pm.name?.toLowerCase().includes("venmo"))?.identifier ||
+    null;
 
   const sidebar = (
     <>
