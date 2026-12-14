@@ -18,6 +18,12 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 
+function stubFetch(response: unknown = { ok: true, json: async () => ({}) }) {
+  const mockFetch = vi.fn().mockResolvedValue(response);
+  vi.stubGlobal("fetch", mockFetch);
+  return mockFetch;
+}
+
 function makeShare(
   person_name: string,
   total: number,
@@ -366,65 +372,33 @@ describe("computeTabPersonTotals", () => {
     expect(result).toEqual([]);
   });
 
-  it("all_paid is true when all shares for a person are paid", () => {
-    const tab = makeTab([
-      makeBill({
-        id: 1,
-        name: "Dinner",
-        subtotal: 50,
-        total: 50,
-        person_shares: [makeShare("Alice", 50, { paid: true })],
-      }),
-      makeBill({
-        id: 2,
-        name: "Lunch",
-        subtotal: 50,
-        total: 50,
-        date: "2025-01-02",
-        person_shares: [makeShare("Alice", 50, { paid: true })],
-      }),
-    ]);
+  it.each([
+    [
+      "all_paid is true when all shares for a person are paid",
+      [true, true],
+      true,
+    ],
+    [
+      "all_paid is false when any share for a person is unpaid",
+      [true, false],
+      false,
+    ],
+    ["all_paid is false when no shares are paid", [false], false],
+  ] as const)("%s", (_name, paid, allPaid) => {
+    const tab = makeTab(
+      paid.map((sharePaid, index) =>
+        makeBill({
+          id: index + 1,
+          name: index ? "Lunch" : "Dinner",
+          subtotal: 50,
+          total: 50,
+          ...(index ? { date: "2025-01-02" } : {}),
+          person_shares: [makeShare("Alice", 50, { paid: sharePaid })],
+        }),
+      ),
+    );
 
-    const result = availableTotals(tab);
-    expect(result[0].all_paid).toBe(true);
-  });
-
-  it("all_paid is false when any share for a person is unpaid", () => {
-    const tab = makeTab([
-      makeBill({
-        id: 1,
-        name: "Dinner",
-        subtotal: 50,
-        total: 50,
-        person_shares: [makeShare("Alice", 50, { paid: true })],
-      }),
-      makeBill({
-        id: 2,
-        name: "Lunch",
-        subtotal: 50,
-        total: 50,
-        date: "2025-01-02",
-        person_shares: [makeShare("Alice", 50, { paid: false })],
-      }),
-    ]);
-
-    const result = availableTotals(tab);
-    expect(result[0].all_paid).toBe(false);
-  });
-
-  it("all_paid is false when no shares are paid", () => {
-    const tab = makeTab([
-      makeBill({
-        id: 1,
-        name: "Dinner",
-        subtotal: 50,
-        total: 50,
-        person_shares: [makeShare("Alice", 50)],
-      }),
-    ]);
-
-    const result = availableTotals(tab);
-    expect(result[0].all_paid).toBe(false);
+    expect(availableTotals(tab)[0].all_paid).toBe(allPaid);
   });
 });
 
@@ -432,13 +406,10 @@ describe("computeTabPersonTotals", () => {
 
 describe("getBill", () => {
   it("throws on 403", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: "token mismatch" }), {
-          status: 403,
-        }),
-      ),
+    stubFetch(
+      new Response(JSON.stringify({ error: "token mismatch" }), {
+        status: 403,
+      }),
     );
 
     await expect(getBill("1", "bad-token")).rejects.toThrow(
@@ -447,10 +418,7 @@ describe("getBill", () => {
   });
 
   it("throws on 404", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 404 }),
-    );
+    stubFetch({ ok: false, status: 404 });
 
     await expect(getBill("999", "token")).rejects.toThrow("Resource not found");
   });
@@ -470,14 +438,11 @@ describe("getBill", () => {
       person_shares: [],
     };
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(mockBill),
-      }),
-    );
+    stubFetch({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockBill),
+    });
 
     const result = await getBill("1", "valid-token");
     expect(result).toEqual(mockBill);
@@ -486,16 +451,10 @@ describe("getBill", () => {
 
 describe("getTab", () => {
   it("throws on 500", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify({ error: "an internal error occurred" }),
-            { status: 500 },
-          ),
-        ),
+    stubFetch(
+      new Response(JSON.stringify({ error: "an internal error occurred" }), {
+        status: 500,
+      }),
     );
 
     await expect(getTab("1", "token")).rejects.toThrow("Service unavailable");
@@ -515,11 +474,10 @@ describe("tab collections", () => {
             accounting_currency: "USD",
           }
         : [{ id: 1 }];
-    const mockFetch = vi.fn().mockResolvedValue({
+    const mockFetch = stubFetch({
       ok: true,
       json: () => Promise.resolve(data),
     });
-    vi.stubGlobal("fetch", mockFetch);
 
     await expect(get("7", "token")).resolves.toEqual(data);
     expect(mockFetch).toHaveBeenCalledWith(
@@ -537,10 +495,7 @@ describe("tab collections", () => {
   it.each([getSettlementHistory, getTabMembers])(
     "propagates unavailable collections without fabricating an empty list",
     async (get) => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue({ ok: false, status: 500 }),
-      );
+      stubFetch({ ok: false, status: 500 });
 
       await expect(get("7", "token")).rejects.toThrow("Service unavailable");
     },
@@ -549,10 +504,10 @@ describe("tab collections", () => {
 
 describe("updatePersonSharePaid", () => {
   it("sends PATCH with correct body", async () => {
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
-    vi.stubGlobal("fetch", mockFetch);
+    const mockFetch = stubFetch({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
 
     await updatePersonSharePaid(1, 5, true, "test-token");
 
@@ -566,10 +521,7 @@ describe("updatePersonSharePaid", () => {
   });
 
   it("throws on failure", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 500 }),
-    );
+    stubFetch({ ok: false, status: 500 });
 
     await expect(updatePersonSharePaid(1, 5, true, "token")).rejects.toThrow();
   });
@@ -577,10 +529,10 @@ describe("updatePersonSharePaid", () => {
 
 describe("updateTabPersonSharePaid", () => {
   it("sends the paid change with both tab and member credentials", async () => {
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
-    vi.stubGlobal("fetch", mockFetch);
+    const mockFetch = stubFetch({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
 
     await updateTabPersonSharePaid(
       "1",
@@ -607,10 +559,10 @@ describe("updateTabPersonSharePaid", () => {
 
 describe("updateTabBillItemAssignmentsBatch", () => {
   it("uses the authorized tab bill batch route", async () => {
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
-    vi.stubGlobal("fetch", mockFetch);
+    const mockFetch = stubFetch({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
     const updates = [
       {
         item_id: 159,
@@ -644,10 +596,7 @@ describe("updateTabBillItemAssignmentsBatch", () => {
   });
 
   it("treats a removed item as a stale selection", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ status: 404, ok: false }),
-    );
+    stubFetch({ status: 404, ok: false });
     await expect(
       updateTabBillItemAssignmentsBatch(
         "19",
@@ -664,11 +613,7 @@ describe("updateTabBillItemAssignmentsBatch", () => {
 describe("updateLazyBillItemAssignmentsBatch", () => {
   it("saves all changed items in one request and returns the updated bill", async () => {
     const bill = makeBill({ id: 27 });
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => bill,
-    });
-    vi.stubGlobal("fetch", mockFetch);
+    const mockFetch = stubFetch({ ok: true, json: async () => bill });
     const updates = [
       {
         item_id: 159,
@@ -698,10 +643,7 @@ describe("updateLazyBillItemAssignmentsBatch", () => {
   });
 
   it("treats a removed item as a stale selection", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ status: 404, ok: false }),
-    );
+    stubFetch({ status: 404, ok: false });
     await expect(
       updateLazyBillItemAssignmentsBatch(27, [], "bill-token", 0),
     ).rejects.toThrow("Resource not found");
@@ -717,11 +659,7 @@ describe("joinTab", () => {
       display_name: "Alex",
       member_token: "member-token",
     };
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => member,
-    });
-    vi.stubGlobal("fetch", mockFetch);
+    const mockFetch = stubFetch({ ok: true, json: async () => member });
 
     await expect(joinTab("19", "trip-token", "Alex")).resolves.toEqual(member);
     expect(mockFetch).toHaveBeenCalledWith(
