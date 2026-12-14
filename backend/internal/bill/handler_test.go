@@ -1,7 +1,6 @@
 package bill
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +13,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// serveJSON sends one request through router: a non-empty body is sent as JSON
+// and a non-empty token as a bearer credential.
+func serveJSON(router http.Handler, method, path, body, token string) *httptest.ResponseRecorder {
+	var request *http.Request
+	if body == "" {
+		request = httptest.NewRequest(method, path, nil)
+	} else {
+		request = httptest.NewRequest(method, path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	return response
+}
+
 func TestCreateBill_ReturnsExplicitUnavailableAndDoesNotPersist(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	repo := newMockRepo()
@@ -21,11 +38,7 @@ func TestCreateBill_ReturnsExplicitUnavailableAndDoesNotPersist(t *testing.T) {
 	router := gin.New()
 	router.POST("/api/bills", handler.CreateBill)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/bills", bytes.NewBufferString(`{"name":"Cafe","subtotal":100,"total":100,"currency_code":"EUR"}`))
-	req.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, req)
-
+	response := serveJSON(router, http.MethodPost, "/api/bills", `{"name":"Cafe","subtotal":100,"total":100,"currency_code":"EUR"}`, "")
 	if response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d: %s", response.Code, response.Body.String())
 	}
@@ -41,11 +54,7 @@ func TestCreateBill_ReturnsAuthoritativeUSDAudit(t *testing.T) {
 	router := gin.New()
 	router.POST("/api/bills", handler.CreateBill)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/bills", bytes.NewBufferString(`{"name":"Cafe","subtotal":42.37,"total":42.37}`))
-	req.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, req)
-
+	response := serveJSON(router, http.MethodPost, "/api/bills", `{"name":"Cafe","subtotal":42.37,"total":42.37}`, "")
 	if response.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", response.Code, response.Body.String())
 	}
@@ -56,6 +65,10 @@ func TestCreateBill_ReturnsAuthoritativeUSDAudit(t *testing.T) {
 	if body["currency_code"] != "USD" || body["usd_exchange_rate"] != float64(1) || body["usd_total"] != 42.37 {
 		t.Fatalf("unexpected audit response: %#v", body)
 	}
+	// Legacy USD input persists the stable identity conversion.
+	if b := repo.bills[1]; b == nil || b.CurrencyCode != "USD" || b.USDExchangeRate != 1 || b.USDTotal != 42.37 {
+		t.Fatalf("unexpected USD defaults: %+v", b)
+	}
 }
 
 func TestGetExchangeRate_RejectsUnsupportedCurrencyBeforeProvider(t *testing.T) {
@@ -65,9 +78,7 @@ func TestGetExchangeRate_RejectsUnsupportedCurrencyBeforeProvider(t *testing.T) 
 	router := gin.New()
 	router.GET("/api/exchange-rates/:currency", handler.GetExchangeRate)
 
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/exchange-rates/ZZZ", nil))
-
+	response := serveJSON(router, http.MethodGet, "/api/exchange-rates/ZZZ", "", "")
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", response.Code, response.Body.String())
 	}
@@ -84,10 +95,7 @@ func TestUpdateLazyItemAssignmentsRequiresLazyBillAndValidToken(t *testing.T) {
 	router.POST("/api/bills", handler.CreateBill)
 	router.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
 
-	create := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/bills", bytes.NewBufferString(`{"name":"Cafe","subtotal":20,"total":20,"lazy_mode":true}`))
-	request.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(create, request)
+	create := serveJSON(router, http.MethodPost, "/api/bills", `{"name":"Cafe","subtotal":20,"total":20,"lazy_mode":true}`, "")
 	if create.Code != http.StatusCreated {
 		t.Fatalf("expected bill creation, got %d: %s", create.Code, create.Body.String())
 	}
@@ -97,12 +105,9 @@ func TestUpdateLazyItemAssignmentsRequiresLazyBillAndValidToken(t *testing.T) {
 	}
 	id := int(created["bill_id"].(float64))
 	token := created["access_token"].(string)
+	path := fmt.Sprintf("/api/bills/%d/items/7/assignments", id)
 
-	patchReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%d/items/7/assignments", id), bytes.NewBufferString(`{"assignments":[{"person_name":"Alex","percentage":100}]}`))
-	patchReq.Header.Set("Content-Type", "application/json")
-	patchReq.Header.Set("Authorization", "Bearer "+token)
-	patchRes := httptest.NewRecorder()
-	router.ServeHTTP(patchRes, patchReq)
+	patchRes := serveJSON(router, http.MethodPatch, path, `{"assignments":[{"person_name":"Alex","percentage":100}]}`, token)
 	if patchRes.Code != http.StatusOK {
 		t.Fatalf("expected assignment success, got %d: %s", patchRes.Code, patchRes.Body.String())
 	}
@@ -110,20 +115,11 @@ func TestUpdateLazyItemAssignmentsRequiresLazyBillAndValidToken(t *testing.T) {
 		t.Fatalf("unexpected assignment write: %#v", repo.updatedItems)
 	}
 
-	invalidReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%d/items/7/assignments", id), bytes.NewBufferString(`{"assignments":[{"person_name":"Alex","percentage":101}]}`))
-	invalidReq.Header.Set("Content-Type", "application/json")
-	invalidReq.Header.Set("Authorization", "Bearer "+token)
-	invalidRes := httptest.NewRecorder()
-	router.ServeHTTP(invalidRes, invalidReq)
-	if invalidRes.Code != http.StatusBadRequest {
+	if invalidRes := serveJSON(router, http.MethodPatch, path, `{"assignments":[{"person_name":"Alex","percentage":101}]}`, token); invalidRes.Code != http.StatusBadRequest {
 		t.Fatalf("expected invalid split to be rejected, got %d", invalidRes.Code)
 	}
 
-	unauthorizedReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%d/items/7/assignments", id), bytes.NewBufferString(`{"assignments":[]}`))
-	unauthorizedReq.Header.Set("Content-Type", "application/json")
-	unauthorizedRes := httptest.NewRecorder()
-	router.ServeHTTP(unauthorizedRes, unauthorizedReq)
-	if unauthorizedRes.Code != http.StatusForbidden {
+	if unauthorizedRes := serveJSON(router, http.MethodPatch, path, `{"assignments":[]}`, ""); unauthorizedRes.Code != http.StatusForbidden {
 		t.Fatalf("expected invalid token rejection, got %d", unauthorizedRes.Code)
 	}
 }
@@ -136,19 +132,12 @@ func TestUpdateLazyItemAssignmentsRejectsNonLazyBill(t *testing.T) {
 	router.POST("/api/bills", handler.CreateBill)
 	router.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
 
-	create := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/bills", bytes.NewBufferString(`{"name":"Cafe","subtotal":20,"total":20}`))
-	request.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(create, request)
+	create := serveJSON(router, http.MethodPost, "/api/bills", `{"name":"Cafe","subtotal":20,"total":20}`, "")
 	var created map[string]any
 	if err := json.Unmarshal(create.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	patchReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%v/items/7/assignments", created["bill_id"]), bytes.NewBufferString(`{"assignments":[]}`))
-	patchReq.Header.Set("Content-Type", "application/json")
-	patchReq.Header.Set("Authorization", "Bearer "+created["access_token"].(string))
-	patchRes := httptest.NewRecorder()
-	router.ServeHTTP(patchRes, patchReq)
+	patchRes := serveJSON(router, http.MethodPatch, fmt.Sprintf("/api/bills/%v/items/7/assignments", created["bill_id"]), `{"assignments":[]}`, created["access_token"].(string))
 	if patchRes.Code != http.StatusBadRequest {
 		t.Fatalf("expected non-lazy bill rejection, got %d", patchRes.Code)
 	}
@@ -166,15 +155,11 @@ func TestUpdateLazyItemAssignmentsBatchValidatesAndReturnsBill(t *testing.T) {
 	handler := NewBillHandler(NewBillService(repo, &fakeExchangeRateProvider{}))
 	router := gin.New()
 	router.PATCH("/api/bills/:id/assignments", handler.UpdateLazyItemAssignmentsBatch)
-	request := httptest.NewRequest(http.MethodPatch, "/api/bills/33/assignments", bytes.NewBufferString(`{"updates":[{"item_id":8,"expected_updated_at":"2026-10-12T20:00:00Z","assignments":[{"person_name":"Alex","percentage":100}]},{"item_id":9,"expected_updated_at":"2026-10-12T20:00:00Z","assignments":[{"person_name":"Alex","percentage":100}]}]}`))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Authorization", "Bearer secret")
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, request)
+	response := serveJSON(router, http.MethodPatch, "/api/bills/33/assignments", `{"updates":[{"item_id":8,"expected_updated_at":"2026-10-12T20:00:00Z","assignments":[{"person_name":"Alex","percentage":100}]},{"item_id":9,"expected_updated_at":"2026-10-12T20:00:00Z","assignments":[{"person_name":"Alex","percentage":100}]}]}`, "secret")
 	if response.Code != http.StatusOK {
 		t.Fatalf("expected batch success, got %d: %s", response.Code, response.Body.String())
 	}
-	if len(repo.updatedBatch) != 2 || repo.updatedBatch[0].ItemID != 8 || repo.updatedBatch[1].ItemID != 9 {
+	if repo.updatedBillID != 33 || len(repo.updatedBatch) != 2 || repo.updatedBatch[0].ItemID != 8 || repo.updatedBatch[1].ItemID != 9 {
 		t.Fatalf("unexpected batch updates: %#v", repo.updatedBatch)
 	}
 	if strings.Contains(response.Body.String(), "secret") {
@@ -183,11 +168,7 @@ func TestUpdateLazyItemAssignmentsBatchValidatesAndReturnsBill(t *testing.T) {
 
 	// The mock returns the stored pointer; a real GetBill call loads a fresh row.
 	repo.bills[33].AccessToken = "secret"
-	duplicate := httptest.NewRequest(http.MethodPatch, "/api/bills/33/assignments", bytes.NewBufferString(`{"updates":[{"item_id":8,"assignments":[]},{"item_id":8,"assignments":[]}]}`))
-	duplicate.Header.Set("Content-Type", "application/json")
-	duplicate.Header.Set("Authorization", "Bearer secret")
-	duplicateResponse := httptest.NewRecorder()
-	router.ServeHTTP(duplicateResponse, duplicate)
+	duplicateResponse := serveJSON(router, http.MethodPatch, "/api/bills/33/assignments", `{"updates":[{"item_id":8,"assignments":[]},{"item_id":8,"assignments":[]}]}`, "secret")
 	if duplicateResponse.Code != http.StatusBadRequest {
 		t.Fatalf("expected duplicate item update rejection, got %d", duplicateResponse.Code)
 	}
@@ -213,10 +194,7 @@ func TestTripTokenCanOpenAttachedBillReadOnly(t *testing.T) {
 	router.GET("/api/bills/:id", handler.GetBill)
 	router.PATCH("/api/bills/:id/shares/:shareId", handler.UpdatePersonSharePaid)
 
-	getReq := httptest.NewRequest(http.MethodGet, "/api/bills/27", nil)
-	getReq.Header.Set("Authorization", "Bearer trip-secret")
-	getRes := httptest.NewRecorder()
-	router.ServeHTTP(getRes, getReq)
+	getRes := serveJSON(router, http.MethodGet, "/api/bills/27", "", "trip-secret")
 	if getRes.Code != http.StatusOK {
 		t.Fatalf("expected trip token bill view, got %d: %s", getRes.Code, getRes.Body.String())
 	}
@@ -224,12 +202,7 @@ func TestTripTokenCanOpenAttachedBillReadOnly(t *testing.T) {
 		t.Fatal("bill access token was exposed in bill response")
 	}
 
-	patchReq := httptest.NewRequest(http.MethodPatch, "/api/bills/27/shares/159", bytes.NewBufferString(`{"paid":true}`))
-	patchReq.Header.Set("Content-Type", "application/json")
-	patchReq.Header.Set("Authorization", "Bearer trip-secret")
-	patchRes := httptest.NewRecorder()
-	router.ServeHTTP(patchRes, patchReq)
-	if patchRes.Code != http.StatusForbidden {
+	if patchRes := serveJSON(router, http.MethodPatch, "/api/bills/27/shares/159", `{"paid":true}`, "trip-secret"); patchRes.Code != http.StatusForbidden {
 		t.Fatalf("expected trip token to be read-only, got %d", patchRes.Code)
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"backend/pkg/models"
 	"fmt"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"strings"
 	"testing"
 )
@@ -170,11 +169,6 @@ func Revision(t testing.TB, db *gorm.DB, billID uint) *int64 {
 	}
 	return &row.IdentityRevision
 }
-func Assignment(t testing.TB, db *gorm.DB, billID uint, label string, percentage float64) models.ItemAssignment {
-	t.Helper()
-	p := Participant(t, db, billID, label)
-	return models.ItemAssignment{ParticipantID: &p.ID, Percentage: percentage}
-}
 func Bind(t testing.TB, db *gorm.DB, billID, participantID, memberID, actorID uint) {
 	t.Helper()
 	check(t, db)
@@ -210,14 +204,6 @@ func Bind(t testing.TB, db *gorm.DB, billID, participantID, memberID, actorID ui
 		return tx.Model(&models.Bill{}).Where("id = ?", billID).UpdateColumn("identity_revision", result).Error
 	})
 	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-// Save inserts a new, explicitly scoped model without association upserts.
-func Save(t testing.TB, db *gorm.DB, v any) {
-	t.Helper()
-	if err := db.Omit(clause.Associations).Create(v).Error; err != nil {
 		t.Fatal(err)
 	}
 }

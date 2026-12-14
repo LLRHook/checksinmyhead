@@ -518,14 +518,6 @@ func deriveCreation(b *models.Bill) error {
 	return nil
 }
 
-// prepareCreation retains the complete validation seam for calculation fixtures.
-func prepareCreation(b *models.Bill) error {
-	if err := normalizeCreation(b); err != nil {
-		return err
-	}
-	return deriveCreation(b)
-}
-
 func sortedCreationKeys(names map[string]string) []string {
 	keys := make([]string, 0, len(names))
 	for key := range names {

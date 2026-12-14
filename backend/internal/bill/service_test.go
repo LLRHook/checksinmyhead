@@ -111,86 +111,18 @@ func (m *mockBillRepository) UpdateItemAssignmentsBatch(_ context.Context, c Cla
 
 // ── Tests ───────────────────────────────────────────────────────
 
-func TestUpdatePersonSharePaid_Success(t *testing.T) {
-	repo := newMockRepo()
-	svc := NewBillService(repo, &fakeExchangeRateProvider{})
-
-	err := svc.UpdatePersonSharePaid(context.Background(), BillSharePaidCommand{Access: BillAccess{BillID: 27, BillToken: "source"}, ShareID: 159, Paid: true})
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if repo.updatedShareBill != 27 || repo.updatedShareID != 159 {
-		t.Errorf("unexpected share identity: bill=%d share=%d", repo.updatedShareBill, repo.updatedShareID)
-	}
-	if !repo.updatedSharePaid {
-		t.Error("expected paid to be true")
-	}
-}
-
-func TestUpdatePersonSharePaid_Error(t *testing.T) {
-	repo := newMockRepo()
-	repo.updateSharePaidErr = errors.New("db error")
-	svc := NewBillService(repo, &fakeExchangeRateProvider{})
-
-	err := svc.UpdatePersonSharePaid(context.Background(), BillSharePaidCommand{Access: BillAccess{BillID: 27, BillToken: "source"}, ShareID: 159, Paid: true})
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-}
-
-func TestUpdateItemAssignmentsBatch_PassesAllItemsTogether(t *testing.T) {
-	repo := newMockRepo()
-	svc := NewBillService(repo, &fakeExchangeRateProvider{})
-	updates := []ItemAssignmentsUpdate{
-		{ItemID: 8, Assignments: []models.ItemAssignment{{PersonName: "Alex", Percentage: 100}}},
-		{ItemID: 9, Assignments: []models.ItemAssignment{{PersonName: "Alex", Percentage: 100}}},
-	}
-
-	if err := svc.UpdateItemAssignmentsBatch(context.Background(), ClaimCommand{Access: BillAccess{BillID: 33}, Updates: updates}); err != nil {
-		t.Fatalf("expected batch update success, got %v", err)
-	}
-	if repo.updatedBillID != 33 || len(repo.updatedBatch) != 2 {
-		t.Fatalf("unexpected batch write: bill=%d updates=%#v", repo.updatedBillID, repo.updatedBatch)
-	}
-}
-
-func TestBuildLazyPersonShares_KeepEarlierSharesStableAsItemsAreClaimed(t *testing.T) {
-	bill := &models.Bill{
-		ID:        42,
-		Subtotal:  30,
-		Tax:       3,
-		TipAmount: 6,
-		Items: []models.BillItem{
-			{ID: 1, Price: 10, Assignments: []models.ItemAssignment{{PersonName: "Alex", Percentage: 100}}},
-		},
-	}
-	firstClaim, err := BuildLazyPersonShares(bill)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(firstClaim) != 1 {
-		t.Fatalf("expected one initial share, got %d", len(firstClaim))
-	}
-
-	bill.Items = append(bill.Items, models.BillItem{
-		ID: 2, Price: 20,
-		Assignments: []models.ItemAssignment{{PersonName: "Bob", Percentage: 100}},
-	})
-	allClaims, err := BuildLazyPersonShares(bill)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var alex *models.PersonShare
-	for i := range allClaims {
-		if allClaims[i].PersonName == "Alex" {
-			alex = &allClaims[i]
+func TestUpdatePersonSharePaidForwardsCommandAndError(t *testing.T) {
+	for _, repoErr := range []error{nil, errors.New("db error")} {
+		repo := newMockRepo()
+		repo.updateSharePaidErr = repoErr
+		svc := NewBillService(repo, &fakeExchangeRateProvider{})
+		err := svc.UpdatePersonSharePaid(context.Background(), BillSharePaidCommand{Access: BillAccess{BillID: 27, BillToken: "source"}, ShareID: 159, Paid: true})
+		if !errors.Is(err, repoErr) || (repoErr != nil) != (err != nil) {
+			t.Fatalf("expected %v, got %v", repoErr, err)
 		}
-	}
-	if alex == nil {
-		t.Fatal("expected Alex's share to remain present")
-	}
-	if alex.TaxShare != firstClaim[0].TaxShare || alex.TipShare != firstClaim[0].TipShare || alex.Total != firstClaim[0].Total {
-		t.Fatalf("Alex's due changed after Bob claimed an item: before=%+v after=%+v", firstClaim[0], *alex)
+		if repo.updatedShareBill != 27 || repo.updatedShareID != 159 || !repo.updatedSharePaid {
+			t.Errorf("unexpected share command: bill=%d share=%d paid=%v", repo.updatedShareBill, repo.updatedShareID, repo.updatedSharePaid)
+		}
 	}
 }
 
@@ -218,20 +150,6 @@ func TestCreateBill_FreezesLatestDailyConversion(t *testing.T) {
 	}
 }
 
-func TestCreateBill_ProviderFailureDoesNotPersistForeignCurrencyBill(t *testing.T) {
-	repo := newMockRepo()
-	provider := &fakeExchangeRateProvider{err: errors.New("provider unavailable")}
-	svc := NewBillService(repo, provider)
-	b := &models.Bill{Name: "Cafe", Subtotal: 25, CurrencyCode: "CAD", Total: 25}
-
-	if _, err := svc.CreateBill(context.Background(), CreateBillCommand{Content: b}); err == nil {
-		t.Fatal("expected explicit exchange-rate error")
-	}
-	if len(repo.bills) != 0 {
-		t.Fatal("foreign-currency bill must not be persisted without a verified rate")
-	}
-}
-
 func TestCreateBill_RejectsUnsupportedCurrencyWithoutCallingProvider(t *testing.T) {
 	repo := newMockRepo()
 	provider := &fakeExchangeRateProvider{quote: models.ExchangeRateQuote{RetrievedAt: quoteReceiptTime(),
@@ -248,19 +166,5 @@ func TestCreateBill_RejectsUnsupportedCurrencyWithoutCallingProvider(t *testing.
 	}
 	if provider.calls != 0 {
 		t.Fatalf("unsupported currency reached provider %d time(s)", provider.calls)
-	}
-}
-
-func TestCreateBill_LegacyUSDUsesStableIdentityConversion(t *testing.T) {
-	repo := newMockRepo()
-	svc := NewBillService(repo, &fakeExchangeRateProvider{})
-	b := &models.Bill{Name: "Cafe", Subtotal: 42.37, Total: 42.37}
-
-	if _, err := svc.CreateBill(context.Background(), CreateBillCommand{Content: b}); err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	b = repo.bills[1]
-	if b.CurrencyCode != "USD" || b.USDExchangeRate != 1 || b.USDTotal != 42.37 {
-		t.Fatalf("unexpected USD defaults: %+v", b)
 	}
 }

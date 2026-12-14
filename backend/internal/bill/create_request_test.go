@@ -13,6 +13,14 @@ import (
 	"time"
 )
 
+// prepareCreation runs the complete creation validation seam for calculation fixtures.
+func prepareCreation(b *models.Bill) error {
+	if err := normalizeCreation(b); err != nil {
+		return err
+	}
+	return deriveCreation(b)
+}
+
 func TestCreateBillRejectsInvalidAccountingBeforeProvidersOrWrites(t *testing.T) {
 	valid := func() map[string]any {
 		return map[string]any{"name": "Positive", "subtotal": 10, "total": 10, "currency_code": "EUR"}

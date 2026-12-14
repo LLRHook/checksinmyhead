@@ -5,38 +5,20 @@ import (
 	"testing"
 )
 
-func TestBase62CharsetValidity(t *testing.T) {
-	for i := 0; i < 100; i++ {
-		token, err := GenerateSecureToken()
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		for _, c := range token {
-			if !strings.ContainsRune(base62Charset, c) {
-				t.Errorf("token %q contains invalid character %q", token, c)
-			}
-		}
-	}
-}
-
-func TestTokenLengthRange(t *testing.T) {
-	for i := 0; i < 1000; i++ {
-		token, err := GenerateSecureToken()
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(token) == 0 || len(token) > 43 {
-			t.Errorf("token length %d out of expected range [1,43]: %q", len(token), token)
-		}
-	}
-}
-
-func TestTokenUniqueness(t *testing.T) {
+func TestGenerateSecureTokenShapeAndUniqueness(t *testing.T) {
 	seen := make(map[string]struct{}, 10000)
 	for i := 0; i < 10000; i++ {
 		token, err := GenerateSecureToken()
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(token) == 0 || len(token) > 43 {
+			t.Fatalf("token length %d out of expected range [1,43]: %q", len(token), token)
+		}
+		for _, c := range token {
+			if !strings.ContainsRune(base62Charset, c) {
+				t.Fatalf("token %q contains invalid character %q", token, c)
+			}
 		}
 		if _, exists := seen[token]; exists {
 			t.Fatalf("duplicate token generated: %q", token)

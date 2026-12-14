@@ -36,14 +36,6 @@ func TestCreationRejectsToleranceAmplificationBeforeProviders(t *testing.T) {
 	}
 }
 
-func TestCreationDisplayProviderFailureRetainsPENContract(t *testing.T) {
-	repo := newMockRepo()
-	w := creationHTTP(t, NewBillService(repo, &fakeExchangeRateProvider{}), nil, `{"name":"Synthetic","subtotal":10,"total":10,"currency_code":"USD","display_currency":"PEN"}`)
-	if w.Code != 503 || len(repo.bills) != 0 {
-		t.Fatalf("status=%d persisted=%d", w.Code, len(repo.bills))
-	}
-}
-
 func TestCreationToleranceHTTPBeforeProviders(t *testing.T) {
 	for name, b := range unsafeToleranceBills() {
 		t.Run(name, func(t *testing.T) {

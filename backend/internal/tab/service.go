@@ -53,7 +53,6 @@ type TabService interface {
 	GetSettlements(uint) ([]models.TabSettlement, error)
 	UpdateSettlementPaid(context.Context, SettlementPaidCommand) error
 	JoinTab(context.Context, JoinCommand) (*models.TabMember, bool, error)
-	GetMemberByToken(string) (*models.TabMember, error)
 	GetMembers(uint) ([]models.TabMember, error)
 	DeleteMember(context.Context, LeaveCommand) error
 }
@@ -154,9 +153,6 @@ func (s *tabService) UpdateSettlementPaid(ctx context.Context, c SettlementPaidC
 }
 func (s *tabService) JoinTab(ctx context.Context, c JoinCommand) (*models.TabMember, bool, error) {
 	return s.repo.Join(ctx, c)
-}
-func (s *tabService) GetMemberByToken(token string) (*models.TabMember, error) {
-	return s.repo.GetMemberByToken(token)
 }
 func (s *tabService) GetMembers(id uint) ([]models.TabMember, error) {
 	return s.repo.GetMembersByTabID(id)
