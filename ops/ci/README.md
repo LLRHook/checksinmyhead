@@ -49,14 +49,14 @@ Ruby class/method invocation. Those record counts are not interchangeable with
 leaf-only counts. Default/tagged overlap is retained separately per row; do not
 sum them into a distinct-test claim. Go literal selections use the full report-prefixed
 runner ID when no display name exists. The tagged migration outcome family requires
-all five exact children ([scoped evidence](../../docs/reviews/2026-11-06-migration-outcomes.md));
+all five exact children ([scoped evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-06-migration-outcomes.md));
 this does not qualify the real PgSleep/rollback gate, which has its own
-[run evidence](../../docs/reviews/2026-11-09-migration-deadline.md). Assignment decoder families require
+[run evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-migration-deadline.md). Assignment decoder families require
 all70 exact child IDs in both backend and PostgreSQL report namespaces; their
 standalone receiver-sequence parent is mandatory in both rows. Snapshot canonical-row
 characterization is PostgreSQL-only. Existing-method fixtures independently declare
 the literals and reject each omitted run+terminal pair with all families retained.
-[Scoped results](../../docs/reviews/2026-11-06-assignment-snapshot.md) do not establish
+[Scoped results](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-06-assignment-snapshot.md) do not establish
 SQL fidelity, performance recovery or a full gate. File/literal families do not statically infer
 all expansions of Dart's runtime data loops. Runtime starts must all finish and
 any reported skip/failure/zero/malformed or missing required family/registration
@@ -74,7 +74,7 @@ bound measures a warm link, not a cold compile competing with eight race builds.
 sets `-timeout=20m` per package and a 30-minute job bound: the measured creation and
 lifecycle cohorts need 5.5–9 minutes on hosted runners, which left no margin under
 Go's 10-minute default. Samples, cohorts and operation targets are unchanged; see the
-[timing evidence](../../docs/reviews/2026-11-09-pg-gate.md).
+[timing evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-pg-gate.md).
 
 For local report validation, run the existing reports through the same helper once:
 
@@ -181,7 +181,7 @@ proven to survive additive DDL (`TestPostgresWarmServiceSurvivesAdditiveDDL`), s
 by the owner like every other floor. A missing floor, an older, unknown or unrelated
 serving revision, an unreadable `commit`, or no HTTP answer is rejected with no
 waiver: stop that revision first. The deployed pre-registry revision cannot pass
-while it serves ([evidence](../../docs/reviews/2026-11-09-reader-ddl.md)). This is one
+while it serves ([evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-reader-ddl.md)). This is one
 observation before the request, not proof that a stopped service stays stopped, and
 it says nothing about writers of the predecessor.
 
@@ -215,7 +215,7 @@ reusable-call contract to every workflow (`validate_workflow_syntax`). GitHub re
 a whole file, on every push, when an expression names a context its key lacks:
 `runner` exists only inside steps, so origin's three runner-temp paths are step env,
 never job env. This is a source check, not GitHub's parser: hosted proof is a push
-that creates no failed run for the file ([evidence](../../docs/reviews/2026-11-09-delivery-workflows.md)).
+that creates no failed run for the file ([evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-delivery-workflows.md)).
 
 NOT CI-CONFIRMED: native/signed binaries, processed ASC origin/eligibility receipts,
 whole GUI/a11y journeys, image build/scan identity, whole security, real providers,
@@ -341,7 +341,7 @@ These are integrated source controls. Offline host qualification uses synthetic
 transports; Linux wheel acquisition, native signing and live GitHub/ASC delivery
 remain NOT RUN. The initial hosted PostgreSQL failure and current B numerical,
 runtime, resource and whole-release RED gates remain open. Integration evidence:
-[November 5 note](../../docs/reviews/2026-11-05-ios-delivery-integration.md).
+[November 5 note](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-05-ios-delivery-integration.md).
 
 ## Local Python parity
 

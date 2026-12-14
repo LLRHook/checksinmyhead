@@ -161,10 +161,6 @@ receipt creation; parent exits and restore failures still trigger owned cleanup.
 Targets default disabled; whole acceptance remains RED. Convenience TestFlight tag
 emission is retired; immutable receipts carry identity. Existing tags remain. CI success does not replace the local integrated protocol.
 
-The [foundation baseline](docs/reviews/2026-11-02-baseline.md) records the approved scope
-and evidence reconciliation. Existing architecture and API documents linked below
-remain authoritative. Procedure preparation does not establish release readiness.
-
 ## Testing
 
 Run these from the repository root in separate shells; see [VERIFICATION.md](VERIFICATION.md)
@@ -192,40 +188,15 @@ cd mobile && flutter test
 | AI/OCR | Anthropic Claude | Receipt scanning via Messages API |
 | Infra | Docker Compose | Local development environment |
 
-## Roadmap
-
-- [x] Foundation — Go API, PostgreSQL, Bill CRUD
-- [x] Bill Sharing — Web viewer, Venmo deep links
-- [x] Tabs & Group Trips — Multi-bill tabs, per-person totals
-- [x] Receipt Scanning — Selected receipt images parsed through Anthropic Claude
-- [x] Finalization — Settlements, paid tracking
-- [x] Account-less Collaboration — Anonymous member tokens
-- [x] Documentation & Testing — Tests, docs, dev script
-- [x] Production deployment — API on Render, viewer on Vercel, published through the
-  [managed delivery gate](ops/ci/README.md). Backup, alerting and provider-account
-  evidence are still open (`FEAT-1793644501`)
-
-The earlier phase-by-phase plan is kept as history in
-[backend/roadmap.md](backend/roadmap.md); it is not an operating guide.
-
 ## Documentation
 
-The maintained public pages and private viewer share `web-bill-viewer` at the
-canonical origin `https://billingtonapp.vercel.app`. Source preparation does not
-establish that a branch revision is served. The viewer's former `/privacy`
-route was removed on purpose (PR #149) and stays absent; the policy route is
-`/privacy-policy`, and the App Store listing still links the separate legacy
-marketing site, which this repository does not change. The complete policy route must
-be served and verified before shipping a client using the new Settings destination.
-Effective notice date, mailbox control and App Store disclosures remain release
-gates. See the [privacy inventory](docs/privacy.md).
+The viewer serves the privacy policy at `/privacy-policy`; the former `/privacy` route was
+removed on purpose (PR #149). See the [privacy inventory](docs/privacy.md).
 
 - [Technical Overview](docs/technical-overview.md) — Architecture, data models, design decisions
 - [Backend API Reference](docs/backend-api.md) — Full endpoint documentation
 - [Privacy](docs/privacy.md) — What Billington stores and sends to service providers
 - [App Store privacy label answers](docs/app-privacy-label.md) — Prepared, not submitted
-- [Market Analysis](docs/market-analysis.md) — Historical origin story and 2025 assumptions
-- [Contributing](docs/contribution.md) — Development guidelines
 
 ## License
 

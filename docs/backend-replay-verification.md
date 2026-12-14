@@ -1,7 +1,7 @@
 # Server creation replay and display verification
 
 Use the exact source/artifact bindings in the dated
-[implementation record](reviews/2026-11-04-replay-display.md). This is a focused
+[implementation record](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-replay-display.md). This is a focused
 server procedure; mobile durable-save, signed-client/old-writer exclusion, production
 adoption and integrated acceptance remain open. Keep prior runtime/assignment/resource
 RED records. No production or hosted-provider operation is part of this procedure.

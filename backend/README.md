@@ -55,50 +55,12 @@ decode or unsized command slices exceed. `go test -run '^$' -bench
 
 ## Receipt admission and provider limits
 
-The optional receipt route owns one process policy: `OCR_MAX_INFLIGHT` defaults to
-2 and accepts 1–8. Invalid supplied policy fails startup even with no provider key.
-Admission precedes upload allocation and holds a slot through encoding, provider
-I/O and parsing, with no queue. The operation has 40s; provider work has 30s; earlier
-caller or socket deadlines win. Actual socket/network reads are interrupted on
-cancellation; callbacks and the 15s quota sweeper are joined at their owners' exits.
-Shutdown rejects new provider leases, cancels active I/O and joins active leases,
-idle readers and the pool timer after serving stops.
-
-The 10 MiB limit covers TOTAL multipart bytes, including boundaries: streaming,
-no disk/pixel decode, at most 32 parts and 16 KiB/64 parsed headers per part.
-Duplicate image fields return 400; excess returns 413/image_too_large. Existing
-MIME support and manual review remain. Rejection uses the shared safehttp read
-shutdown, including incomplete bodies, without draining stalled remainders.
-
-One normalized peer gets 10 admissions per rolling 60s, using ten fixed timestamps
-sampled once under the admission mutex; sweeping also samples after locking;
-4096 live peer keys are retained at most. A full table rejects new peers with
-503/Retry-After 15; existing peers remain eligible. Denials do not add state or
-extend expiry; admitted invalid images stay charged. Slots and peer quotas multiply
-across replicas and provide no durable/global account or dollar allowance.
-
-The fixed HTTPS Anthropic endpoint/model/prompt/schema/4096-token limit are retained.
-A private verified-TLS HTTP/1 pool has at most one connection per slot, refuses
-redirects and sends a nonreplayable POST without inbound/idempotency headers. Error
-bodies are closed immediately. The private owner joins DNS query cleanup, serial numeric TCP dialing, TLS setup,
-request serialization/final Flush, cancellation callbacks and response cleanup before
-a slot is released. Non200/partial-body cleanup closes the raw socket without
-draining. Idle TLS reads are interrupted in both directions and joined before reuse;
-provider bytes never enter native HTTP pool diagnostics. Healthy connections reuse.
-
-Each invocation uses an owned Go resolver with native hosts/search/UDP/TCP behavior.
-Serial dialing trades Happy Eyeballs latency for one provider TCP socket per reserved
-slot; DNS/query/address-selection sockets are separate, not an all-process socket
-cap. A selected dirty/stale idle socket fails this operation without hidden redial or
-POST retry, including conservative refusal after legitimate TLS control traffic.
-Deployment resolver/address-family/roots compatibility still requires qualification.
-Headers total at most 32 KiB including up to four informational responses; TLS is
-1.2+ and HTTP/1.1 only. Success is capped at 2 MiB decoded, text at 512 KiB,
-with bounded shape/quantity validation before downstream review. Finite failures
-and bounded Retry-After hints preserve manual retry. Provider acceptance of every
-admitted format/size and hosted topology are unverified. Mobile cancellation and
-its application-side quantity guard remain separate A2b work; durable allowance B
-is deferred. See [API contract](../docs/backend-api.md#post-apireceiptsparse) and
+`OCR_MAX_INFLIGHT` (default 2, accepts 1–8) bounds concurrent receipt parses with no
+queue; an invalid value fails startup even without a provider key. One peer gets 10
+admissions per rolling 60s, and multipart uploads are capped at 10 MiB in total.
+Slots and peer quotas are per replica, not a durable account or dollar allowance.
+See the [API contract](../docs/backend-api.md#post-apireceiptsparse),
+[provider pool design](../docs/technical-overview.md#anthropic-claude-for-receipt-ocr) and
 [local OCR proof procedure](../docs/backend-ocr-verification.md).
 
 ## Quick Start
@@ -170,8 +132,8 @@ inspection instruction; cleanup does not guess an ID or stop the whole project.
 The separate lifecycle harness executes the actual Makefile command through a fixture
 CLI adapter, proves a real sentinel survives down/restart, then tests guarded reset
 rejection and authorized deletion. It validates Compose quietly and lists only service/
-volume names. See [original evidence](../docs/reviews/2026-11-03-local-workflow.md)
-and [review corrections](../docs/reviews/2026-11-03-local-workflow-correction.md).
+volume names. See [original evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-03-local-workflow.md)
+and [review corrections](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-03-local-workflow-correction.md).
 
 ### Build toolchain
 
@@ -218,11 +180,6 @@ three-second outer timeout, a ten-second start period and three retries. No
 helper runtime packages are required. `/health` checks the live database and required
 ledger prefix on each request, with a one-second deadline. Hosting health/readiness
 configuration and operator-injected commit values require separate verification.
-See the [static runtime evidence](../docs/reviews/2026-11-03-static-runtime.md)
-for current image identities, signature checks and findings; the
-[earlier CGO runtime record](../docs/reviews/2026-11-02-runtime-lock-images.md)
-remains historical evidence.
-
 ### Static runtime verification
 
 CGO-disabled builds select Go's resolver and file-based user lookup instead of
@@ -265,70 +222,16 @@ deployment or production compatibility with unknown hosting settings.
 
 ## Participant identity behavior
 
-Use `X-Billington-Identity-Version: 2` for scoped participant IDs and truthful current/
-legacy review projections. [The API contract](../docs/backend-api.md#participant-reference-contract)
-defines strict reference creation/claims, participant create/rename, generation-bound
-binding request/decision receipts, authenticated member self-rename and exact retry
-exceptions. Source/destination/current membership are independently rechecked under
-Tab → Bills → participants → Items → Shares locks. Source-paid remains independent;
-tab-paid requires confirmed member ID equality even for same-flag retries.
-
-Ready references preserve immutable allocation labels/ordinals and frozen quotes.
-Gross and net share one checked USD kernel. Missing payer/invalid identity or valuation
-means explicit unavailable/null computed values, with independently safe raw history.
-Valid legacy1 snapshots retain exact rows even with duplicate/blank labels; mixed or
-missing evidence cannot be regenerated. First finalize acknowledges database RETURNING
-values/counts after checked commit, preserving actual timestamp precision.
-
-Complete explicit storage columns and bounded read-only consistent transactions serve
-API and retained HTML graph reads. This avoids additive-DDL result-shape invalidation
-without query-mode changes, reconnection or blind mutation retry. Readiness is still a
-live ledger check; separate startup verification checks catalog definitions.
-`TestPostgresWarmServiceSurvivesAdditiveDDL` proves cached API reads and warm writers survive owned additive columns on real PostgreSQL; see [warm-reader evidence](../docs/reviews/2026-11-09-reader-ddl.md).
-
-The delivery gate refuses a schema step under a serving revision below the warm-reader floor; see [first-publish evidence](../docs/reviews/2026-11-09-reader-ddl.md).
-
-The November5 source checkpoint characterizes local index reuse and runs the complete
-nonnumerical ordinary/mandatory PostgreSQL selections. The four historical numerical
-parents stay mandatory and unexecuted here; prior misses, the incomplete full gate and
-current runtime/image/warm qualification remain RED. See the [scoped evidence](../docs/reviews/2026-11-05-participant-identity-behavior.md).
+Send `X-Billington-Identity-Version: 2` for scoped participant IDs and truthful review
+projections. The [participant-reference contract](../docs/backend-api.md#participant-reference-contract)
+defines references, claims, binding receipts, lock order and retry rules. The delivery
+gate refuses a schema step under a serving revision below the warm-reader floor.
 
 ## PostgreSQL schema startup
 
-Both maintained binaries apply/verify frozen 0001 and additive 0002/0003 before serving;
-production startup no longer uses GORM AutoMigrate. The SQL and its catalog recognizer
-have independent immutable SHA-256 pins and provenance. Additive 0002 implements receipt replay/display metadata with six nullable columns,
-two CHECKs and one digest unique index. Its SQL, exact PG17 nine-object manifest and
-per-step recognition checksum are independently pinned in receipt provenance; frozen
-0001/catalog-v1/ledger/safety-v2 bytes and row1/applied_at remain unchanged. No backfill
-or default is introduced. Known1/2/3 prefixes reject arbitrary extras or weak/partial
-additions; compatible contiguous same-epoch unknown suffixes remain supported.
-
-Additive `0003_participant_identity.sql` is a schema foundation, not an identity
-authorization fix. It retains the original join PK/non-null Person FK, adds unique
-bigint participant IDs, scoped references, version/NULL-safe binding receipt checks
-and a separately pinned PG17.11 catalog of 90 additions. A supplemental query captures
-only the new sequence; frozen catalog-v1 still captures existing-table additions.
-Recognition validates/subtracts exact v3, then nine v2 definitions before v1. Structural
-backfill copies exact Person/allocation labels, person-ID order and bill location,
-and assignment bill IDs. It never binds members, fills old child participant refs,
-recalculates money or changes original rows/ledger entries. Long/empty/colliding legacy
-labels and raw settlements remain. Database defaults stay graph1/`legacy_review`.
-Current creation explicitly writes complete graph2/ready/unbound rows; wire1 keeps its
-frozen fingerprint and eight-field201, while wire2 persists its exact original response
-and scoped reference map. All claim/participant/binding/paid/read/gross/net/finalization
-owners use references and checked revision/evidence. Labels grant no authority.
-Matched clients and rollout remain unqualified; the participant_identity2 capability
-is a server contract hint, separate from unchanged replay capability1/release guard. Retained original CASCADE actions still apply;
-new immediate RESTRICT FKs do not override an earlier original cascade trigger.
-See [foundation evidence](../docs/reviews/2026-11-05-identity-foundation.md).
-
-Supplemental startup guard v2 has its own immutable checksum and preserves v1
-ledger digests. It rejects inheritance involving required application/ledger
-tables (including cross-schema descendants), ineffective internal FK triggers,
-and replica-mode sessions. Ordinary/always-enabled FK enforcement and unrelated
-standalone inheritance remain compatible. Catalog checks run at startup; live
-readiness keeps its single ledger query.
+Both maintained binaries apply/verify frozen 0001 and additive 0002/0003 before serving.
+The SQL, catalog recognizers, ledger rules, legacy adoption and startup guard are described
+in the [technical overview](../docs/technical-overview.md#immutable-postgresql-schema-and-readiness).
 
 ```bash
 # Existing command: apply pending migrations, then serve
@@ -345,34 +248,10 @@ requires an initialized ledger. `--migrate-only` requires apply mode. There is n
 migration environment alias or separate binary. `--healthcheck` remains a separate,
 silent loopback probe and cannot be combined with startup options.
 
-One Read Committed transaction takes an application/target-schema advisory lock **before
-reading or creating the ledger**. Lock acquisition is limited to five seconds, total
-startup schema work to sixty seconds. All pending DDL/DML, catalog validation and ledger
-inserts commit together; every error, including commit, prevents serving. A competing
-starter rereads history after acquiring the lock. No automatic retries hide failures.
-
-Fresh targets receive the frozen released `81a564f`/`f1d62374` footprint. Unledgered
-legacy targets must match its actual tables, columns/types/nullability/defaults,
-sequences, keys, FKs and index definitions. Partial/unknown definitions fail closed;
-unrelated extension tables/objects are ignored. The structured PostgreSQL 17 catalog
-manifest avoids dependence on pg_dump formatting and physical column order. Do not
-regenerate the baseline or recognizer from current models; append a reviewed migration
-or separately versioned recognizer. `schema_migrations` records contiguous version,
-name, SQL checksum, independent validation checksum, epoch and database timestamp.
-Known history is immutable; same-epoch additive later versions may extend the known
-prefix and are retained by older schema-aware binaries. Unknown epochs or a changed
-known prefix fail startup/readiness. This does not authorize arbitrary later DDL.
-
-The historical unconditional payer backfill is **retired**. Startup never fills or
-recalculates historical rows: IDs, tokens, JSONB, quote/display provenance, payment
-flags, null, dangling and cross-tab payer references remain as recorded. Those payer
-anomalies need explicit review/containment in later financial operations; successful
-schema startup does not make them financially valid.
-
-Readiness performs one live ledger query within one second, retaining healthy `status`
-and `commit` fields and returning generic HTTP 503 otherwise. Catalogs are checked at
-startup, not on every health call; rerun verify after out-of-band schema changes.
-There are no accounting scans, provider calls or readiness cache.
+Startup takes a schema advisory lock before reading the ledger, commits all pending work
+in one transaction and fails closed on unknown or partial schemas, with no automatic retry.
+It never fills or recalculates historical rows. Readiness is one live ledger query within
+one second (HTTP 503 otherwise); rerun verify after out-of-band schema changes.
 
 Before production adoption, separately verify the actual schema, backups and isolated
 restore, hosting command/privileges and rollout bridge/drain of older uncooperative
@@ -392,35 +271,8 @@ server once keyed clients are active. Database restore is a separate verified pr
 | `MINIMUM_SUPPORTED_APP_VERSION` | `2.0.3` | Lowest mobile version allowed to continue after the startup policy check (numeric `major.minor.patch`) |
 | `APP_STORE_URL` | Billington App Store page | Store destination returned with the public version policy |
 
-Currency creation, USD preview and display conversion share one required Frankfurter
-v2 pair client (`GET /v2/rate/{base}/{quote}`), with daily indicative blended rates.
-No currency API key is required. Source configuration for ExchangeRate-API is removed;
-external accounts/credentials are not changed. Receipt currencies are USD EUR GBP CAD
-JPY MXN PEN AUD BRL CNY INR CHF; provider-defined display pairs (including ZAR) are
-independent of that receipt policy.
-
-Each operation makes one attempt per distinct foreign pair under a shared five-second
-quote deadline and propagates caller cancellation. Responses are limited to 64 KiB;
-quotes require the exact pair, a positive finite rate and a strict UTC observation day
-between seven days ago and tomorrow. Accepted rate/day are retained exactly. Native
-USD uses rate 1/source `native-usd` without a market date. Historical saved quotes,
-including zero USD totals, are never refetched or freshness-rejected.
-
-Backend application TTL maps and the duplicate display provider are removed. Normal
-HTTP connection pooling and persisted accounting quotes remain. A requested foreign
-display failure returns 503 before persistence; no identity/native fallback is labeled
-as foreign. Valid `Retry-After` on upstream 429/503 is returned on the public 503; no
-immediate retry runs. Consumers should wait until that delay/date before retrying.
-See [API ownership and wire contracts](../docs/backend-api.md#currency-quotes).
-Server keyed creation recovery and separate nullable display provenance are implemented
-in 0002. Native display uses `same_currency` without an observation/retrieval time;
-foreign display preserves the accepted pair's day/source/UTC microsecond receipt.
-Historical null provenance remains unknown without refetch/repricing. Mobile
-preview/display state, its `value` decoder, durable save/reopen and versioned JPY
-precision remain follow-up work under BUG-1793644515/4500. The public no-store version
-policy advertises only `{version:1,key_format:"base64url-32"}` under
-`capabilities.bill_creation_replay`; it does not prove old-writer drain. See the
-[API recovery contract](../docs/backend-api.md#post-apibills) and
+Currency creation, USD preview and display conversion use Frankfurter v2 with no API key.
+See [currency ownership and wire contracts](../docs/backend-api.md#currency-quotes) and
 [focused replay verification](../docs/backend-replay-verification.md).
 
 The public `GET /api/app/version-policy` endpoint is consumed at app startup. Raise `MINIMUM_SUPPORTED_APP_VERSION` only after the corresponding update is available in the store, and use a three-part numeric version such as `2.1.0`. The app fails open if the endpoint times out or returns invalid data; the version check is a user-facing compatibility gate, not an authorization control. Version policy responses are sent with `Cache-Control: no-store`.
@@ -446,7 +298,7 @@ authorization/money tests. Atomic lifecycle coverage adds concurrent/lost-respon
 snapshot retries, insertion/update/deferred-commit rollback, both arrival orders and rollback
 for attached/membership/settings writers, current authority, exact share IDs and paid economic
 protection. Local query/latency tests use 100 samples per run across three runs, reporting
-misses separately. See [lifecycle evidence](../docs/reviews/2026-11-03-atomic-lifecycle.md)
+misses separately. See [lifecycle evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-03-atomic-lifecycle.md)
 and [mutation contracts](../docs/backend-api.md#receipt-and-tab-mutation-policy).
 Synthetic test-only pending versions are never embedded in
 the production registry. No whole-product V&V pass is implied.
@@ -457,15 +309,7 @@ Production is the Render service at `https://billington-api.onrender.com`; `GET 
 reports the deployed commit. Publication is owned by the
 [managed delivery gate](../ops/ci/README.md); this README gives no manual deploy command.
 
-Railway is not a deployment target. It was tried and abandoned: the release API was
-pointed at Railway in
-[`26109fb`](https://github.com/LLRHook/checksinmyhead/commit/26109fba4b50c8c68273f51dff71e5f2bf5aef9f)
-(2026-03-28) and reverted in
-[`7b97d03`](https://github.com/LLRHook/checksinmyhead/commit/7b97d038bdb40453976b56f260d37721fc3d5c15)
-(2026-04-22). The phase plan in [roadmap.md](roadmap.md) still shows Railway, Fly.io,
-Cloudflare R2 and Gemini; it is a labeled historical record, not operating instructions.
-Database vendor, backups, alerting and whether any Railway resource remains are
-unverified (`FEAT-1793644501`).
+Database vendor, backups and alerting are unverified (`FEAT-1793644501`).
 
 ## API Documentation
 
@@ -479,10 +323,10 @@ Retain migration/catalog/history/locks/startup/health, all lifecycle/authorizati
 cases: both writer orders, concurrent/lost-response/paid retries, insert/update/deferred
 COMMIT rollback, current authority, stable share IDs/paid economics/claim priority and
 legacy containment. Preserve HTTP/mobile full/partial/zero/discount/custom-tip/history
-([bridge](../docs/reviews/2026-11-03-client-v1-bridge.md)). Keep three runs of 100 samples at
+([bridge](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-03-client-v1-bridge.md)). Keep three runs of 100 samples at
 10 bills/8 people, 100 bills/10,000 shares, paid/attachment and 500 items/5,000 assignments.
 Separate misses/transaction control; compare raw IDs/children/money/quotes/flags/times
-via PG lock waits/channels ([lifecycle](../docs/reviews/2026-11-03-atomic-lifecycle.md)).
+via PG lock waits/channels ([lifecycle](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-03-atomic-lifecycle.md)).
 
 Registry1,2,3: retain rows/columns/PK/FK actions and ledger1/2 bytes. Test structural
 backfill/legacy defaults, NULL-safe scoped groups, sequence/default/ownership, strict
@@ -498,5 +342,5 @@ Default apply serves; `--migrate-only` applies/exits; `--schema-mode=verify` ver
 Health: one ledger query; rerun verify after external DDL. No payer backfill. Use owned
 schemas/overlays; retain additive schema/ledger on rollback. Production footprint/
 backup/restore/predeploy/drain/rollout need [proof](#postgresql-schema-startup).
-[PgSleep](../docs/reviews/2026-11-09-migration-deadline.md) ran; no integrated proof.
-[Scoped](../docs/reviews/2026-11-06-assignment-snapshot.md)
+[PgSleep](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-migration-deadline.md) ran; no integrated proof.
+[Scoped](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-06-assignment-snapshot.md)

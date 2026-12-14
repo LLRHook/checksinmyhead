@@ -1,4 +1,4 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Billington web viewer
 
 ## Dependency maintenance
 
@@ -66,7 +66,7 @@ the existing CSP, images/fonts, body authorization and manual payment handoff in
 Retain before/healthy/guard-removal failures and restoration hashes, then stop only
 the exact owned process groups/ports and close the owned tab. Local evidence is not
 deployed-hosting, whole-security or release acceptance. See the
-[dated implementation evidence](../docs/reviews/2026-11-04-private-viewer-privacy.md).
+[dated implementation evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-private-viewer-privacy.md).
 
 ## Maintained public pages
 
@@ -103,7 +103,7 @@ array with `kind` (`bill`/`tab`), `id`, `label`, `name`, `token`, and optional
 `visibleName` for historical lazy tabs whose existing heading shows the receipt.
 The API-log option expects owned JSONL method/path/query/headers/status observations.
 Retain raw failures, no-API/JavaScript-disabled checks, error cases, browser and cleanup
-evidence separately; see [current scoped evidence](../docs/reviews/2026-11-05-public-web.md).
+evidence separately; see [current scoped evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-05-public-web.md).
 
 The policy copy describes the public App Store version named by `storeVersion` in
 `privacy-policy/page.tsx` (1.4.0) and the service as deployed; statements about later
@@ -138,19 +138,3 @@ bill and tab viewer; the legacy Go renderer has been removed.
 Edit the public homepage in `src/app/(public)/page.tsx`; keep bill/tab body and
 capability transport in their existing owners.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

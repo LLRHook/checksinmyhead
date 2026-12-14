@@ -47,7 +47,7 @@ See [local workflow](../README.md#quickstart).
 The Bash entrypoint owns exact container/process cleanup and supervises both local
 clients. A Python stdlib helper owns cancellable command deadlines and terminal
 handoff. Failed inventory is an error; unresolved partial ownership requires manual
-inspection. See the [correction evidence](reviews/2026-11-03-local-workflow-correction.md).
+inspection. See the [correction evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-03-local-workflow-correction.md).
 
 ### Request Flow
 
@@ -265,7 +265,7 @@ including explicit null and ordered duplicates, using encoding/json. It rejects
 unknown/trailing input and changes its receiver only after success. DTOs, person/share
 decoders and public wire errors remain unchanged. The test-only lifecycle snapshot
 keeps all nine whole-record sets while ordering rows by unique numeric id; it is not
-an API projection. See [scoped evidence](reviews/2026-11-06-assignment-snapshot.md).
+an API projection. See [scoped evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-06-assignment-snapshot.md).
 
 Creation normalizes and validates before indexed replay lookup. Only a miss derives
 shares and obtains bounded display/frozen quotes; the service owns secure token creation.
@@ -413,10 +413,10 @@ returned500 immediately after additive DDL; a separate pgx control reproduced
 SQLSTATE0A000 for cached `SELECT *` result-type invalidation. Drain readers before
 DDL and replace connections before resuming; verify this operational exclusion
 independently. Restarted read compatibility proves neither uninterrupted overlap
-nor old-writer safety. Current readers use explicit complete column shapes. Local index reuse retains full reference validation and money/tie behavior; it establishes no latency recovery. The warm-reader test proves cached API reads and warm writers survive owned additive columns; see [warm-reader evidence](reviews/2026-11-09-reader-ddl.md). This
+nor old-writer safety. Current readers use explicit complete column shapes. Local index reuse retains full reference validation and money/tie behavior; it establishes no latency recovery. The warm-reader test proves cached API reads and warm writers survive owned additive columns; see [warm-reader evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-reader-ddl.md). This
 does not repair old cached binaries or authorize blind mutation retries. Production adoption remains
 unauthorized.
-See [foundation evidence](reviews/2026-11-05-identity-foundation.md).
+See [foundation evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-05-identity-foundation.md).
 
 A schema-scoped transaction advisory lock precedes ledger inspection/creation. At Read
 Committed, the next starter rereads committed history after waiting. The checked transaction
@@ -517,7 +517,7 @@ before mutating currency/items/controllers or notifying. The scan widget owns se
 disposal and checks its active attempt after network/picker/review continuations.
 Appearance, navigation, quote/JPY policy and manual confirmation remain. See the
 [mobile procedure](mobile-ocr-verification.md) and
-[integration evidence](reviews/2026-11-04-mobile-tls-integration.md); backend independent review,
+[integration evidence](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-mobile-tls-integration.md); backend independent review,
 real provider, simulator/signed public binary and whole-product gates are separate.
 
 ### Local-First Mobile

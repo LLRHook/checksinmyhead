@@ -143,7 +143,7 @@ on the immutable API image/owned fixtures; retain controls/cleanup, verify signa
 and scan exact artifacts unsuppressed. No CI/hosting proof. Receipt controls:
 [backend](docs/backend-ocr-verification.md), [mobile](docs/mobile-ocr-verification.md).
 
-Retain every [mobile save/reopen, UI and native proof obligation](docs/reviews/2026-11-06-ui-quality-candidate.md#verification-obligations); the linked paragraph preserves the previous requirements verbatim.
+Retain every [mobile save/reopen, UI and native proof obligation](docs/mobile-save-verification.md#verification-obligations); the linked paragraph preserves the previous requirements verbatim.
 
 - [ ] Record runner IDs/skips/failures from the same run; never use historical totals
       as thresholds. Prove affected regressions, preserving initial failures. Diagnose

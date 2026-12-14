@@ -5,6 +5,15 @@ not authorize provider/control-plane actions, rollout, real inference/customer d
 signing/provisioning, or a numerical performance run. Keep existing native OCR,
 M2 upload-input ownership, TLS cancellation and resource obligations unchanged.
 
+## Verification obligations
+
+This procedure adds real memory/file-backed Drift, immutable keyed-request,
+lost-response/local-checkpoint, attachment-finalization and currency-confirmation checks
+to the full Flutter row. Native Keychain results, app witnesses and harness exit codes
+must be reported separately; unsigned `-34018` is BLOCKED, never a native/release pass.
+Retain canonical OCR native/M2/TLS obligations unchanged. No numerical performance
+qualification is implied by these functional cases.
+
 ## Maintained host row
 
 From `mobile/`, use Flutter3.41.5/Dart3.11.3 and the committed lock:
@@ -49,7 +58,7 @@ performs no network, repricing, content merge, deletion or automatic publication
 Existing native fractional JPY remains visible. The device and the server still
 place odd cents by different rules, so per-person amounts in history and on the
 published receipt can differ by a cent or two; the options are in the
-[2026-11-09 note](reviews/2026-11-09-mobile-save-journey.md). That and versioned
+[2026-11-09 note](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-09-mobile-save-journey.md). That and versioned
 precision/identity0003 remain separate open work.
 
 `save_tab_review_correction_test.dart` covers tab intent arriving during launch
@@ -113,7 +122,7 @@ failed before run-start with zero cases/requests; it remains setup RED. Neither 
 relabeled. The bounded follow-up at276c33fe records33 passing app assertions across
 first save and actual process-reopen, using the production MethodChannel and
 file-backed Drift with a synthetic loopback replay fixture. See the
-[acceptance note](reviews/2026-11-04-mobile-save-acceptance.md) for artifact/signing,
+[acceptance note](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-mobile-save-acceptance.md) for artifact/signing,
 console, cleanup and scope limits. This does not establish physical, public-signed,
 default-trust, memory or release acceptance. Delete only exact task-owned simulator,
 schema and process fixtures.
