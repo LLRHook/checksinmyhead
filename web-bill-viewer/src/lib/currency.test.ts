@@ -5,7 +5,6 @@ import {
   billUSDTotal,
   formatMoney,
   formatOriginalMoney,
-  formatUSDExchangeRate,
   formatUSDMoney,
   toUSD,
 } from "./currency";
@@ -77,6 +76,5 @@ describe("bill currency display", () => {
 
     expect(formatOriginalMoney(jpyBill.total, jpyBill)).toBe("JPY 1,000");
     expect(billUSDTotal(jpyBill)).toBe(6.8);
-    expect(formatUSDExchangeRate(0.00627)).toBe("$0.00627 USD");
   });
 });

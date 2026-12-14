@@ -32,26 +32,21 @@ export default function BillBreakdown({ bill }: BillBreakdownProps) {
 
       <CollapsibleSection title="Breakdown" icon={<FaCalculator size={14} />}>
         <div className="space-y-3 mt-4">
-          <div className="flex justify-between py-1">
-            <span className="text-[var(--text-secondary)]">Subtotal</span>
-            <span className="font-semibold font-mono text-[var(--accent)] dark:text-white">
-              {formatOriginalMoney(bill.subtotal, bill)}
-            </span>
-          </div>
-          <div className="flex justify-between py-1">
-            <span className="text-[var(--text-secondary)]">Tax</span>
-            <span className="font-semibold font-mono text-[var(--accent)] dark:text-white">
-              {formatOriginalMoney(bill.tax, bill)}
-            </span>
-          </div>
-          <div className="flex justify-between py-1">
-            <span className="text-[var(--text-secondary)]">
-              Tip ({bill.tip_percentage}%)
-            </span>
-            <span className="font-semibold font-mono text-[var(--accent)] dark:text-white">
-              {formatOriginalMoney(bill.tip_amount, bill)}
-            </span>
-          </div>
+          {(
+            [
+              ["Subtotal", bill.subtotal],
+              ["Tax", bill.tax],
+              [<>Tip ({bill.tip_percentage}%)</>, bill.tip_amount],
+            ] as const
+          ).map(([label, amount], index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed three-row list
+            <div key={index} className="flex justify-between py-1">
+              <span className="text-[var(--text-secondary)]">{label}</span>
+              <span className="font-semibold font-mono text-[var(--accent)] dark:text-white">
+                {formatOriginalMoney(amount, bill)}
+              </span>
+            </div>
+          ))}
         </div>
       </CollapsibleSection>
     </div>

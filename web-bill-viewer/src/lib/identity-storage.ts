@@ -3,25 +3,6 @@ export type StoredMember = CurrentMember & { version: 2; member_token: string };
 export const memberKey = (tabId: string) => `billington_member_${tabId}`;
 export const selectionKey = (billId: number) =>
   `billington_participant_${billId}`;
-export function readMember(
-  raw: string | null,
-  tabId: string,
-): StoredMember | null {
-  try {
-    const p = JSON.parse(raw ?? "null");
-    return p?.version === 2 &&
-      p.tab_id === Number(tabId) &&
-      Number.isSafeInteger(p.member_id) &&
-      p.member_id > 0 &&
-      typeof p.member_token === "string" &&
-      p.member_token.length > 0 &&
-      typeof p.display_name === "string"
-      ? p
-      : null;
-  } catch {
-    return null;
-  }
-}
 export function legacySuggestion(raw: string | null): string {
   try {
     const p = JSON.parse(raw ?? "null");

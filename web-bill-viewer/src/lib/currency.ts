@@ -109,13 +109,6 @@ export function formatUSDMoney(value: number): string {
   return `${usdFormatter.format(value)} USD`;
 }
 
-export function formatUSDExchangeRate(value: number): string {
-  return `$${value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
-  })} USD`;
-}
-
 export function formatOriginalMoney(value: number, bill: Bill): string {
   const currency = billCurrencyCode(bill);
   if (currency === "USD") return formatUSDMoney(value);
