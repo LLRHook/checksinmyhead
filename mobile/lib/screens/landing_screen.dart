@@ -24,19 +24,6 @@ import 'package:checks_frontend/screens/tabs/tabs_screen.dart';
 import 'quick_split/bill_entry/bill_entry_screen.dart';
 import 'quick_split/participant_selection/participant_selection_sheet.dart';
 
-// Purpose: Serves as the main entry point/home screen for the Billington bill-splitting app.
-// This screen provides navigation to core app features with an animated interface.
-//
-// Features:
-// - Quick Split: Opens participant selection for bill splitting
-// - Tabs: Organize bills by trip or event
-// - Recent Bills: Shows history of previous bill splits
-// - Settings: Access to app configuration options
-//
-// Animations:
-// - Uses fade-in animations for a smooth user experience
-//
-
 class LandingScreen extends StatefulWidget {
   final VoidCallback? onStartupReady;
 
@@ -76,7 +63,6 @@ class _LandingScreenState extends State<LandingScreen>
 
   @override
   void dispose() {
-    // Clean up animation controller to prevent memory leaks
     _animationController.dispose();
     super.dispose();
   }
@@ -86,7 +72,6 @@ class _LandingScreenState extends State<LandingScreen>
     showParticipantSelectionSheet(context);
   }
 
-  /// Opens the lazy split flow without participant setup.
   void _showLazySplitFlow() {
     HapticFeedback.mediumImpact();
     Navigator.push(
@@ -107,7 +92,6 @@ class _LandingScreenState extends State<LandingScreen>
     );
   }
 
-  /// Navigates to the screen showing history of recent bills
   void _navigateToRecentBills() {
     HapticFeedback.selectionClick();
     Navigator.push(
@@ -160,7 +144,6 @@ class _LandingScreenState extends State<LandingScreen>
                   hasScrollBody: false,
                   child: Column(
                     children: [
-                      // Logo — prominent brand moment at top
                       SizedBox(height: size.height * 0.04),
                       Semantics(
                         label: 'Billington app logo',
@@ -275,7 +258,6 @@ class _LandingScreenState extends State<LandingScreen>
 
                       const SizedBox(height: 16),
 
-                      // Secondary row: Tabs and Recent Bills in glass container
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.08),
@@ -316,7 +298,6 @@ class _LandingScreenState extends State<LandingScreen>
                               ),
                             ),
 
-                            // Recent Bills button
                             Expanded(
                               child: TextButton(
                                 onPressed: _navigateToRecentBills,

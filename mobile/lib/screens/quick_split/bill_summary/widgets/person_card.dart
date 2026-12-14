@@ -207,7 +207,6 @@ class _PersonCardState extends State<PersonCard>
                             ),
                         ],
 
-                        // Tax and tip breakdown (not shown for birthday person)
                         if (!isBirthdayPerson)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),

@@ -21,17 +21,6 @@ import 'package:flutter/material.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/person.dart';
 
-/// BillData - ChangeNotifier class that manages bill calculation state
-///
-/// Handles input controllers, calculations, and state management for
-/// bill splitting functionality including subtotal, tax, tip, and itemized expenses.
-///
-/// Provides methods to:
-/// - Calculate bill totals based on user inputs
-/// - Manage bill items (add, remove, calculate totals)
-/// - Control tip settings (percentage or custom amount)
-///
-/// Notifies listeners when bill data changes to update UI components.
 class BillData extends ChangeNotifier {
   static const defaultCurrencyCode = 'USD';
   static const supportedCurrencies = <String, String>{
@@ -139,7 +128,6 @@ class BillData extends ChangeNotifier {
 
   @override
   void dispose() {
-    // Clean up controllers to prevent memory leaks
     subtotalController.dispose();
     taxController.dispose();
     itemNameController.dispose();
@@ -152,7 +140,6 @@ class BillData extends ChangeNotifier {
     subtotal = double.tryParse(subtotalController.text) ?? 0.0;
     tax = double.tryParse(taxController.text) ?? 0.0;
 
-    // Calculate tip based on mode (percentage or custom amount)
     if (useCustomTipAmount) {
       tipAmount = double.tryParse(customTipController.text) ?? 0.0;
     } else {
@@ -190,13 +177,11 @@ class BillData extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sets the tip percentage and recalculates the bill
   void setTipPercentage(double value) {
     tipPercentage = value;
     calculateBill();
   }
 
-  /// Toggles between percentage-based and custom tip amounts
   void toggleCustomTipAmount(bool value) {
     useCustomTipAmount = value;
     calculateBill();

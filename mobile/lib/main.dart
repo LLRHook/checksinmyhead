@@ -27,19 +27,9 @@ import 'config/theme.dart';
 import 'services/invite_link_service.dart';
 import 'services/version_policy_service.dart';
 
-// Purpose: Entry point for the Billington bill-splitting application.
-// This file initializes the app and sets up the global theme and navigation routes.
-//
-// Features:
-// - Configures app-wide theming with light/dark mode support
-// - Sets up navigation routes to key screens
-// - Initializes Flutter binding
-// - Loads saved accent color preference on startup
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load saved accent color before running the app
   final prefsService = PreferencesService();
   final savedColor = await prefsService.getAccentColor();
   if (savedColor != null) {

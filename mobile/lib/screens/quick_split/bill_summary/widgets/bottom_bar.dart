@@ -50,7 +50,6 @@ class BottomBar extends StatelessWidget {
             ? Colors.black.withValues(alpha: 0.2)
             : Colors.black.withValues(alpha: 0.05);
 
-    // In dark mode, use dark text on bright buttons for better contrast
     final buttonTextColor =
         isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 

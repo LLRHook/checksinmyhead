@@ -19,30 +19,6 @@ import 'package:flutter/material.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/widgets/participant_avatar.dart';
 
-/// ParticipantSelector
-///
-/// A reusable widget that displays a horizontal list of participant avatars with
-/// selection, assignment, and birthday person functionality.
-///
-/// This component allows users to:
-/// 1. Select individual or multiple participants
-/// 2. Toggle birthday status for special pricing calculations
-/// 3. View assignment status in non-multi-select mode
-///
-/// The component adapts its appearance based on the current theme (light/dark mode)
-/// and maintains a consistent height to prevent layout jumps.
-///
-/// Inputs:
-/// - participants: List of all available people to display
-/// - assignedPeople: People who are currently assigned to an item
-/// - selectedPeople: Currently selected people (controlled by parent)
-/// - birthdayPerson: Person marked as having a birthday (for special calculations)
-/// - onPersonTap: Callback when a person avatar is tapped
-/// - onBirthdayToggle: Callback when long-pressing to toggle birthday status
-/// - isMultiSelectMode: Whether multiple selection is enabled
-///
-/// Side effects: None - this is a stateless UI component that triggers
-/// callbacks provided by the parent widget
 class ParticipantSelector extends StatelessWidget {
   final List<Person> participants;
   final List<Person> assignedPeople;

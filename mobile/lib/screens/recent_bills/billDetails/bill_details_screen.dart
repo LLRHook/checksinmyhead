@@ -56,7 +56,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
 
   bool _wasNameUpdated = false;
 
-  // Instance of RecentBillsManager for managing bill data
   final _billsManager = RecentBillsManager();
 
   @override
@@ -75,7 +74,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
       initialName: currentName,
     );
 
-    // Check if name was changed and not empty
     if (newName.isNotEmpty && newName != currentName) {
       HapticFeedback.lightImpact();
 
@@ -110,7 +108,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for consistent appearance in both modes
     final scaffoldBgColor = isDark ? colorScheme.surface : Colors.grey[50];
 
     final appBarIconColor = colorScheme.onSurface;
@@ -241,7 +238,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
 
                         const SizedBox(height: 16),
 
-                        // Participants card with staggered animation (starts after bill summary)
                         TweenAnimationBuilder<double>(
                           tween: Tween<double>(begin: 0.0, end: 1.0),
                           duration: const Duration(milliseconds: 500),
@@ -419,10 +415,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
     );
   }
 
-  /// Builds the premium header with gradient background and animations
-  ///
-  /// This method creates an eye-catching header that displays the bill name, date,
-  /// and total amount with various animations for a premium feel.
   Widget _buildPremiumHeader(
     BuildContext context,
     Color shadowColor,
@@ -603,7 +595,6 @@ class _ShimmerEffectState extends State<ShimmerEffect>
 
   @override
   void dispose() {
-    // Properly dispose of the animation controller to prevent memory leaks
     _controller.dispose();
     super.dispose();
   }
@@ -784,7 +775,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                         textColor: textColor,
                       ),
 
-                      // Tip row - only shown if tip amount is greater than zero
                       if (bill.tipAmount > 0) ...[
                         const SizedBox(height: 12),
                         Semantics(
@@ -796,7 +786,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                               Text('Tip', style: TextStyle(color: textColor)),
                               Row(
                                 children: [
-                                  // Tip amount in currency format
                                   Text(
                                     CurrencyFormatter.formatCurrency(
                                       bill.tipAmount,
@@ -808,7 +797,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  // Tip percentage badge
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 6,
@@ -918,9 +906,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
   }
 }
 
-/// SortedParticipantsCard
-///
-/// A wrapper around ParticipantsCard that sorts participants by amount owed in descending order
 class SortedParticipantsCard extends StatelessWidget {
   final RecentBillModel bill;
   final BillCalculations calculations;

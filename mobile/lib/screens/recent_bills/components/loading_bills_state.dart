@@ -17,21 +17,6 @@
 
 import 'package:flutter/material.dart';
 
-/// LoadingBillsState
-///
-/// A loading indicator widget that displays animated bill card placeholders
-/// while bill data is being fetched. This component provides visual feedback
-/// to users during the loading process with a subtle pulsing animation.
-///
-/// Features:
-/// - Animated shimmer effect with theme-aware colors
-/// - Placeholder cards that match the layout of actual bill cards
-/// - Smooth opacity animation to indicate loading state
-/// - Responsive layout that adapts to different screen sizes
-///
-/// This component creates a seamless loading experience that maintains
-/// the same visual structure as the actual content, reducing perceived
-/// loading time and layout shifts when the real data arrives.
 class LoadingBillsState extends StatefulWidget {
   const LoadingBillsState({super.key});
 
@@ -49,8 +34,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
   void initState() {
     super.initState();
 
-    // Initialize the animation controller with a moderate duration
-    // and set it to repeat with reverse for a breathing effect
     _loadingAnimationController = AnimationController(
       vsync: this, // Use this widget as the vsync source
       duration: const Duration(milliseconds: 1500), // 1.5 seconds per cycle
@@ -66,8 +49,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
 
   @override
   void dispose() {
-    // Clean up the animation controller when the widget is removed
-    // This prevents memory leaks and unnecessary processing
     _loadingAnimationController.dispose();
     super.dispose();
   }
@@ -83,7 +64,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
     return Padding(
       padding: const EdgeInsets.only(top: 20.0),
       child: Column(
-        // Generate 3 placeholder bill cards
         children: List.generate(3, (index) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 16.0), // Space between cards

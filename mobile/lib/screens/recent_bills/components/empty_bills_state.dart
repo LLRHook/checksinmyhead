@@ -18,20 +18,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// EmptyBillsState
-///
-/// A widget that provides a visually appealing empty state for the bills screen
-/// when no bills have been created yet. This component displays an informative
-/// message and a call-to-action button that guides users to create their first bill.
-///
-/// Features:
-/// - Visually engaging empty state with icon, title, and description
-/// - Theme-aware styling that adapts to light/dark mode for optimal readability
-/// - Prominent call-to-action button with haptic feedback
-/// - Responsive layout that works across different screen sizes
-///
-/// This component is designed to provide a good first-time user experience,
-/// clearly communicating the next steps to users who haven't created any bills yet.
 class EmptyBillsState extends StatelessWidget {
   const EmptyBillsState({super.key});
 
@@ -41,14 +27,10 @@ class EmptyBillsState extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for optimal readability in both modes
-    // Icon uses primary color in both light and dark modes
     final iconColor = colorScheme.primary;
 
-    // Title uses full surface color for maximum contrast
     final titleColor = colorScheme.onSurface;
 
-    // Subtitle uses slightly transparent color - more opaque in dark mode for better readability
     final subtitleColor =
         isDark
             ? colorScheme.onSurface.withValues(
@@ -56,7 +38,6 @@ class EmptyBillsState extends StatelessWidget {
             ) // More visible in dark mode
             : colorScheme.onSurface.withValues(alpha: 0.7);
 
-    // Button text color - dark in dark mode for better contrast on bright buttons
     final buttonTextColor =
         isDark
             ? Colors.black.withValues(
@@ -93,7 +74,6 @@ class EmptyBillsState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Descriptive subtitle with center alignment
             Text(
               'Make your first bill to get started.',
               textAlign: TextAlign.center,
@@ -118,7 +98,6 @@ class EmptyBillsState extends StatelessWidget {
                   horizontal: 24,
                   vertical: 16,
                 ),
-                // Rounded corners for modern look
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

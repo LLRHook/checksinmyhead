@@ -22,20 +22,6 @@ import 'package:checks_frontend/config/theme.dart';
 import 'dart:math';
 import 'package:checks_frontend/models/person.dart';
 
-/// A reusable participant avatar component that displays user information with
-/// various visual states for assignment, selection, and birthday status.
-///
-/// This widget creates a consistent, accessible representation of participants
-/// across the app with features including:
-/// - Customized avatar appearance with user's initial or birthday cake icon
-/// - Visual indicators for assignment and selection states
-/// - Animated effects including pulse animations and birthday celebrations
-/// - Color adaptations for both light and dark themes to ensure readability
-/// - Haptic feedback on interactions for enhanced user experience
-/// - Proper overflow handling for names of different lengths
-///
-/// The avatar displays the person's first initial by default, but shows a
-/// cake icon with animation effects when the person is marked as the birthday person.
 class ParticipantAvatar extends StatelessWidget {
   final Person person;
 
@@ -53,9 +39,6 @@ class ParticipantAvatar extends StatelessWidget {
   final String? occurrenceLabel;
   final Color? surfaceColor;
 
-  /// Creates a participant avatar with the specified states and callbacks
-  ///
-  /// All parameters are required to ensure consistent appearance and behavior across the app.
   const ParticipantAvatar({
     super.key,
     required this.person,
@@ -89,11 +72,9 @@ class ParticipantAvatar extends StatelessWidget {
 
     final nameColor = _getNameColor(context, birthdayColor);
 
-    // Border color for the checkmark - use neutral background color based on theme
     final checkmarkBorderColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
-    // Check if we need to show percentage info
     final hasCustomSplit =
         assignedPercentage != null &&
         assignedPercentage != 100.0 &&
@@ -122,7 +103,6 @@ class ParticipantAvatar extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      // Circular progress indicator for custom split percentages
                       if (hasCustomSplit)
                         SizedBox(
                           width: 54,
@@ -130,7 +110,6 @@ class ParticipantAvatar extends StatelessWidget {
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              // Background circle
                               Container(
                                 width: 54,
                                 height: 54,
@@ -157,7 +136,6 @@ class ParticipantAvatar extends StatelessWidget {
                           ),
                         ),
 
-                      // Outer selection ring - shows when selected or assigned (but not custom split)
                       if (!hasCustomSplit)
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
@@ -279,7 +257,6 @@ class ParticipantAvatar extends StatelessWidget {
 
                 const SizedBox(height: 2),
 
-                // Name and percentage labels stacked vertically
                 Column(
                   children: [
                     SizedBox(
@@ -302,7 +279,6 @@ class ParticipantAvatar extends StatelessWidget {
                       ),
                     ),
 
-                    // Percentage label if custom split
                     if (hasCustomSplit)
                       Text(
                         '${assignedPercentage!.toStringAsFixed(0)}%',
@@ -328,10 +304,6 @@ class ParticipantAvatar extends StatelessWidget {
     );
   }
 
-  /// Calculates the appropriate text color for the name label based on state and theme
-  ///
-  /// Enhances visibility in dark mode with adaptive lightening for different colors.
-  /// Returns a color that ensures proper contrast against the background.
   Color _getNameColor(BuildContext context, Color birthdayColor) {
     final brightness = Theme.of(context).brightness;
 
@@ -365,7 +337,6 @@ class ParticipantAvatar extends StatelessWidget {
       return Theme.of(context).colorScheme.onSurface;
     }
 
-    // Default color for inactive state - lighter in dark mode
     return brightness == Brightness.dark
         ? Theme.of(context).colorScheme.onSurface.withValues(
           alpha: 0.9,
@@ -373,10 +344,6 @@ class ParticipantAvatar extends StatelessWidget {
         : Colors.grey.shade700; // Darker gray in light mode
   }
 
-  /// Calculates the appropriate color for the selection ring based on theme
-  ///
-  /// Enhances visibility in dark mode with adaptive lightening for different colors.
-  /// Returns a color that ensures the selection indicator is clearly visible.
   Color _getSelectionColor(Color color, Brightness brightness) {
     // Check if color is in the purple family (harder to see in dark mode)
     bool isPurplish = ColorUtils.isPurplish(color);
@@ -394,12 +361,10 @@ class ParticipantAvatar extends StatelessWidget {
         ); // 40% lighter for other colors
       }
     }
-    // Slightly darker color for light mode to enhance contrast
     return ColorUtils.getDarkenedColor(color, 0.1);
   }
 
   Widget _buildShakingCakeIcon(Color backgroundColor, Brightness brightness) {
-    // Adjust cake icon color for dark mode to ensure visibility
     final iconColor =
         brightness == Brightness.dark
             ? Colors.black.withValues(
@@ -428,7 +393,6 @@ class ParticipantAvatar extends StatelessWidget {
         return Stack(
           alignment: Alignment.center,
           children: [
-            // Glowing background effect with pulsing intensity
             Container(
               width: 36,
               height: 36,
@@ -457,7 +421,6 @@ class ParticipantAvatar extends StatelessWidget {
               ),
             ),
 
-            // Sparkle effect that moves independently from the cake
             Positioned(
               top: 4 + sin(value * pi * 5) * 4, // Moving vertically
               right: 4 + cos(value * pi * 5) * 4, // Moving horizontally

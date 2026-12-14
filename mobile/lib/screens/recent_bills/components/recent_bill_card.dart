@@ -25,21 +25,6 @@ import 'package:checks_frontend/services/api_service.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-/// RecentBillCard
-///
-/// A card widget that displays a summary of a recent bill in the bill history list.
-/// This component serves as an entry point to view detailed bill information and
-/// provides quick actions for managing the bill.
-///
-/// Features:
-/// - Displays key bill information (date, participants, total amount)
-/// - Theme-aware styling that adapts to light/dark mode
-/// - Interactive elements with visual feedback (ripple effects, haptic feedback)
-/// - Quick actions for viewing details or deleting the bill
-/// - Confirmation dialog for delete operations
-///
-/// This component is designed to be used within a list of recent bills, providing
-/// a consistent and visually appealing way to browse bill history.
 class RecentBillCard extends StatefulWidget {
   final RecentBillModel bill;
   final bool showBillTotalsInUSD;
@@ -48,7 +33,6 @@ class RecentBillCard extends StatefulWidget {
 
   final VoidCallback onRefreshNeeded;
 
-  /// Optional callback to retry uploading a bill that has no share URL
   final Future<String?> Function()? onRetryUpload;
 
   const RecentBillCard({
@@ -65,10 +49,8 @@ class RecentBillCard extends StatefulWidget {
 }
 
 class _RecentBillCardState extends State<RecentBillCard> {
-  /// Whether a retry upload is currently in progress
   bool _isRetrying = false;
 
-  /// Handles the retry upload action for the "Get Link" button
   Future<void> _handleRetryUpload() async {
     if (_isRetrying || widget.onRetryUpload == null) return;
 
@@ -123,7 +105,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
       ),
     );
 
-    // If bill name was updated, trigger a refresh instead of deletion
     if (wasUpdated == true) {
       widget.onRefreshNeeded();
     }
@@ -135,8 +116,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for adaptive styling
-    // Card background - surface color in dark mode, white in light mode
     final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final cardShadowColor =
@@ -144,13 +123,11 @@ class _RecentBillCardState extends State<RecentBillCard> {
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .04);
 
-    // Divider color - subtle in both modes
     final dividerColor =
         isDark
             ? colorScheme.outline.withValues(alpha: .2)
             : Colors.grey.shade100;
 
-    // Date text color - full contrast for good readability
     final dateColor = colorScheme.onSurface;
 
     final participantsTextColor =
@@ -163,7 +140,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
             ? ColorUtils.adjustColorForDarkMode(widget.bill.color)
             : widget.bill.color;
 
-    // Dialog background color
     final dialogBgColor = isDark ? colorScheme.surface : Colors.white;
 
     return Container(
@@ -281,7 +257,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            // Background using bill color with appropriate opacity
                             color:
                                 isDark
                                     ? adjustedBillColor.withValues(
@@ -455,15 +430,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
     );
   }
 
-  /// Displays a confirmation dialog and handles bill deletion
-  ///
-  /// This method shows a dialog asking the user to confirm deletion,
-  /// then deletes the bill if confirmed and notifies the parent widget.
-  ///
-  /// Parameters:
-  /// - context: The build context
-  /// - colorScheme: The current theme's color scheme
-  /// - dialogBgColor: The background color for the dialog
   Future<void> _confirmDelete(
     BuildContext context,
     ColorScheme colorScheme,
@@ -471,7 +437,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
   ) async {
     HapticFeedback.mediumImpact();
 
-    // Show a confirmation dialog with iOS-native styling
     final confirmed = await AppDialogs.showConfirmationDialog(
       context: context,
       title: 'Delete Bill',
@@ -482,7 +447,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
     );
 
     if (confirmed == true) {
-      // Delete from persistent storage
       await RecentBillsManager().deleteBill(widget.bill.id);
 
       HapticFeedback.mediumImpact();

@@ -18,25 +18,6 @@
 import 'package:flutter/material.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-/// A customized bottom bar widget for the assignment screen that displays
-/// the total bill amount and provides a continue button for navigation.
-///
-/// This widget creates a persistent bottom bar with:
-/// - Total bill amount display on the left side
-/// - Continue button with arrow icon on the right side
-/// - Theme-aware styling for both light and dark modes
-/// - Subtle shadow effect for visual depth
-///
-/// The bottom bar is designed to provide clear next steps for users while
-/// maintaining visibility of the important bill total information.
-///
-/// Example usage:
-/// ```dart
-/// AssignmentBottomBar(
-///   totalBill: 45.75,
-///   onContinueTap: () => Navigator.push(context, MaterialPage(...)),
-/// )
-/// ```
 class AssignmentBottomBar extends StatelessWidget {
   /// The total bill amount to display in the receipt's original currency.
   final double totalBill;
@@ -44,9 +25,6 @@ class AssignmentBottomBar extends StatelessWidget {
 
   final VoidCallback onContinueTap;
 
-  /// Creates an AssignmentBottomBar with the required parameters
-  ///
-  /// Both [totalBill] and [onContinueTap] must be provided.
   const AssignmentBottomBar({
     super.key,
     required this.totalBill,
@@ -59,8 +37,6 @@ class AssignmentBottomBar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Define theme-aware colors that adapt to light/dark mode
-    // Background color uses different surface colors based on brightness
     final backgroundColor =
         brightness == Brightness.dark
             ? colorScheme.surfaceContainerHighest
@@ -76,7 +52,6 @@ class AssignmentBottomBar extends StatelessWidget {
             ? colorScheme.onSurface.withValues(alpha: .7)
             : Colors.grey;
 
-    // Value color uses the main contrast color for visibility
     final valueColor = colorScheme.onSurface;
 
     return Container(
@@ -125,7 +100,6 @@ class AssignmentBottomBar extends StatelessWidget {
               onPressed: onContinueTap,
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.primary,
-                // Button text color adapts to provide better contrast in different themes
                 foregroundColor:
                     brightness == Brightness.dark
                         ? Colors.black.withValues(

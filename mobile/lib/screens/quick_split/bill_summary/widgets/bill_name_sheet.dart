@@ -18,9 +18,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// BillNameSheet - Modal sheet for naming a bill before saving
-///
-/// This sheet provides an interface for naming bills
 class BillNameSheet {
   static Future<String> show({
     required BuildContext context,

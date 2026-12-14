@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Dialog utility class for creating consistent iOS-style dialogs
 class AppDialogs {
   /// Bottom sheet explaining why the flow cannot continue yet.
   static void showValidationSheet(
@@ -108,21 +107,6 @@ class AppDialogs {
     );
   }
 
-  /// Creates a consistent iOS-styled alert dialog with better native appearance
-  ///
-  /// This method standardizes the dialog appearance across the app by:
-  /// - Using proper CupertinoDialogAction widgets for iOS-native button styling
-  /// - Maintaining consistent spacing and font sizes
-  /// - Supporting both destructive and non-destructive actions
-  /// - Automatically adapting to light/dark mode
-  ///
-  /// Parameters:
-  /// - context: BuildContext for theming
-  /// - title: Dialog title text
-  /// - message: Dialog content text
-  /// - cancelText: Text for the cancel button
-  /// - confirmText: Text for the confirm button
-  /// - isDestructive: Whether the confirm action is destructive (will use red color)
   static Future<bool?> showConfirmationDialog({
     required BuildContext context,
     required String title,

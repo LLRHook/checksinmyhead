@@ -47,7 +47,6 @@ class ShareUtils {
     );
   }
 
-  /// Generates formatted text for bill summary with person-based lookups
   static Future<String> generateShareText({
     required List<Person> participants,
     required Map<Person, double> personShares,
@@ -237,7 +236,6 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
   @override
   void initState() {
     super.initState();
-    // Create a copy to avoid modifying the original
     _options = ShareOptions(
       showAllItems: widget.initialOptions.showAllItems,
       showPersonItems: widget.initialOptions.showPersonItems,
@@ -250,7 +248,6 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Calculate theme-aware colors for better appearance in both light/dark modes
     final sheetBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final containerBgColor =
@@ -260,7 +257,6 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
 
     final titleColor = colorScheme.onSurface;
 
-    // Dark text on bright button in dark mode for better contrast
     final buttonTextColor =
         isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 

@@ -755,7 +755,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
     );
   }
 
-  /// Builds a selectable person chip matching RecentPeopleSection styling
   Widget _buildPersonChip(
     Person person,
     bool isSelected,

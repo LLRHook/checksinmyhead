@@ -39,25 +39,6 @@ import 'widgets/continue_button.dart';
 import 'widgets/currency_section.dart';
 import 'widgets/currency_conversion_preview.dart';
 
-/// BillEntryScreen - Main interface for entering bill details
-///
-/// This screen allows users to:
-/// - Enter bill subtotal and tax
-/// - Configure tip amount (percentage or custom)
-/// - Add itemized expenses
-/// - Review bill summary before proceeding
-///
-/// The screen handles validation to ensure that:
-/// - A subtotal is entered
-/// - At least one item is added
-/// - The items' total matches the entered subtotal
-///
-/// Inputs:
-///   - List of participants from the previous screen
-///
-/// Side effects:
-///   - Creates and manages a BillData instance
-///   - Navigates to ItemAssignmentScreen when valid data is entered
 class BillEntryScreen extends StatefulWidget {
   final List<Person> participants;
   final bool lazyMode;
@@ -89,12 +70,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
     super.dispose();
   }
 
-  /// Validates bill data and proceeds to item assignment screen
-  ///
-  /// Checks that:
-  /// - Subtotal is greater than zero
-  /// - At least one item has been added
-  /// - Total of all items matches the entered subtotal (within rounding tolerance)
   Future<void> _continueToItemAssignment() async {
     if (!_billData.currencyConfirmed) {
       await CurrencySection.show(context: context, billData: _billData);
@@ -110,7 +85,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
       return;
     }
 
-    // Check if items total matches the subtotal (allowing for a small rounding error)
     final difference = (_billData.subtotal - _billData.itemsTotal).abs();
     if (difference > 0.01) {
       _showValidationError('Missing some items? Your totals don\'t match yet.');
@@ -122,10 +96,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
     _navigateToItemAssignment();
   }
 
-  /// Shows a detailed validation error in a bottom sheet
-  ///
-  /// Displays an error message with an icon and a dismissible button,
-  /// providing clear feedback about validation issues.
   void _showValidationError(String message) {
     AppDialogs.showValidationSheet(
       context,
@@ -205,10 +175,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
     }
   }
 
-  /// Shows a floating snackbar with an info icon
-  ///
-  /// Used for lightweight notifications that don't require
-  /// user intervention to dismiss.
   void _showSnackBar(String message) {
     HapticFeedback.vibrate();
 
@@ -282,7 +248,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                   const SizedBox(height: AppSpacing.large),
 
-                  // Preview the bill in the tab's display currency.
                   Consumer<BillData>(
                     builder: (context, billData, _) {
                       return widget.tab != null &&
@@ -303,7 +268,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                   const SizedBox(height: AppSpacing.large),
 
-                  // Tip configuration (percentage or custom amount)
                   const TipOptionsSection(),
 
                   const SizedBox(height: AppSpacing.large),

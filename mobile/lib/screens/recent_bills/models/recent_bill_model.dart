@@ -315,22 +315,10 @@ class RecentBillModel {
     };
   }
 
-  /// Formats the date in a readable MM/DD/YYYY format
-  ///
-  /// This getter provides a consistent date format for display throughout the app.
   String get formattedDate {
     return '${date.month}/${date.day}/${date.year}';
   }
 
-  /// Returns a condensed summary of participants for display
-  ///
-  /// This method creates a user-friendly string showing the first few participants
-  /// and a count of remaining participants if there are more than can be displayed.
-  ///
-  /// Format examples:
-  /// - "No participants" (if empty)
-  /// - "John & Mary" (if 2 or fewer)
-  /// - "John, Mary & 3 more" (if more than 2)
   String get participantSummary {
     if (participantNames.isEmpty) return 'No participants';
 
@@ -338,14 +326,9 @@ class RecentBillModel {
       return participantNames.join(' & ');
     }
 
-    // For 3+ participants, show first two and a count of others
     return '${participantNames[0]}, ${participantNames[1]} & ${participantCount - 2} more';
   }
 
-  /// Converts participant names to Person objects
-  ///
-  /// This getter creates a list of Person objects from the stored names,
-  /// applying the bill's color to each person for consistent styling.
   late final List<Person> _registry =
       receiptParticipants ??
       [
@@ -374,14 +357,6 @@ class RecentBillModel {
         );
   }
 
-  /// Generates bill items from the saved data
-  ///
-  /// This method reconstructs BillItem objects from the stored JSON data,
-  /// including their assignments to people.
-  ///
-  /// Returns:
-  /// - A list of BillItem objects with their prices and assignments
-  /// - Empty list if no items are available
   List<BillItem> getBillItems() {
     if (items == null) {
       return [];
@@ -389,7 +364,6 @@ class RecentBillModel {
 
     final billItems =
         items!.map((itemData) {
-          // Extract item properties with fallbacks for missing data
           final name = itemData['name'] as String? ?? 'Unknown Item';
           final price = (itemData['price'] as num?)?.toDouble() ?? 0.0;
           final assignments = itemData['assignments'] as Map<String, dynamic>?;
@@ -397,7 +371,6 @@ class RecentBillModel {
           Map<Person, double> personAssignments = {};
           if (assignments != null) {
             assignments.forEach((personName, percentage) {
-              // Only include positive percentages
               if (percentage is num && percentage > 0) {
                 personAssignments[_savedPerson(personName)] =
                     percentage.toDouble();
@@ -415,20 +388,6 @@ class RecentBillModel {
     return billItems;
   }
 
-  /// Calculates each person's share of the bill
-  ///
-  /// This method determines how much each participant should pay based on their
-  /// item assignments, including their proportional share of tax and tip.
-  ///
-  /// The calculation logic:
-  /// 1. If items with assignments exist:
-  ///    a. Calculate each person's share of item costs
-  ///    b. Distribute tax and tip proportionally
-  /// 2. If no items or no assignments:
-  ///    a. Split the total bill equally among all participants
-  ///
-  /// Returns:
-  /// - A map of Person objects to their calculated share amounts
   Map<Person, double> generatePersonShares() {
     if (savedShares != null) {
       return {
@@ -457,12 +416,10 @@ class RecentBillModel {
 
       List<BillItem> billItems = getBillItems();
 
-      // Calculate item amounts for each person based on their assigned percentages
       for (var item in billItems) {
         item.assignments.forEach((person, percentage) {
           final amount = item.price * percentage / 100;
 
-          // Add to person's running total (or create entry if first item)
           shares.update(
             person,
             (value) => value + amount,

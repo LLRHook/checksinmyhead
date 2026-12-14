@@ -22,34 +22,12 @@ import 'package:flutter/services.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 
-/// AssignmentProvider
-///
-/// A ChangeNotifier that manages the state of bill splitting assignments.
-/// This provider serves as the central state management class for the bill
-/// splitting functionality, handling all operations that modify the assignment state
-/// such as selecting participants, assigning items, and calculating shares.
-///
-/// It uses the AssignmentData immutable data class to store the current state
-/// and AssignmentUtils to perform calculations.
-///
-/// This provider properly cleans up resources when disposed to prevent memory leaks.
 class AssignmentProvider extends ChangeNotifier {
   late AssignmentData _data;
 
   final IconData universalItemIcon =
       Icons.restaurant_menu; // For general food/drink items
 
-  /// Creates an AssignmentProvider with initial bill data.
-  ///
-  /// @param participants List of people participating in the bill
-  /// @param items List of bill items to be split
-  /// @param subtotal Sum of all item prices before tax and tip
-  /// @param tax Tax amount
-  /// @param tipAmount Tip amount in currency
-  /// @param total Total bill amount (subtotal + tax + tip)
-  /// @param tipPercentage Tip as percentage of subtotal
-  /// @param isCustomTipAmount Whether tip was entered as amount (true) or percentage (false)
-  /// @param initialBirthdayPerson The initial birthday person for the bill
   AssignmentProvider({
     required List<Person> participants,
     required List<BillItem> items,
@@ -73,7 +51,6 @@ class AssignmentProvider extends ChangeNotifier {
       birthdayPerson: initialBirthdayPerson,
     );
 
-    // Check if items already have assignments
     bool hasExistingAssignments = false;
     for (var item in items) {
       if (item.assignments.isNotEmpty) {
@@ -83,7 +60,6 @@ class AssignmentProvider extends ChangeNotifier {
     }
 
     if (hasExistingAssignments) {
-      // Use the existing assignments instead of initializing from scratch
       _recalculateFromExistingAssignments();
     } else {
       _calculateInitialAssignments();
@@ -145,14 +121,6 @@ class AssignmentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Toggles birthday status for a person.
-  ///
-  /// Birthday persons receive special handling, such as having their
-  /// items paid for by others. If the person already has birthday status,
-  /// it will be removed. Otherwise, they will be marked as the birthday person
-  /// and any previous birthday person designation will be cleared.
-  ///
-  /// @param person The person to toggle birthday status for
   void toggleBirthdayPerson(Person person) {
     if (_data.birthdayPerson == person) {
       _data = _data.copyWith(clearBirthdayPerson: true);
@@ -182,10 +150,6 @@ class AssignmentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Assigns an item to participants based on the given percentage distribution.
-  ///
-  /// @param item The bill item to assign
-  /// @param newAssignments Map of Person to percentage values (0-100)
   void assignItem(BillItem item, Map<Person, double> newAssignments) {
     HapticFeedback.mediumImpact(); // Provide haptic feedback for user confirmation
     _data = AssignmentUtils.assignItem(_data, item, newAssignments);
@@ -195,17 +159,12 @@ class AssignmentProvider extends ChangeNotifier {
   void splitItemEvenly(BillItem item, List<Person> people) {
     if (people.isEmpty) return;
 
-    // Calculate even split percentages
     Map<Person, double> newAssignments = AssignmentUtils.splitItemEvenly(
       people,
     );
     assignItem(item, newAssignments);
   }
 
-  /// Splits any remaining unassigned amount evenly among all participants.
-  ///
-  /// This is typically used at the end of the bill splitting process to
-  /// distribute any items that haven't been manually assigned.
   void splitUnassignedAmountEvenly() {
     if (_data.unassignedAmount <= 0) return;
 
@@ -215,16 +174,10 @@ class AssignmentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Calculates a person's percentage of the total bill.
-  /// This is useful for UI displays showing proportional contributions.
-  /// @param person The person to calculate percentage for
-  /// @return The percentage of the total bill assigned to the person
   double getPersonBillPercentage(Person person) {
     return AssignmentUtils.getPersonBillPercentage(person, _data);
   }
 
-  /// Cleanup resources when the provider is no longer needed
-  /// to prevent memory leaks.
   @override
   void dispose() {
     _data = _data.copyWith(

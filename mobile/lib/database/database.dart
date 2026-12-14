@@ -420,7 +420,6 @@ class AppDatabase extends _$AppDatabase {
 
   static const int maxRecentBills = 30;
 
-  // Stores a new bill in history
   Future<int> saveBill({
     int? billId,
     required List<Person> participants,

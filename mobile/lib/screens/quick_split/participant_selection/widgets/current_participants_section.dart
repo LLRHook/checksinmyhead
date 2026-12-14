@@ -55,7 +55,6 @@ class _CurrentParticipantsSectionState
     });
   }
 
-  /// Animates the removal of a person before actually removing them from the list
   void _removePerson(int index, BuildContext context, Person person) {
     final provider = Provider.of<ParticipantsProvider>(context, listen: false);
 

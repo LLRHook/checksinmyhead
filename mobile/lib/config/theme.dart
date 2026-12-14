@@ -23,9 +23,7 @@ class AppSpacing {
   static const double large = 24.0;
 }
 
-/// Defines the app's theme configuration for both light and dark modes
 class AppTheme {
-  // Default color palette
   static const Color defaultPrimary = Color(0xFF328983);
   static const Color _secondaryColor = Color(0xFFD9B38C);
   static const Color _accentColor = Color(0xFF4C5B6B);

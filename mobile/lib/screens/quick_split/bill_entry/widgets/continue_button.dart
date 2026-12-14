@@ -19,19 +19,6 @@ import 'package:checks_frontend/screens/quick_split/bill_entry/models/bill_data.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// ContinueButton - Context-aware action button for bill entry navigation
-///
-/// A prominent button that changes appearance and text based on the current
-/// state of bill entry. Shows different states for:
-/// - Items matching subtotal (success state with checkmark)
-/// - Items added but not matching subtotal (standard continue)
-/// - No items added (prompting user to add items)
-///
-/// Features:
-/// - Visual feedback through color changes based on validation state
-/// - Theme-aware styling for both light and dark modes
-/// - Subtle elevation shadow for depth
-/// - Adaptive text and icons based on current bill state
 class ContinueButton extends StatelessWidget {
   final VoidCallback onPressed;
 
@@ -43,7 +30,6 @@ class ContinueButton extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Check if items total matches subtotal (with small tolerance for rounding errors)
     final isItemsMatchingSubtotal =
         billData.subtotal > 0 &&
         (billData.subtotal - billData.itemsTotal).abs() <= 0.01;
@@ -53,11 +39,9 @@ class ContinueButton extends StatelessWidget {
             ? const Color(0xFF66BB6A) // Softer green for dark mode
             : const Color(0xFF4CAF50); // Standard green for light mode
 
-    // Use success color when items match, otherwise use theme primary color
     final buttonColor =
         isItemsMatchingSubtotal ? successColor : colorScheme.primary;
 
-    // Use dark text on bright backgrounds for better contrast in dark mode
     final textColor =
         isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 
@@ -90,7 +74,6 @@ class ContinueButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Success state - items match subtotal
             if (!billData.currencyConfirmed) ...[
               const Icon(Icons.currency_exchange, size: 20),
               const SizedBox(width: 8),
@@ -107,9 +90,7 @@ class ContinueButton extends StatelessWidget {
                   color: textColor,
                 ),
               ),
-            ]
-            // Items added but don't match subtotal
-            else if (hasItems) ...[
+            ] else if (hasItems) ...[
               Text(
                 'Continue',
                 style: TextStyle(

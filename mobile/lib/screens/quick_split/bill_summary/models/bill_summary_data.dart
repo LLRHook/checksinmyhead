@@ -86,7 +86,6 @@ class BillSummaryData {
     );
   }
 
-  /// Creates a BillSummaryData from a RecentBillModel
   factory BillSummaryData.fromRecentBill(RecentBillModel bill) {
     final participants = bill.participants;
     final personShares = bill.generatePersonShares();

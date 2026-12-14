@@ -24,22 +24,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-/// ItemsSection - Interactive section for adding and managing bill line items
-///
-/// Provides a complete interface for entering, tracking, and managing bill items.
-/// Features animated progress tracking, collapsible item lists, and real-time validation.
-///
-/// Purpose:
-///   - Allow users to itemize their bill with individual items and prices
-///   - Display a progress indicator showing how much of the subtotal has been itemized
-///   - Provide visual feedback on input validation and subtotal matching status
-///
-/// Inputs:
-///   - showSnackBar: Function to display temporary notification messages
-///
-/// Side effects:
-///   - Updates the BillData provider with new items
-///   - Provides haptic feedback for user interactions
 class ItemsSection extends StatefulWidget {
   final Function(String) showSnackBar;
 
@@ -56,7 +40,6 @@ class _ItemsSectionState extends State<ItemsSection>
 
   bool _isItemsListCollapsed = false;
 
-  // Maximum number of items to show when the list is collapsed
   final int _maxVisibleItemsWhenCollapsed = 3;
 
   @override
@@ -75,7 +58,6 @@ class _ItemsSectionState extends State<ItemsSection>
       ),
     );
 
-    // Update the BillData model whenever the animation updates
     _progressAnimation.addListener(() {
       final billData = Provider.of<BillData>(context, listen: false);
       billData.updateAnimatedItemsTotal(_progressAnimation.value);
@@ -88,12 +70,7 @@ class _ItemsSectionState extends State<ItemsSection>
     super.dispose();
   }
 
-  /// Updates the progress animation when items total changes
-  ///
-  /// Only starts a new animation if there's a significant change to prevent
-  /// unnecessary animations for small rounding differences.
   void _updateAnimation(BillData billData) {
-    // Only animate if there's a significant change (greater than 1 cent)
     if ((billData.itemsTotal - billData.animatedItemsTotal).abs() > 0.01) {
       _progressAnimation = Tween<double>(
         begin: billData.animatedItemsTotal,
@@ -110,15 +87,7 @@ class _ItemsSectionState extends State<ItemsSection>
     }
   }
 
-  /// Adds a new item to the bill with validation
-  ///
-  /// Performs multiple validation checks:
-  /// - Ensures subtotal has been entered
-  /// - Validates item name and price are provided
-  /// - Ensures price is a valid positive number
-  /// - Checks that adding the item won't exceed the subtotal
   void _addItem(BillData billData) {
-    // First check: Validate that a subtotal has been entered
     if (billData.subtotal <= 0) {
       widget.showSnackBar('Please enter a subtotal before adding items');
       HapticFeedback.vibrate();
@@ -184,12 +153,6 @@ class _ItemsSectionState extends State<ItemsSection>
     _updateAnimation(billData);
   }
 
-  /// Determines progress indicator color based on completion percentage
-  ///
-  /// Returns different colors based on how close the items total is to the subtotal:
-  /// - Red when over the subtotal
-  /// - Green when exactly matching the subtotal
-  /// - Primary color variations when approaching completion
   Color _getProgressColor(BuildContext context, double value, double subtotal) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -433,7 +396,6 @@ class _ItemsSectionState extends State<ItemsSection>
                 ),
               ),
               const Spacer(),
-              // Percentage pill with dynamic color
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -471,7 +433,6 @@ class _ItemsSectionState extends State<ItemsSection>
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  // Calculate progress percentage (capped at 100%)
                   final progressPercentage =
                       billData.subtotal > 0
                           ? (billData.animatedItemsTotal / billData.subtotal)
@@ -549,7 +510,6 @@ class _ItemsSectionState extends State<ItemsSection>
                 ],
                 const Spacer(),
 
-                // Clear all button - only show if multiple items exist
                 if (billData.items.length > 1)
                   TextButton.icon(
                     onPressed: () {
@@ -679,7 +639,6 @@ class _ItemsSectionState extends State<ItemsSection>
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Price pill with theme-colored background
                         Flexible(
                           child: Semantics(
                             label: CurrencyFormatter.formatCurrency(
@@ -754,7 +713,6 @@ class _ItemsSectionState extends State<ItemsSection>
               ]),
             ],
 
-            // Keep the existing "Show Less" button for expanded view
             if (!_isItemsListCollapsed &&
                 shouldShowCollapseControl &&
                 visibleItems.length >= 4) ...[

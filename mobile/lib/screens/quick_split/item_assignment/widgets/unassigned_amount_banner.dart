@@ -19,29 +19,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-/// UnassignedAmountBanner
-///
-/// A notification banner that displays the amount of money that hasn't been
-/// assigned to participants and provides a call-to-action to split it evenly.
-///
-/// This widget adapts to the current theme (light/dark mode) with appropriate
-/// color adjustments for optimal visibility and consistent styling.
-///
-/// The banner includes:
-/// - Warning icon to draw attention
-/// - Amount not assigned with currency formatting
-/// - Explanatory text encouraging user action
-/// - Visual indicator (hand icon) suggesting the banner is tappable
-///
-/// When tapped, the banner triggers haptic feedback and executes the provided
-/// onSplitEvenly callback.
-///
-/// Inputs:
-/// - unassignedAmount: The dollar amount that hasn't been assigned to participants
-/// - onSplitEvenly: Callback function to execute when banner is tapped
-///
-/// Side effects:
-/// - Triggers medium haptic feedback on tap for better user experience
 class UnassignedAmountBanner extends StatelessWidget {
   final double unassignedAmount;
   final String currencyCode;
@@ -58,7 +35,6 @@ class UnassignedAmountBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for consistent appearance in both light and dark modes
     final backgroundColor =
         isDark
             ? Color(0xFF442700).withValues(
@@ -109,7 +85,6 @@ class UnassignedAmountBanner extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Format currency with 2 decimal places for consistency
                       Text(
                         '${CurrencyFormatter.formatCurrency(unassignedAmount, currencyCode: currencyCode)} not assigned',
                         style: TextStyle(

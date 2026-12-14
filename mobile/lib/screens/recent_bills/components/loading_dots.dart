@@ -52,8 +52,6 @@ class _LoadingDotsState extends State<LoadingDots>
       vsync: this,
     )..repeat(); // Automatically repeat the animation indefinitely
 
-    // Create three separate animations, one for each dot
-    // Each animation is staggered in sequence for a wave-like effect
     _animations = List.generate(3, (index) {
       // Calculate the start and end points for each dot's animation
       // within the overall timeline (0.0 to 1.0)
@@ -74,7 +72,6 @@ class _LoadingDotsState extends State<LoadingDots>
 
   @override
   void dispose() {
-    // Properly dispose of the animation controller to prevent memory leaks
     _controller.dispose();
     super.dispose();
   }

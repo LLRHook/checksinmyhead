@@ -22,10 +22,6 @@ import '../models/bill_summary_data.dart';
 import '../utils/share_utils.dart';
 import 'package:checks_frontend/screens/settings/services/settings_manager.dart';
 
-/// Enhanced share sheet that offers multiple sharing options:
-/// 1. Share Link - Opens system share sheet with web link
-/// 2. Share Text Receipt - Opens share options modal for customizable text
-/// 3. Copy Link - Copies link directly to clipboard
 class EnhancedShareSheet extends StatelessWidget {
   final String? shareUrl;
   final BillSummaryData data;
@@ -106,7 +102,6 @@ class EnhancedShareSheet extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
-              // Share Link Option (only if URL exists)
               if (shareUrl != null && shareUrl!.isNotEmpty) ...[
                 _buildShareOption(
                   context: context,
@@ -143,7 +138,6 @@ class EnhancedShareSheet extends StatelessWidget {
                 },
               ),
 
-              // Copy Link Option (only if URL exists)
               if (shareUrl != null && shareUrl!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _buildShareOption(

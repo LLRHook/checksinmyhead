@@ -29,23 +29,6 @@ import 'widgets/bottom_bar.dart';
 import 'widgets/enhanced_share_sheet.dart';
 import 'widgets/person_card.dart';
 
-/// BillSummaryScreen - Displays a complete bill breakdown with sharing options
-///
-/// This screen shows the final bill summary, including total amount, item breakdown,
-/// and individual shares for each participant. It allows users to share the bill
-/// via the platform's share sheet and save the bill for later reference.
-///
-/// Inputs:
-///   - Participant list and their respective shares
-///   - Bill items with prices and assignments
-///   - Bill totals (subtotal, tax, tip, final total)
-///   - Tip configuration (percentage or custom amount)
-///   - Optional birthday person who pays nothing
-///
-/// Side effects:
-///   - Saves share preferences to persistent storage
-///   - Can trigger system share sheet
-///   - Can save bill to recent bills database
 class BillSummaryScreen extends StatefulWidget {
   final List<Person> participants;
   final Map<Person, double> personShares;
@@ -172,7 +155,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
 
     final titleColor = colorScheme.onSurface;
 
-    // Only override text color in dark mode
     final sectionTitleColor =
         isDark ? Colors.white : null; // Use default for light mode
 
@@ -280,7 +262,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                         }(),
                       ],
 
-                      // Extra space to ensure content isn't hidden behind the bottom bar
                       const SizedBox(height: 80),
                     ],
                   ),

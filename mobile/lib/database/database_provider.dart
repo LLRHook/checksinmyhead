@@ -18,7 +18,6 @@
 import 'database.dart';
 
 class DatabaseProvider {
-  // Ensures single instance across the app
   static final DatabaseProvider _instance = DatabaseProvider._internal();
 
   factory DatabaseProvider() {

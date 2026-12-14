@@ -71,9 +71,7 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Calculate theme-aware colors for better appearance in both light/dark modes
     final colorScheme = Theme.of(context).colorScheme;
-    // Dark text on bright button in dark mode for better contrast
 
     return SafeArea(
       child: Padding(
@@ -109,7 +107,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
               ),
             ),
 
-            // Description (only shown during onboarding)
             Padding(
               padding: EdgeInsets.only(bottom: 16),
               child: Text(
@@ -166,7 +163,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                                           _paymentIdentifiers.remove(option);
                                           _hasChanges = true;
                                         });
-                                        // Save changes immediately (without toast)
                                         widget.onSave(
                                           _selectedPayments,
                                           _paymentIdentifiers,
@@ -193,7 +189,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
               ),
             ),
 
-            // Add Continue button for onboarding only
             if (widget.isOnboarding)
               Column(
                 children: [
@@ -279,7 +274,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                     _paymentIdentifiers.remove(paymentMethod);
                     _hasChanges = true;
                   });
-                  // Save changes immediately (without toast)
                   widget.onSave(_selectedPayments, _paymentIdentifiers);
                 },
               ),

@@ -21,8 +21,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:checks_frontend/models/person.dart';
 
-/// Displays recently used people as interactive chips that can be quickly selected
-/// Uses a responsive wrap layout to handle variable-width names gracefully
 class RecentPeopleSection extends StatelessWidget {
   final List<Person> recentPeople;
 

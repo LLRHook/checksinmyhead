@@ -29,30 +29,17 @@ class BillCalculations {
 
   BillCalculations(this.bill);
 
-  /// Calculates the total cost of items assigned to each person
-  ///
-  /// This method determines how much each person is responsible for
-  /// based solely on the item assignments (before tax and tip).
-  ///
-  /// Returns:
-  /// - A Map where keys are receipt refs and values are their item totals
-  /// - If no items exist, returns a map with zeros for all participants
-  ///
-  /// Note: Results are cached for performance optimization
   Map<String, double> calculatePersonItemTotals() {
-    // Return cached result if available to avoid recalculation
     if (_personItemTotals != null) {
       return _personItemTotals!;
     }
 
     Map<String, double> personTotals = {};
 
-    // Initialize with zero for all participants to ensure all participants are included
     for (final name in bill.participants.map((p) => p.clientRef).toList()) {
       personTotals[name] = 0.0;
     }
 
-    // If we don't have items or assignments, return zeros for everyone
     if (bill.items == null || bill.items!.isEmpty) {
       _personItemTotals = personTotals;
       return personTotals;
@@ -72,16 +59,6 @@ class BillCalculations {
     return personTotals;
   }
 
-  /// Calculates how tax and tip should be distributed among participants
-  ///
-  /// This method distributes the tax and tip proportionally based on
-  /// each person's portion of the assigned items. If no items are assigned,
-  /// tax and tip are distributed equally.
-  ///
-  /// Returns:
-  /// - A Map where keys are receipt refs and values are their tax and tip portions
-  ///
-  /// Note: Results are cached for performance optimization
   Map<String, double> calculatePersonTaxAndTip() {
     if (_personTaxAndTip != null) {
       return _personTaxAndTip!;
@@ -92,7 +69,6 @@ class BillCalculations {
 
     final double totalTaxAndTip = bill.tax + bill.tipAmount;
 
-    // Calculate the total item sum that was assigned to determine proportions
     final double assignedItemsTotal = personItemTotals.values.fold(
       0.0,
       (sum, value) => sum + value,
@@ -111,7 +87,6 @@ class BillCalculations {
       }
     } else {
       for (final entry in personItemTotals.entries) {
-        // Calculate proportion (or default to equal share if items total is somehow 0)
         final proportion =
             assignedItemsTotal > 0
                 ? entry.value / assignedItemsTotal
@@ -126,15 +101,6 @@ class BillCalculations {
     return results;
   }
 
-  /// Calculates the complete total amount each person should pay
-  ///
-  /// This combines the item totals with tax and tip portions for each person
-  /// to determine their final payment amount.
-  ///
-  /// Returns:
-  /// - A Map where keys are receipt refs and values are their complete bill shares
-  ///
-  /// Note: Results are cached for performance optimization
   Map<String, double> calculatePersonTotals() {
     if (bill.savedShares != null) {
       return {
@@ -161,27 +127,11 @@ class BillCalculations {
     return totals;
   }
 
-  /// Determines if the bill has explicit item assignments or just equal shares
-  ///
-  /// This utility method checks if any items have been specifically assigned to participants,
-  /// which is useful for determining whether to show detailed breakdowns or simplified views.
-  ///
-  /// Returns:
-  /// - true if at least one person has items specifically assigned to them
-  /// - false if no real assignments exist (indicating equal splits)
   bool hasRealAssignments() {
     return bill.savedShares != null ||
         calculatePersonItemTotals().values.any((v) => v > 0);
   }
 
-  /// Calculates what each person would pay in a simple equal split
-  ///
-  /// This provides the amount each person would pay if the bill were split equally,
-  /// regardless of the actual item assignments.
-  ///
-  /// Returns:
-  /// - The equal share amount per person (total bill ÷ number of participants)
-  /// - If no participants exist, returns the total bill amount to avoid division by zero
   double calculateEqualShare() {
     return bill.total / (bill.participantCount > 0 ? bill.participantCount : 1);
   }

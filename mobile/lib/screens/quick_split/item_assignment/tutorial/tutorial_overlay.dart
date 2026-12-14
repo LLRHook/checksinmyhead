@@ -79,7 +79,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
     }
   }
 
-  // Returns to the previous tutorial step if not on first step
   void _previousStep() {
     HapticFeedback.lightImpact();
 
@@ -130,7 +129,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
       type: MaterialType.transparency,
       child: Stack(
         children: [
-          // Semi-transparent background
           GestureDetector(
             onTap: widget.showCloseButton ? _close : null,
             child: Container(
@@ -173,7 +171,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
 
                       const Spacer(),
 
-                      // Percentage indicator
                       Text(
                         '${(_progressValue * 100).toInt()}%',
                         style: TextStyle(

@@ -18,15 +18,6 @@
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 
-/// AssignmentData
-///
-/// This class serves as a centralized container for all data related to bill splitting
-/// and item assignments. It holds information about participants, bill items,
-/// monetary values (subtotal, tax, tip, etc.), and the current state of assignments.
-///
-/// The class is immutable - all updates are made through the copyWith method, which
-/// creates a new instance with the specified changes. This pattern supports a clean,
-/// predictable state management approach.
 class AssignmentData {
   final List<Person> participants; // People sharing the bill
   final List<BillItem> items; // Individual items on the bill
@@ -48,10 +39,6 @@ class AssignmentData {
   final Person?
   birthdayPerson; // Person receiving special handling (e.g., birthday discount)
 
-  /// Creates an instance of AssignmentData with all required fields.
-  ///
-  /// All fields are final since this is an immutable data class.
-  /// Updates should be made through the copyWith method.
   const AssignmentData({
     required this.participants,
     required this.items,
@@ -68,20 +55,6 @@ class AssignmentData {
     this.birthdayPerson,
   });
 
-  /// Creates a new AssignmentData instance with updated values.
-  ///
-  /// This method implements the immutable update pattern, allowing selective
-  /// updating of properties while preserving the values of properties that
-  /// aren't explicitly changed.
-  ///
-  /// @param personTotals Updated amounts assigned to each person
-  /// @param personFinalShares Updated final shares including tax and tip
-  /// @param unassignedAmount Updated unassigned amount
-  /// @param clearSelectedPerson When true, clears selected person
-  /// @param birthdayPerson Updated birthday person
-  /// @param clearBirthdayPerson When true, clears birthday person regardless of birthdayPerson param
-  ///
-  /// @return A new AssignmentData instance with updated values
   AssignmentData copyWith({
     Map<Person, double>? personTotals,
     Map<Person, double>? personFinalShares,
@@ -108,22 +81,6 @@ class AssignmentData {
     );
   }
 
-  /// Factory method that creates an initial instance with empty state data.
-  ///
-  /// This is typically used when starting a new bill split, before any items
-  /// have been assigned to participants.
-  ///
-  /// @param participants List of people participating in the bill
-  /// @param items List of bill items to be split
-  /// @param subtotal Sum of all item prices
-  /// @param tax Tax amount
-  /// @param tipAmount Tip amount
-  /// @param total Total bill amount
-  /// @param tipPercentage Tip as percentage of subtotal
-  /// @param isCustomTipAmount Whether tip was entered as amount or percentage
-  /// @param birthdayPerson Birthday person
-  ///
-  /// @return A new AssignmentData instance with empty/initial state values
   factory AssignmentData.initial({
     required List<Person> participants,
     required List<BillItem> items,

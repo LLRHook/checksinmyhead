@@ -45,7 +45,6 @@ class ItemAssignmentScreen extends StatefulWidget {
   final double tipAmount;
   final double total;
   final double tipPercentage;
-  // Whether tip was entered as a custom amount rather than percentage
   final bool isCustomTipAmount;
   final Person? initialBirthdayPerson;
   final String? scannedVendor;
@@ -278,7 +277,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
             ? (assignedAmount / widget.subtotal * 100).clamp(0.0, 100.0)
             : 0.0;
 
-    // Theme-aware colors - using transparent background in dark mode for seamless look
     final panelBgColor = isDark ? Colors.transparent : Colors.white;
 
     final shadowColor =
@@ -397,7 +395,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
           ExcludeSemantics(
             child: Stack(
               children: [
-                // Background track
                 Container(
                   height: 6,
                   decoration: BoxDecoration(
@@ -429,7 +426,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
             ),
           ),
 
-          // Percentage text
           Align(
             alignment: Alignment.centerRight,
             child: Padding(
@@ -463,7 +459,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
       itemBuilder: (context, index) {
         final item = widget.items[index];
 
-        // Calculate percentage of item assigned
         final assignedPercentage = item.assignments.values.fold(
           0.0,
           (sum, value) => sum + value,

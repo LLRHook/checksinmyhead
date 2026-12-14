@@ -18,23 +18,6 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 
-/// A custom painter that creates a pulsing animation effect by drawing multiple concentric circles
-/// that expand and fade out over time.
-///
-/// This painter is designed to be used in a continuously repainting widget (like CustomPaint)
-/// that calls shouldRepaint frequently to create the animation effect.
-///
-/// Parameters:
-///   - color: The base color of the pulsing circles. The opacity of this color
-///     will be dynamically adjusted based on the animation phase.
-///
-/// Usage example:
-///   ```
-///   CustomPaint(
-///     painter: PulsePainter(color: Colors.blue),
-///     size: Size(200, 200),
-///   )
-///   ```
 class PulsePainter extends CustomPainter {
   final Color color;
 
@@ -54,7 +37,6 @@ class PulsePainter extends CustomPainter {
       final animationPhase =
           (DateTime.now().millisecondsSinceEpoch / 1500 + i * 0.33) % 1.0;
 
-      // Scale the radius based on animation phase - circles grow outward from 0 to maxRadius
       final pulseRadius = maxRadius * animationPhase;
 
       // Inverse relationship between size and opacity creates the fading effect
@@ -79,16 +61,6 @@ class PulsePainter extends CustomPainter {
   }
 }
 
-/// Custom painter for drawing a percentage arc indicator around an avatar
-///
-/// This painter creates a circular progress indicator that shows what percentage
-/// of a bill item is assigned to a person. The arc starts from the top (12 o'clock)
-/// and proceeds clockwise based on the percentage value.
-///
-/// Parameters:
-///   - color: The color of the arc
-///   - percentage: The percentage to display (0-100)
-///   - strokeWidth: The width of the arc stroke
 class ArcPainter extends CustomPainter {
   final Color color;
   final double percentage;
@@ -112,7 +84,6 @@ class ArcPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round;
 
-    // Convert percentage to radians (start from top)
     const startAngle = -pi / 2;
     final sweepAngle = (percentage / 100) * 2 * pi;
 

@@ -33,8 +33,6 @@ import 'widgets/empty_state.dart';
 import 'widgets/continue_button.dart';
 import 'widgets/groups_section.dart';
 
-/// A bottom sheet allowing users to select or add participants for bill splitting
-/// Provides recent people selection, new person addition, and navigation to bill entry
 class ParticipantSelectionSheet extends StatefulWidget {
   const ParticipantSelectionSheet({super.key});
 
@@ -69,7 +67,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     super.dispose();
   }
 
-  /// Loads recently used people from database
   Future<void> _loadRecentPeople() async {
     final recentPeople = await RecentPeopleManager.loadRecentPeople();
     if (!mounted) return;
@@ -134,7 +131,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     await _loadGroups();
   }
 
-  /// Persists participants to recents for future use
   Future<void> _saveParticipantsToRecent(List<Person> participants) async {
     await RecentPeopleManager.saveRecentPeople(participants);
     GroupManager.refreshSuggestions(); // fire-and-forget
@@ -151,7 +147,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     Navigator.pop(context, participants);
   }
 
-  /// Shows error message when attempting to continue without participants
   void _showRequiredParticipantsMessage(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -298,7 +293,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Builds the segmented control toggle between Recents and Groups
   Widget _buildSegmentedControl() {
     final colorScheme = Theme.of(context).colorScheme;
 

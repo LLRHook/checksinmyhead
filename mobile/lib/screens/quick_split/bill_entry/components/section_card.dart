@@ -17,22 +17,6 @@
 
 import 'package:flutter/material.dart';
 
-/// SectionCard - Reusable card widget for displaying grouped content sections
-///
-/// Creates a visually distinct card with a title, optional subtitle, and icon
-/// that contains a collection of related widgets. Used for organizing content
-/// into logical sections with consistent styling across the app.
-///
-/// Inputs:
-///   - title: Section heading text
-///   - subTitle: Optional descriptive text displayed below the title
-///   - icon: Icon displayed in a colored container beside the title
-///   - children: List of widgets to display as the section's content
-///
-/// Visual characteristics:
-///   - Rounded corners with subtle elevation shadow
-///   - Title with accompanying icon in a colored badge
-///   - Theme-aware colors that adapt to light/dark mode
 class SectionCard extends StatelessWidget {
   final String title;
   final String? subTitle;

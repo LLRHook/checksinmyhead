@@ -28,14 +28,11 @@ class AppInputDecoration {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Semi-transparent label color for better contrast while remaining subtle
     final labelColor = colorScheme.onSurface.withValues(alpha: .7);
 
-    // Background fill color - darker in dark mode, light gray in light mode
     final fillColor =
         isDark ? colorScheme.surfaceContainerHighest : Colors.grey.shade50;
 
-    // Border color - uses theme outline in dark mode, light gray in light mode
     final borderColor = isDark ? colorScheme.outline : Colors.grey.shade200;
 
     return InputDecoration(
