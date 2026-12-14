@@ -32,7 +32,6 @@ type TabRepository interface {
 	GetSettlements(uint) ([]models.TabSettlement, error)
 	UpdateSettlementPaid(context.Context, SettlementPaidCommand) error
 	Join(context.Context, JoinCommand) (*models.TabMember, bool, error)
-	GetMemberByToken(string) (*models.TabMember, error)
 	GetMembersByTabID(uint) ([]models.TabMember, error)
 	Leave(context.Context, LeaveCommand) error
 }
@@ -520,11 +519,6 @@ func (r *tabRepository) Leave(ctx context.Context, c LeaveCommand) error {
 		}
 		return tx.Delete(actor).Error
 	}, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-}
-func (r *tabRepository) GetMemberByToken(token string) (*models.TabMember, error) {
-	m := &models.TabMember{}
-	err := r.db.Select(models.MemberColumns).Where("member_token = ?", token).First(m).Error
-	return m, err
 }
 func (r *tabRepository) GetMembersByTabID(id uint) ([]models.TabMember, error) {
 	return members(r.db, id)

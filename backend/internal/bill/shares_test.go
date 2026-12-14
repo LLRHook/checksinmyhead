@@ -42,38 +42,45 @@ func TestBuildLazyPersonSharesDistributesTaxAndTipRemainders(t *testing.T) {
 
 func TestBuildLazyPersonSharesKeepsEarlierClaimTaxStable(t *testing.T) {
 	firstClaimAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	secondClaimAt := firstClaimAt.Add(time.Minute)
-	bill := &models.Bill{
-		Subtotal: 3,
-		Tax:      1,
-		Items: []models.BillItem{{
-			Name:  "First",
-			Price: 1,
-			Assignments: []models.ItemAssignment{{
-				PersonName: "Alex", Percentage: 100, CreatedAt: firstClaimAt,
-			}},
-		}},
-	}
-	firstShares, err := BuildLazyPersonShares(bill)
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := firstShares[0]
-	bill.Items = append(bill.Items, models.BillItem{
-		Name: "Second", Price: 1,
-		Assignments: []models.ItemAssignment{{
-			PersonName: "Blair", Percentage: 100, CreatedAt: secondClaimAt,
-		}},
-	})
-
-	shares, err := BuildLazyPersonShares(bill)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, share := range shares {
-		if share.PersonName == "Alex" && share.TaxShare != first.TaxShare {
-			t.Fatalf("earlier share changed from %.2f to %.2f", first.TaxShare, share.TaxShare)
-		}
+	for _, tc := range []struct {
+		name               string
+		subtotal, tax, tip float64
+		firstPrice, second float64
+		firstAt, secondAt  time.Time
+		itemIDs            [2]uint
+	}{
+		// A one-third tax share leaves a cent remainder that must not move.
+		{"timed_claims_with_tax_remainder", 3, 1, 0, 1, 1, firstClaimAt, firstClaimAt.Add(time.Minute), [2]uint{}},
+		// Untimed claims with tax and tip keep every component of the earlier due.
+		{"untimed_claims_with_tip", 30, 3, 6, 10, 20, time.Time{}, time.Time{}, [2]uint{1, 2}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bill := &models.Bill{Subtotal: tc.subtotal, Tax: tc.tax, TipAmount: tc.tip, Items: []models.BillItem{
+				{ID: tc.itemIDs[0], Name: "First", Price: tc.firstPrice, Assignments: []models.ItemAssignment{{PersonName: "Alex", Percentage: 100, CreatedAt: tc.firstAt}}},
+			}}
+			firstShares, err := BuildLazyPersonShares(bill)
+			if err != nil || len(firstShares) != 1 {
+				t.Fatalf("initial shares=%+v err=%v", firstShares, err)
+			}
+			first := firstShares[0]
+			bill.Items = append(bill.Items, models.BillItem{ID: tc.itemIDs[1], Name: "Second", Price: tc.second, Assignments: []models.ItemAssignment{{PersonName: "Blair", Percentage: 100, CreatedAt: tc.secondAt}}})
+			shares, err := BuildLazyPersonShares(bill)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, share := range shares {
+				if share.PersonName == "Alex" {
+					found = true
+					if share.TaxShare != first.TaxShare || share.TipShare != first.TipShare || share.Total != first.Total {
+						t.Fatalf("earlier share changed: before=%+v after=%+v", first, share)
+					}
+				}
+			}
+			if !found {
+				t.Fatal("expected Alex's share to remain present")
+			}
+		})
 	}
 }
 

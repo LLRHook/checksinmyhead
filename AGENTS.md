@@ -25,7 +25,7 @@ Complete relevant checks from [VERIFICATION.md](VERIFICATION.md), update affecte
 and record Fix/Implementation and Docs before setting pending-migration status.
 Only a successful integrated protocol run migrates work into [CHANGELOG.md](CHANGELOG.md).
 Keep runtime failures open; procedure preparation and CI success are not a V&V pass.
-The [baseline ledger](docs/reviews/2026-11-02-baseline.md) maps historical findings; active
+The [baseline ledger](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-02-baseline.md) maps historical findings; active
 status belongs to the trackers. Preserve local database volumes during ordinary shutdown;
 use isolated synthetic data for destructive verification.
 

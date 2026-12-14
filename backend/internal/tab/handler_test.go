@@ -77,20 +77,6 @@ func TestUpdateBillItemAssignmentsRejectsInvalidSplits(t *testing.T) {
 	}
 }
 
-type creatorCheckService struct {
-	TabService
-	members []models.TabMember
-	member  *models.TabMember
-}
-
-func (s creatorCheckService) GetMembers(uint) ([]models.TabMember, error) {
-	return s.members, nil
-}
-
-func (s creatorCheckService) GetMemberByToken(string) (*models.TabMember, error) {
-	return s.member, nil
-}
-
 func TestGetTabWithLookupAcceptsBearerAndShareQueryTokens(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

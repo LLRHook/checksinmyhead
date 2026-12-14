@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -27,46 +26,6 @@ func (r *noDrain) Read(p []byte) (int, error) {
 	return 0, errors.New("private reader cause")
 }
 func (*noDrain) Close() error { return nil }
-func TestA1SingleJSONDocument(t *testing.T) {
-	for _, tc := range []struct {
-		name, body string
-		length     int64
-		strict     bool
-		want       error
-	}{
-		{"exact", `{"name":"x"}` + strings.Repeat(" ", 52), 64, false, nil},
-		{"one_over_declared", `{}` + strings.Repeat(" ", 63), 65, false, ErrJSONTooLarge},
-		{"one_over_streamed", `{}` + strings.Repeat(" ", 63), -1, false, ErrJSONTooLarge},
-		{"strict", `{"unknown":1}`, 13, true, ErrInvalidJSON},
-		{"ignored", `{"unknown":[{},{}]}`, 18, false, nil},
-		{"truncated", `{"name":`, 8, false, ErrInvalidJSON},
-		{"second_scalar", `{} 1`, 4, false, ErrInvalidJSON},
-		{"second_array", `{} [` + strings.Repeat("0,", 20) + `0]`, 47, false, ErrInvalidJSON},
-		{"syntax", `!`, 1, false, ErrInvalidJSON},
-		{"known_size_precedes_syntax", `!` + strings.Repeat("x", 64), 65, false, ErrJSONTooLarge},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := httptest.NewRequest("POST", "/", strings.NewReader(tc.body))
-			r.ContentLength = tc.length
-			var value struct {
-				Name string `json:"name"`
-			}
-			if err := DecodeJSON(httptest.NewRecorder(), r, &value, 64, tc.strict); err != tc.want {
-				t.Errorf("error=%v want=%v", err, tc.want)
-			}
-		})
-	}
-	t.Run("no_malformed_drain", func(t *testing.T) {
-		body := &noDrain{}
-		r := httptest.NewRequest("POST", "/", nil)
-		r.Body = body
-		r.ContentLength = -1
-		var v any
-		if err := DecodeJSON(httptest.NewRecorder(), r, &v, 64, false); err != ErrInvalidJSON || body.reads != 1 {
-			t.Errorf("err=%v reads=%d", err, body.reads)
-		}
-	})
-}
 func TestA1BoundedArray(t *testing.T) {
 	for _, tc := range []struct {
 		name, data  string

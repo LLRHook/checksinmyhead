@@ -169,5 +169,5 @@ that pin them, and the label answers. Do not claim that a source change updates 
 legacy policy, the App Store label or link, provider logs, account settings or
 entitlements.
 
-See the [2026-11-09 evidence](reviews/2026-11-09-privacy-disclosures.md) and the
-earlier [public-web record](reviews/2026-11-05-public-web.md).
+See the
+earlier [public-web record](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-05-public-web.md).
