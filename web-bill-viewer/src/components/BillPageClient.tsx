@@ -316,9 +316,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
                   personShare={share}
                   bill={bill}
                   hasVenmo={hasVenmo}
-                  billId={bill.id}
-                  token={token}
-                  readOnly
                   currency={
                     bill.display_currency ?? bill.currency_code ?? "USD"
                   }

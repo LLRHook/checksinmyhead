@@ -4,11 +4,7 @@ import { useState } from "react";
 import { FaCheck, FaChevronDown } from "react-icons/fa6";
 import { SiVenmo } from "react-icons/si";
 import { useCollapsible } from "@/hooks/useCollapsible";
-import {
-  type Bill,
-  type PersonShare as PersonShareType,
-  updatePersonSharePaid,
-} from "@/lib/api";
+import type { Bill, PersonShare as PersonShareType } from "@/lib/api";
 import {
   billCurrencyCode,
   formatMoney,
@@ -21,42 +17,22 @@ interface PersonShareProps {
   personShare: PersonShareType;
   bill: Bill;
   hasVenmo?: string | null;
-  billId: number;
-  token: string;
-  readOnly?: boolean;
   currency?: string;
 }
 
+// Read-only share card; paid flags change only through exact recorded rows.
 export default function PersonShare({
   personShare,
   bill,
   hasVenmo,
-  billId,
-  token,
-  readOnly = false,
   currency = "USD",
 }: PersonShareProps) {
   const { isOpen, toggle, contentRef, height } = useCollapsible();
-  const [paid, setPaid] = useState(personShare.paid);
-  const [toggling, setToggling] = useState(false);
+  // The card keeps the paid flag it first rendered with across bill refreshes.
+  const [paid] = useState(personShare.paid);
+  const name = (personShare.label ?? personShare.person_name) || "Unnamed";
   const isForeignCurrency = billCurrencyCode(bill) !== "USD";
   const usdTotal = toUSD(personShare.total, bill);
-
-  const togglePaid = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (toggling) return;
-    const newPaid = !paid;
-    setToggling(true);
-    setPaid(newPaid);
-
-    try {
-      await updatePersonSharePaid(billId, personShare.id, newPaid, token);
-    } catch {
-      setPaid(!newPaid);
-    } finally {
-      setToggling(false);
-    }
-  };
 
   return (
     <div
@@ -68,36 +44,12 @@ export default function PersonShare({
     >
       <div className="w-full px-5 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          {readOnly ? (
-            <div
-              className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base ${paid ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400" : "bg-[var(--secondary)] dark:bg-white/10 text-[var(--text-secondary)]"}`}
-              aria-hidden="true"
-            >
-              {paid ? (
-                <FaCheck size={16} />
-              ) : (
-                ((personShare.label ?? personShare.person_name) || "Unnamed")[0]
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={togglePaid}
-              disabled={toggling}
-              className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base transition-colors cursor-pointer border-none ${
-                paid
-                  ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400"
-                  : "bg-[var(--secondary)] dark:bg-white/10 text-[var(--text-secondary)] hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:text-emerald-500"
-              } ${toggling ? "opacity-50" : ""}`}
-              aria-label={`Mark ${(personShare.label ?? personShare.person_name) || "Unnamed"} as ${paid ? "unpaid" : "paid"}`}
-            >
-              {paid ? (
-                <FaCheck size={16} />
-              ) : (
-                ((personShare.label ?? personShare.person_name) || "Unnamed")[0]
-              )}
-            </button>
-          )}
+          <div
+            className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base ${paid ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400" : "bg-[var(--secondary)] dark:bg-white/10 text-[var(--text-secondary)]"}`}
+            aria-hidden="true"
+          >
+            {paid ? <FaCheck size={16} /> : name[0]}
+          </div>
           <div className="text-left">
             <h3
               className={`font-semibold text-base ${
@@ -106,7 +58,7 @@ export default function PersonShare({
                   : "text-[var(--accent)] dark:text-white"
               }`}
             >
-              {(personShare.label ?? personShare.person_name) || "Unnamed"}
+              {name}
             </h3>
             <div
               className={`text-xl font-bold font-mono ${
@@ -127,7 +79,7 @@ export default function PersonShare({
         <button
           type="button"
           onClick={toggle}
-          aria-label={`Share details for ${(personShare.label ?? personShare.person_name) || "Unnamed"}`}
+          aria-label={`Share details for ${name}`}
           aria-expanded={isOpen}
           className="p-2 cursor-pointer bg-transparent border-none"
         >
@@ -181,7 +133,7 @@ export default function PersonShare({
                   href={buildVenmoPayUrl(
                     hasVenmo,
                     usdTotal.toFixed(2),
-                    `Split bill - ${(personShare.label ?? personShare.person_name) || "Unnamed"}`,
+                    `Split bill - ${name}`,
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
