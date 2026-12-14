@@ -133,21 +133,20 @@ class _RecentBillCardState extends State<RecentBillCard> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Define theme-aware colors for adaptive styling
     // Card background - surface color in dark mode, white in light mode
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final cardShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .04);
 
     // Divider color - subtle in both modes
     final dividerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .2)
             : Colors.grey.shade100;
 
@@ -155,18 +154,17 @@ class _RecentBillCardState extends State<RecentBillCard> {
     final dateColor = colorScheme.onSurface;
 
     final participantsTextColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .7)
             : colorScheme.onSurface.withValues(alpha: .6);
 
     final adjustedBillColor =
-        brightness == Brightness.dark
+        isDark
             ? ColorUtils.adjustColorForDarkMode(widget.bill.color)
             : widget.bill.color;
 
     // Dialog background color
-    final dialogBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final dialogBgColor = isDark ? colorScheme.surface : Colors.white;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -285,7 +283,7 @@ class _RecentBillCardState extends State<RecentBillCard> {
                           decoration: BoxDecoration(
                             // Background using bill color with appropriate opacity
                             color:
-                                brightness == Brightness.dark
+                                isDark
                                     ? adjustedBillColor.withValues(
                                       alpha: .15,
                                     ) // Higher opacity in dark mode
@@ -301,7 +299,7 @@ class _RecentBillCardState extends State<RecentBillCard> {
                                   fontSize: 12,
                                   color: adjustedBillColor.withValues(
                                     alpha:
-                                        brightness == Brightness.dark
+                                        isDark
                                             ? 0.9
                                             : 0.8, // Brighter in dark mode
                                   ),

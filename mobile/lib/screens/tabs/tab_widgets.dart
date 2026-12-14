@@ -20,7 +20,7 @@ class TabActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       height: 56,
@@ -28,9 +28,7 @@ class TabActionButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: color.withValues(
-              alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-            ),
+            color: color.withValues(alpha: isDark ? 0.2 : 0.3),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -122,15 +120,12 @@ class _RemoveConfirmSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
       child: Container(
         decoration: BoxDecoration(
-          color:
-              brightness == Brightness.dark
-                  ? colorScheme.surface
-                  : Colors.white,
+          color: isDark ? colorScheme.surface : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Padding(

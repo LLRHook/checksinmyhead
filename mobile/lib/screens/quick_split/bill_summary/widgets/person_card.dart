@@ -89,7 +89,7 @@ class _PersonCardState extends State<PersonCard>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isBirthdayPerson = widget.data.birthdayPerson == widget.person;
 
     final personItems =
@@ -109,41 +109,32 @@ class _PersonCardState extends State<PersonCard>
     final double totalShare =
         widget.correctedTotal ?? (personAmounts['total'] ?? 0.0);
 
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final cardShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: 0.2)
             : Colors.black.withValues(alpha: 0.03);
 
     final expandIconColor =
-        brightness == Brightness.dark
-            ? Colors.grey.shade400
-            : Colors.grey.shade600;
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     final dividerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: 0.2)
             : Colors.grey.shade200;
 
-    final birthdayBgColor =
-        brightness == Brightness.dark ? Color(0xFF4A243B) : Colors.pink.shade50;
+    final birthdayBgColor = isDark ? Color(0xFF4A243B) : Colors.pink.shade50;
 
-    final birthdayTextColor =
-        brightness == Brightness.dark
-            ? Color(0xFFF48FB1)
-            : Colors.pink.shade400;
+    final birthdayTextColor = isDark ? Color(0xFFF48FB1) : Colors.pink.shade400;
 
     final birthdayPillBgColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFF6A2C50).withValues(alpha: 0.6)
             : Colors.pink.shade100;
 
     final birthdayPillTextColor =
-        brightness == Brightness.dark
-            ? Color(0xFFF8BBD0)
-            : Colors.pink.shade700;
+        isDark ? Color(0xFFF8BBD0) : Colors.pink.shade700;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -259,13 +250,13 @@ class _PersonCardState extends State<PersonCard>
     Color birthdayPillTextColor,
     Color expandIconColor,
   ) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
 
     final headerBgColor =
         isBirthdayPerson
             ? birthdayBgColor
-            : brightness == Brightness.dark
+            : isDark
             ? ColorUtils.getDarkenedColor(
               widget.person.color,
               0.5,
@@ -275,7 +266,7 @@ class _PersonCardState extends State<PersonCard>
     final amountTextColor =
         isBirthdayPerson
             ? birthdayPillTextColor
-            : brightness == Brightness.dark
+            : isDark
             ? ColorUtils.getLightenedColor(widget.person.color, 0.4)
             : AppTheme.foregroundOn(
               Color.alphaBlend(headerBgColor, Colors.white),
@@ -302,7 +293,7 @@ class _PersonCardState extends State<PersonCard>
                   : widget.person.name[0].toUpperCase()),
               style: TextStyle(
                 color:
-                    brightness == Brightness.dark
+                    isDark
                         ? ColorUtils.getContrastiveTextColor(
                           widget.person.color,
                         )
@@ -326,7 +317,7 @@ class _PersonCardState extends State<PersonCard>
                   style: textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color:
-                        brightness == Brightness.dark
+                        isDark
                             ? isBirthdayPerson
                                 ? birthdayTextColor
                                 : ColorUtils.getLightenedColor(
@@ -388,14 +379,12 @@ class _PersonCardState extends State<PersonCard>
   Widget _buildItemRow(BuildContext context, BillItem item, Person person) {
     final percentage = item.assignments[person] ?? 0;
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final amount = item.price * (percentage / 100);
 
     final secondaryTextColor =
-        brightness == Brightness.dark
-            ? Colors.grey.shade400
-            : Colors.grey.shade600;
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Semantics(
       label:
@@ -444,12 +433,9 @@ class _PersonCardState extends State<PersonCard>
     double amount, {
     bool isTotal = false,
   }) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final textColor =
-        brightness == Brightness.dark
-            ? Colors.grey.shade300
-            : Colors.grey.shade800;
+    final textColor = isDark ? Colors.grey.shade300 : Colors.grey.shade800;
 
     return Semantics(
       label:

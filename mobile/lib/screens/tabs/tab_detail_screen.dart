@@ -656,11 +656,10 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor:
-          brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50],
+      backgroundColor: isDark ? colorScheme.surface : Colors.grey[50],
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -885,7 +884,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildEmptyState() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
@@ -898,7 +897,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: colorScheme.primary.withValues(
-                  alpha: brightness == Brightness.dark ? 0.15 : 0.08,
+                  alpha: isDark ? 0.15 : 0.08,
                 ),
                 shape: BoxShape.circle,
               ),
@@ -976,7 +975,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildTotalCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final total = _calculateTotal();
 
     return Semantics(
@@ -997,9 +996,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.primary.withValues(
-                alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-              ),
+              color: colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.3),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -1023,9 +1020,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               _formatCurrency(total),
               style: TextStyle(
                 color:
-                    brightness == Brightness.dark
-                        ? Colors.black.withValues(alpha: 0.9)
-                        : Colors.white,
+                    isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white,
                 fontSize: 36,
                 fontWeight: FontWeight.bold,
                 letterSpacing: -1,
@@ -1042,7 +1037,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                 '${_tabBills.length} bill${_tabBills.length == 1 ? '' : 's'}',
                 style: TextStyle(
                   color:
-                      brightness == Brightness.dark
+                      isDark
                           ? Colors.black.withValues(alpha: 0.8)
                           : Colors.white,
                   fontSize: 14,
@@ -1058,9 +1053,8 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildMembersCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -1071,7 +1065,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         boxShadow: [
           BoxShadow(
             color:
-                brightness == Brightness.dark
+                isDark
                     ? Colors.black.withValues(alpha: 0.2)
                     : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
@@ -1146,7 +1140,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                         color: colorScheme.onSurface,
                       ),
                       backgroundColor:
-                          brightness == Brightness.dark
+                          isDark
                               ? colorScheme.surfaceContainerHighest
                               : Colors.grey.shade50,
                       side: BorderSide.none,
@@ -1164,9 +1158,8 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildSettlementsCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
     final paidCount = _settlements.where((s) => s.paid).length;
 
     return Container(
@@ -1177,7 +1170,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         boxShadow: [
           BoxShadow(
             color:
-                brightness == Brightness.dark
+                isDark
                     ? Colors.black.withValues(alpha: 0.2)
                     : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
@@ -1352,15 +1345,14 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildPersonTotalsCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final personTotals = _calculatePersonTotals();
     final stacked = _useStackedAmounts;
     final sortedEntries =
         personTotals.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
 
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -1370,7 +1362,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         boxShadow: [
           BoxShadow(
             color:
-                brightness == Brightness.dark
+                isDark
                     ? Colors.black.withValues(alpha: 0.2)
                     : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
@@ -1485,7 +1477,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   List<Widget> _buildBillCards() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final canRemove =
         !_currentTab.isSynced &&
         !_currentTab.isRemote &&
@@ -1537,15 +1529,12 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         child: Container(
           margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           decoration: BoxDecoration(
-            color:
-                brightness == Brightness.dark
-                    ? colorScheme.surface
-                    : Colors.white,
+            color: isDark ? colorScheme.surface : Colors.white,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
                 color:
-                    brightness == Brightness.dark
+                    isDark
                         ? Colors.black.withValues(alpha: 0.2)
                         : Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
@@ -1647,7 +1636,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildFAB() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_canFinalize) {
       return TabActionButton(
@@ -1672,9 +1661,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
     return TabActionButton(
       color: colorScheme.primary,
       foregroundColor:
-          brightness == Brightness.dark
-              ? Colors.black.withValues(alpha: 0.9)
-              : Colors.white,
+          isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white,
       icon: const Icon(Icons.add, size: 22),
       label: 'Add Receipt',
       onPressed: _addReceiptToTab,
@@ -1724,7 +1711,7 @@ class _FinalizeConfirmSheetState extends State<_FinalizeConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final sortedEntries =
         widget.personTotals.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
@@ -1739,8 +1726,7 @@ class _FinalizeConfirmSheetState extends State<_FinalizeConfirmSheet> {
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
+        color: isDark ? colorScheme.surface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Padding(
@@ -1797,7 +1783,7 @@ class _FinalizeConfirmSheetState extends State<_FinalizeConfirmSheet> {
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color:
-                                brightness == Brightness.dark
+                                isDark
                                     ? colorScheme.surfaceContainerHighest
                                     : Colors.grey.shade50,
                             borderRadius: BorderRadius.circular(16),

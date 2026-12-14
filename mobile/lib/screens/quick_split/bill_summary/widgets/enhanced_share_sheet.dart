@@ -51,20 +51,16 @@ class EnhancedShareSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final backgroundColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.white;
 
     final cardBgColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHigh
-            : Colors.grey.shade50;
+        isDark ? colorScheme.surfaceContainerHigh : Colors.grey.shade50;
 
     final iconBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primaryContainer.withValues(alpha: 0.3)
             : colorScheme.primaryContainer.withValues(alpha: 0.5);
 

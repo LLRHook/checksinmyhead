@@ -192,13 +192,13 @@ class _ItemsSectionState extends State<ItemsSection>
   /// - Primary color variations when approaching completion
   Color _getProgressColor(BuildContext context, double value, double subtotal) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Small threshold to account for floating point imprecision
     const precisionThreshold = 0.01;
 
     final successColor =
-        brightness == Brightness.dark
+        isDark
             ? const Color(0xFF66BB6A) // Darker green for dark mode
             : const Color(0xFF4CAF50); // Normal green for light mode
 
@@ -222,25 +222,70 @@ class _ItemsSectionState extends State<ItemsSection>
     });
   }
 
+  Widget _buildListToggle(ColorScheme colorScheme, List<Widget> children) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: colorScheme.outline.withValues(alpha: .15),
+            width: 1,
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          splashColor: colorScheme.primary.withValues(alpha: .1),
+          highlightColor: colorScheme.primary.withValues(alpha: .05),
+          onTap: () {
+            _toggleItemsList();
+            HapticFeedback.lightImpact();
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  colorScheme.primary.withValues(alpha: .05),
+                  colorScheme.primary.withValues(alpha: .1),
+                ],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final billData = Provider.of<BillData>(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final itemBgColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.white;
 
     final itemShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .15)
             : Colors.black.withValues(alpha: .05);
 
     final progressBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.surfaceContainerHighest.withValues(alpha: .3)
             : Colors.grey.withValues(alpha: .1);
 
@@ -324,7 +369,7 @@ class _ItemsSectionState extends State<ItemsSection>
                           ? colorScheme.primary
                           : Colors.grey.withValues(alpha: .3),
                   foregroundColor:
-                      brightness == Brightness.dark
+                      isDark
                           ? Colors.black.withValues(alpha: .9)
                           : Colors.white,
                   shape: RoundedRectangleBorder(
@@ -696,63 +741,17 @@ class _ItemsSectionState extends State<ItemsSection>
 
             if (_isItemsListCollapsed && shouldShowCollapseControl) ...[
               const SizedBox(height: 8),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: colorScheme.outline.withValues(alpha: .15),
-                      width: 1,
-                    ),
+              _buildListToggle(colorScheme, [
+                Text(
+                  '+ ${billData.items.length - _maxVisibleItemsWhenCollapsed} more',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.primary,
+                    letterSpacing: 0.1,
                   ),
                 ),
-                padding: const EdgeInsets.only(top: 8),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    splashColor: colorScheme.primary.withValues(alpha: .1),
-                    highlightColor: colorScheme.primary.withValues(alpha: .05),
-                    onTap: () {
-                      _toggleItemsList();
-                      HapticFeedback.lightImpact();
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            colorScheme.primary.withValues(alpha: .05),
-                            colorScheme.primary.withValues(alpha: .1),
-                          ],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '+ ${billData.items.length - _maxVisibleItemsWhenCollapsed} more',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.primary,
-                              letterSpacing: 0.1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              ]),
             ],
 
             // Keep the existing "Show Less" button for expanded view
@@ -760,69 +759,23 @@ class _ItemsSectionState extends State<ItemsSection>
                 shouldShowCollapseControl &&
                 visibleItems.length >= 4) ...[
               const SizedBox(height: 8),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: colorScheme.outline.withValues(alpha: .15),
-                      width: 1,
-                    ),
+              _buildListToggle(colorScheme, [
+                Icon(
+                  Icons.keyboard_double_arrow_up,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Show Less',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.primary,
+                    letterSpacing: 0.1,
                   ),
                 ),
-                padding: const EdgeInsets.only(top: 8),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    splashColor: colorScheme.primary.withValues(alpha: .1),
-                    highlightColor: colorScheme.primary.withValues(alpha: .05),
-                    onTap: () {
-                      _toggleItemsList();
-                      HapticFeedback.lightImpact();
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            colorScheme.primary.withValues(alpha: .05),
-                            colorScheme.primary.withValues(alpha: .1),
-                          ],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.keyboard_double_arrow_up,
-                            size: 16,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Show Less',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.primary,
-                              letterSpacing: 0.1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              ]),
             ],
           ],
         ],

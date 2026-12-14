@@ -43,18 +43,16 @@ class ParticipantAvatars extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Container background adapts to theme - more opaque in dark mode
     final containerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.surfaceContainerHighest
             : colorScheme.surfaceContainerHighest.withValues(alpha: .3);
 
     final nameColor =
-        brightness == Brightness.dark
-            ? colorScheme.onSurface
-            : colorScheme.onSurfaceVariant;
+        isDark ? colorScheme.onSurface : colorScheme.onSurfaceVariant;
 
     return Container(
       height: 80,

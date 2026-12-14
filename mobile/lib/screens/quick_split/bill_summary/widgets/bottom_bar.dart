@@ -41,24 +41,21 @@ class BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: 0.2)
             : Colors.black.withValues(alpha: 0.05);
 
     // In dark mode, use dark text on bright buttons for better contrast
     final buttonTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: 0.9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 
     final outlineButtonColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: 0.8)
             : colorScheme.primary;
 

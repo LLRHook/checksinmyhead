@@ -30,17 +30,15 @@ class BillNameSheet {
 
     final controller = TextEditingController(text: initialName);
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final backgroundColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.white;
 
     final iconColor = colorScheme.primary;
 
     final inputBorderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: 0.5)
             : Colors.grey.shade300;
 
@@ -158,7 +156,7 @@ class BillNameSheet {
                         ),
                         filled: true,
                         fillColor:
-                            brightness == Brightness.dark
+                            isDark
                                 ? colorScheme.surfaceContainerHigh
                                 : Colors.grey.shade50,
                         prefixIcon: Icon(
@@ -222,7 +220,7 @@ class BillNameSheet {
                                 ),
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor:
-                                    brightness == Brightness.dark
+                                    isDark
                                         ? Colors.black.withValues(alpha: 0.9)
                                         : Colors.white,
                                 shape: RoundedRectangleBorder(

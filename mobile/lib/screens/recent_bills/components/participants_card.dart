@@ -61,59 +61,56 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final personTotals = widget.calculations.calculatePersonTotals();
 
     final hasRealAssignments = widget.calculations.hasRealAssignments();
     final equalShare = widget.calculations.calculateEqualShare();
 
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final cardBorderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : Colors.grey.shade200;
 
     final headerBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primaryContainer.withValues(alpha: .15)
             : colorScheme.primaryContainer.withValues(alpha: .3);
 
     final dividerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .2)
             : Colors.grey.shade200;
 
-    final tileBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final tileBgColor = isDark ? colorScheme.surface : Colors.white;
 
-    final subtitleColor =
-        brightness == Brightness.dark ? Colors.grey[400] : Colors.grey[600];
+    final subtitleColor = isDark ? Colors.grey[400] : Colors.grey[600];
 
     final amountBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .2)
             : colorScheme.primaryContainer.withValues(alpha: .7);
 
     final viewDetailsColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .8)
             : colorScheme.primary.withValues(alpha: .7);
 
     final sectionHeaderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .8)
             : colorScheme.onSurface.withValues(alpha: .7);
 
     final bulletColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .7)
             : colorScheme.primary.withValues(alpha: .5);
 
     final percentageBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.surfaceContainerHighest.withValues(alpha: .6)
             : colorScheme.surfaceContainerHighest;
 

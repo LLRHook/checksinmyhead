@@ -56,33 +56,27 @@ class UnassignedAmountBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Define theme-aware colors for consistent appearance in both light and dark modes
     final backgroundColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFF442700).withValues(
               alpha: .4,
             ) // Dark orange background with opacity for dark mode
             : Colors.orange.shade50; // Light orange background for light mode
 
     final borderColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.orange.shade700.withValues(alpha: .4)
             : Colors.orange.shade200;
 
-    final iconColor =
-        brightness == Brightness.dark
-            ? Colors.orange.shade300
-            : Colors.orange.shade700;
+    final iconColor = isDark ? Colors.orange.shade300 : Colors.orange.shade700;
 
-    final titleColor =
-        brightness == Brightness.dark
-            ? Colors.orange.shade200
-            : Colors.orange.shade900;
+    final titleColor = isDark ? Colors.orange.shade200 : Colors.orange.shade900;
 
     final subtitleColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.orange.shade300.withValues(alpha: .7)
             : Colors.orange.shade800;
 

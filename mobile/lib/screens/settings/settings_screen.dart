@@ -713,28 +713,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                               foregroundColor: panelInk,
                                               methodName: paymentMethod,
                                               identifier: identifier,
-                                              onEdit: () {
-                                                showPaymentMethodSheet(
-                                                  context: context,
-                                                  selectedMethods:
-                                                      _selectedPayments,
-                                                  identifiers:
-                                                      _paymentIdentifiers,
-                                                  onSave: (
-                                                    selectedMethods,
-                                                    identifiers,
-                                                  ) {
-                                                    if (!mounted) return;
-                                                    setState(() {
-                                                      _selectedPayments =
-                                                          selectedMethods;
-                                                      _paymentIdentifiers =
-                                                          identifiers;
-                                                    });
-                                                    _savePaymentSettings();
-                                                  },
-                                                );
-                                              },
+                                              onEdit: _showPaymentSelection,
                                               onDelete: () {
                                                 if (!mounted) return;
                                                 setState(() {
@@ -747,28 +726,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                 });
                                                 _savePaymentSettings();
                                               },
-                                              onTap: () {
-                                                showPaymentMethodSheet(
-                                                  context: context,
-                                                  selectedMethods:
-                                                      _selectedPayments,
-                                                  identifiers:
-                                                      _paymentIdentifiers,
-                                                  onSave: (
-                                                    selectedMethods,
-                                                    identifiers,
-                                                  ) {
-                                                    if (!mounted) return;
-                                                    setState(() {
-                                                      _selectedPayments =
-                                                          selectedMethods;
-                                                      _paymentIdentifiers =
-                                                          identifiers;
-                                                    });
-                                                    _savePaymentSettings();
-                                                  },
-                                                );
-                                              },
+                                              onTap: _showPaymentSelection,
                                             );
                                           },
                                         ),

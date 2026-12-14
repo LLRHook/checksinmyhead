@@ -118,13 +118,12 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     AssignmentProvider provider,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final dialogBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final dialogBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final errorIconBgColor = colorScheme.error.withValues(
-      alpha: brightness == Brightness.dark ? 0.2 : 0.1,
+      alpha: isDark ? 0.2 : 0.1,
     );
 
     if (provider.unassignedAmount > 0.01) {
@@ -271,7 +270,7 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
 
   Widget _buildBillInfoPanel(AssignmentProvider provider) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final assignedAmount = widget.subtotal - provider.unassignedAmount;
     final assignedPercentage =
@@ -280,31 +279,30 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
             : 0.0;
 
     // Theme-aware colors - using transparent background in dark mode for seamless look
-    final panelBgColor =
-        brightness == Brightness.dark ? Colors.transparent : Colors.white;
+    final panelBgColor = isDark ? Colors.transparent : Colors.white;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors
                 .transparent // No shadow in dark mode for seamless look
             : Colors.black.withValues(alpha: .05);
 
     final labelColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .7)
             : Colors.grey.shade600;
 
     final valueColor = colorScheme.onSurface;
 
     final successColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors
                 .green
                 .shade400 // Lighter green for dark mode
             : Colors.green.shade700;
 
     final trackBgColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.grey.shade900.withValues(alpha: .4)
             : Colors.grey.shade200;
 

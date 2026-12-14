@@ -70,15 +70,13 @@ class ParticipantSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final primaryBlueColor =
-        brightness == Brightness.dark
-            ? const Color(0xFF60A5FA)
-            : const Color(0xFF3B82F6);
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6);
 
     final subtleTextColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: 0.7)
             : colorScheme.onSurface.withValues(alpha: 0.6);
 

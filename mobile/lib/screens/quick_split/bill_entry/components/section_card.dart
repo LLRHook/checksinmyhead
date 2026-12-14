@@ -51,18 +51,17 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .05);
 
     final subtitleColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .6)
             : Colors.grey.shade600;
 

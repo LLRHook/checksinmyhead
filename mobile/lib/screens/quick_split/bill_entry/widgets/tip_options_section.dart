@@ -42,11 +42,11 @@ class TipOptionsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final billData = Provider.of<BillData>(context);
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Slightly different background color for toggle based on theme
     final toggleBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.surfaceContainerHighest
             : colorScheme.surfaceContainerHighest.withValues(alpha: .5);
 
@@ -163,16 +163,14 @@ class _ToggleOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Use dark text on bright backgrounds for better contrast in dark mode
     final selectedTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: .9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: .9) : Colors.white;
 
     final unselectedTextColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .7)
             : colorScheme.onSurfaceVariant;
 
@@ -221,16 +219,13 @@ class _TipPercentageSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Softer background for the container based on theme
     final containerBgColor =
-        brightness == Brightness.dark
-            ? color.withValues(alpha: .15)
-            : color.withValues(alpha: .1);
+        isDark ? color.withValues(alpha: .15) : color.withValues(alpha: .1);
 
-    final percentageTextColor =
-        brightness == Brightness.dark ? color.withValues(alpha: .9) : color;
+    final percentageTextColor = isDark ? color.withValues(alpha: .9) : color;
 
     return Container(
       height: 50,
@@ -254,9 +249,7 @@ class _TipPercentageSlider extends StatelessWidget {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 activeTrackColor: color,
-                inactiveTrackColor: color.withValues(
-                  alpha: brightness == Brightness.dark ? 0.3 : 0.2,
-                ),
+                inactiveTrackColor: color.withValues(alpha: isDark ? 0.3 : 0.2),
                 thumbColor: color,
                 overlayColor: color.withValues(alpha: .2),
                 trackHeight: 4,
@@ -303,25 +296,19 @@ class _QuickTipPercentageButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final selectedTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: .9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: .9) : Colors.white;
 
     final unselectedTextColor =
-        brightness == Brightness.dark
-            ? colorScheme.onSurface
-            : colorScheme.onSurface;
+        isDark ? colorScheme.onSurface : colorScheme.onSurface;
 
     final unselectedBgColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : colorScheme.surface;
+        isDark ? colorScheme.surfaceContainerHighest : colorScheme.surface;
 
     final borderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : colorScheme.outline.withValues(alpha: .5);
 
@@ -357,10 +344,7 @@ class _QuickTipPercentageButtons extends StatelessWidget {
                             ? [
                               BoxShadow(
                                 color: colorScheme.primary.withValues(
-                                  alpha:
-                                      brightness == Brightness.dark
-                                          ? 0.15
-                                          : 0.2,
+                                  alpha: isDark ? 0.15 : 0.2,
                                 ),
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),

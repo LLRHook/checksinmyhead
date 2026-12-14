@@ -108,18 +108,17 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Define theme-aware colors for consistent appearance in both modes
-    final scaffoldBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50];
+    final scaffoldBgColor = isDark ? colorScheme.surface : Colors.grey[50];
 
     final appBarIconColor = colorScheme.onSurface;
 
     final titleColor = colorScheme.onSurface;
 
     final headerShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .4)
             : colorScheme.primary.withValues(alpha: .2);
 
@@ -291,18 +290,17 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
 
   Widget _buildCustomBottomBar(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .03);
 
     final outlineColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .8)
             : colorScheme.primary;
 
@@ -431,11 +429,11 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
     Function(String) onNameUpdated,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final gradientStartColor = colorScheme.primary;
     final gradientEndColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(
               alpha: 0.9,
             ) // Less contrast in dark mode
@@ -629,23 +627,22 @@ class CombinedBillDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final cardBorderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : Colors.grey.shade200;
 
     final dividerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .2)
             : Colors.grey.shade200;
 
     final tipBadgeBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .2)
             : colorScheme.primary.withValues(alpha: .1);
 

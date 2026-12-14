@@ -41,7 +41,7 @@ class ContinueButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final billData = Provider.of<BillData>(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Check if items total matches subtotal (with small tolerance for rounding errors)
     final isItemsMatchingSubtotal =
@@ -49,7 +49,7 @@ class ContinueButton extends StatelessWidget {
         (billData.subtotal - billData.itemsTotal).abs() <= 0.01;
 
     final successColor =
-        brightness == Brightness.dark
+        isDark
             ? const Color(0xFF66BB6A) // Softer green for dark mode
             : const Color(0xFF4CAF50); // Standard green for light mode
 
@@ -59,9 +59,7 @@ class ContinueButton extends StatelessWidget {
 
     // Use dark text on bright backgrounds for better contrast in dark mode
     final textColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: 0.9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 
     final hasItems = billData.items.isNotEmpty;
 
@@ -72,9 +70,7 @@ class ContinueButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: buttonColor.withValues(
-              alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-            ),
+            color: buttonColor.withValues(alpha: isDark ? 0.2 : 0.3),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),

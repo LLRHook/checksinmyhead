@@ -74,12 +74,11 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final shimmerBaseColor =
-        brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!;
+    final shimmerBaseColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
     final shimmerHighlightColor =
-        brightness == Brightness.dark ? Colors.grey[700]! : Colors.grey[100]!;
+        isDark ? Colors.grey[700]! : Colors.grey[100]!;
 
     return Padding(
       padding: const EdgeInsets.only(top: 20.0),

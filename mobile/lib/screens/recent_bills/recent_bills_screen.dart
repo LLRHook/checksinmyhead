@@ -124,20 +124,18 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
     HapticFeedback.mediumImpact();
 
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final backgroundColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.white;
 
     final warningColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFF6D0D12) // Deeper red for dark mode
             : Color(0xFFFDECEE); // Light red background for light mode
 
     final warningTextColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFFFF8282) // Lighter red text for dark mode
             : Color(0xFFB3261E); // Darker red text for light mode
 
@@ -318,9 +316,9 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
   void _showErrorSnackBar(String message) {
     HapticFeedback.vibrate();
 
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final snackBarBgColor =
-        brightness == Brightness.dark
+        isDark
             ? const Color(0xFF3A0D0D) // Darker red for dark mode
             : Theme.of(context).colorScheme.error;
 
@@ -348,13 +346,11 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final scaffoldBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50];
+    final scaffoldBgColor = isDark ? colorScheme.surface : Colors.grey[50];
 
-    final appBarBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final appBarBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final appBarIconColor = colorScheme.onSurface;
 
@@ -476,10 +472,10 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
     Color headerIconBgColor,
     ColorScheme colorScheme,
   ) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(
               alpha: 0.5,
             ) // More visible in dark mode

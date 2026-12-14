@@ -164,21 +164,17 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
   Widget build(BuildContext context) {
     final sortedParticipants = _summaryData.sortedParticipants;
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
-    final appBarColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final appBarColor = isDark ? colorScheme.surface : Colors.white;
 
     final titleColor = colorScheme.onSurface;
 
     // Only override text color in dark mode
     final sectionTitleColor =
-        brightness == Brightness.dark
-            ? Colors.white
-            : null; // Use default for light mode
+        isDark ? Colors.white : null; // Use default for light mode
 
     return Scaffold(
       backgroundColor: backgroundColor,

@@ -39,7 +39,7 @@ class EmptyBillsState extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Define theme-aware colors for optimal readability in both modes
     // Icon uses primary color in both light and dark modes
@@ -50,7 +50,7 @@ class EmptyBillsState extends StatelessWidget {
 
     // Subtitle uses slightly transparent color - more opaque in dark mode for better readability
     final subtitleColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(
               alpha: 0.8,
             ) // More visible in dark mode
@@ -58,14 +58,14 @@ class EmptyBillsState extends StatelessWidget {
 
     // Button text color - dark in dark mode for better contrast on bright buttons
     final buttonTextColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(
               alpha: 0.9,
             ) // Dark text on bright button in dark mode
             : Colors.white; // White text on colored button in light mode
 
     final buttonShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(
               alpha: 0.6,
             ) // More visible shadow in dark mode

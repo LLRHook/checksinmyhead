@@ -38,20 +38,17 @@ class BillSummarySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final billData = Provider.of<BillData>(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Border color adapts to theme - more visible in dark mode
     final borderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : Colors.grey.shade200;
 
     return Card(
       elevation: 0,
-      color:
-          brightness == Brightness.dark
-              ? colorScheme.surfaceContainerHighest
-              : Colors.white,
+      color: isDark ? colorScheme.surfaceContainerHighest : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor, width: 1),
