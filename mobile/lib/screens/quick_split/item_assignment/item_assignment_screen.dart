@@ -17,6 +17,7 @@
 
 import 'package:checks_frontend/screens/quick_split/item_assignment/dialogs/custom_split_dialog.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
+import 'package:checks_frontend/config/dialogUtils/dialog_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -127,78 +128,13 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
 
     if (provider.unassignedAmount > 0.01) {
-      HapticFeedback.vibrate();
-
-      showModalBottomSheet(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        isDismissible: true,
+      AppDialogs.showValidationSheet(
+        context,
+        title: 'Items Not Fully Assigned',
+        message:
+            "There's still ${CurrencyFormatter.formatCurrency(provider.unassignedAmount, currencyCode: widget.currencyCode)} unassigned. Please assign all items before continuing.",
         backgroundColor: dialogBgColor,
-        builder: (context) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: errorIconBgColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.error_outline,
-                    color: colorScheme.error,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Items Not Fully Assigned',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  "There's still ${CurrencyFormatter.formatCurrency(provider.unassignedAmount, currencyCode: widget.currencyCode)} unassigned. Please assign all items before continuing.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          HapticFeedback.mediumImpact();
-                        },
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: const Text(
-                          'OK, GOT IT',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+        iconBackgroundColor: errorIconBgColor,
       );
       return;
     }
