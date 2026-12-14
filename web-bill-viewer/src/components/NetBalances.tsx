@@ -10,7 +10,6 @@ interface NetBalancesProps {
   balances: NetBalance[];
   finalized: boolean;
   venmoId?: string | null;
-  currentMemberName?: string | null;
   currentMemberId?: number | null;
   currency?: string;
 }

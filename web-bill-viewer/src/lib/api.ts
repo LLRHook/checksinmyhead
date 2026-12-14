@@ -358,6 +358,15 @@ export type ItemUpdate = {
   expected_updated_at?: string;
   assignments: ItemAssignment[];
 };
+function batchBody(
+  expectedRevision: number | undefined,
+  updates: ItemUpdate[],
+) {
+  return {
+    expected_revision: revision(expectedRevision),
+    updates: updates.map((u) => ({ ...u, assignments: claims(u.assignments) })),
+  };
+}
 export async function updateTabBillItemAssignmentsBatch(
   tabId: string,
   billId: number,
@@ -370,13 +379,7 @@ export async function updateTabBillItemAssignmentsBatch(
     `/api/tabs/${tabId}/bills/${billId}/assignments`,
     token,
     "PATCH",
-    {
-      expected_revision: revision(expectedRevision),
-      updates: updates.map((u) => ({
-        ...u,
-        assignments: claims(u.assignments),
-      })),
-    },
+    batchBody(expectedRevision, updates),
     memberToken,
   );
 }
@@ -386,10 +389,12 @@ export async function updateLazyBillItemAssignmentsBatch(
   token: string,
   expectedRevision?: number,
 ): Promise<Bill> {
-  return request(`/api/bills/${billId}/assignments`, token, "PATCH", {
-    expected_revision: revision(expectedRevision),
-    updates: updates.map((u) => ({ ...u, assignments: claims(u.assignments) })),
-  });
+  return request(
+    `/api/bills/${billId}/assignments`,
+    token,
+    "PATCH",
+    batchBody(expectedRevision, updates),
+  );
 }
 export interface IdentityContext {
   billId: number;

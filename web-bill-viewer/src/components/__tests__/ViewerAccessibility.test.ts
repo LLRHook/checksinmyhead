@@ -70,10 +70,7 @@ const bill: Bill = {
 const share = (label: string) =>
   createElement(PersonShare, {
     bill,
-    billId: bill.id,
-    token: "synthetic",
     personShare: { ...bill.person_shares[0], label },
-    readOnly: true,
   });
 
 const levels = (html: string) =>
@@ -222,10 +219,7 @@ describe("secondary text contrast from theme tokens", () => {
       renderToStaticMarkup(
         createElement(PersonShare, {
           bill,
-          billId: 7,
-          token: "synthetic",
           personShare: paidShare,
-          readOnly: true,
         }),
       ),
       renderToStaticMarkup(

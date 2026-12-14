@@ -386,20 +386,14 @@ export default function LazyBillBoard({
   const name = participant ? participant.label || "Unnamed" : "";
   const identityReady =
     bill.identity_version === 2 && bill.identity_review_status === "ready";
-  const currentShare = bill.person_shares.find(
-    (share) => participantId !== null && share.participant_id === participantId,
-  );
+  const isMine = (entry: { participant_id?: number | null }) =>
+    participantId !== null && entry.participant_id === participantId;
+  const currentShare = bill.person_shares.find(isMine);
   const getAssignments = (item: Bill["items"][number]) =>
     draftAssignments?.[item.id]?.assignments ?? item.assignments ?? [];
   const assignedItemIds = new Set(
     bill.items
-      .filter((item) =>
-        getAssignments(item).some(
-          (assignment) =>
-            participantId !== null &&
-            assignment.participant_id === participantId,
-        ),
-      )
+      .filter((item) => getAssignments(item).some(isMine))
       .map((item) => item.id),
   );
   const selectionChanged = bill.items.some(
@@ -409,10 +403,7 @@ export default function LazyBillBoard({
     if (!name) return null;
     if (currentShare) return currentShare;
     const subtotal = bill.items.reduce((sum, item) => {
-      const assignment = getAssignments(item).find(
-        (entry) =>
-          participantId !== null && entry.participant_id === participantId,
-      );
+      const assignment = getAssignments(item).find(isMine);
       return (
         sum + (assignment ? (item.price * assignment.percentage) / 100 : 0)
       );
@@ -453,10 +444,7 @@ export default function LazyBillBoard({
   const toggleItem = (item: Bill["items"][number]) => {
     if (readRecovery) return;
     const assignments = getAssignments(item);
-    const mine = assignments.some(
-      (assignment) =>
-        participantId !== null && assignment.participant_id === participantId,
-    );
+    const mine = assignments.some(isMine);
     if (mine) {
       updateDraftAssignments(
         item,
@@ -558,20 +546,13 @@ export default function LazyBillBoard({
       if (lazyAssignmentsEqual(assignments, item.assignments)) return [];
       return [
         {
-          itemId: item.id,
-          expectedUpdatedAt: draftAssignments?.[item.id]?.expectedUpdatedAt,
+          item_id: item.id,
+          expected_updated_at: draftAssignments?.[item.id]?.expectedUpdatedAt,
           assignments,
         },
       ];
     });
-    await reviewLazySelection(
-      actionHost(setIsSavingSelection),
-      updates.map(({ itemId, expectedUpdatedAt, assignments }) => ({
-        item_id: itemId,
-        expected_updated_at: expectedUpdatedAt,
-        assignments,
-      })),
-    );
+    await reviewLazySelection(actionHost(setIsSavingSelection), updates);
   };
 
   const saveName = async () => {
@@ -620,10 +601,7 @@ export default function LazyBillBoard({
     const maximum = Math.max(1, Math.floor(available));
     setSplitMaximum(maximum);
     setSplitUnclaimedCapacity(available);
-    const mine = assignments.find(
-      (entry) =>
-        participantId !== null && entry.participant_id === participantId,
-    );
+    const mine = assignments.find(isMine);
     setSplitPercentage(
       Math.min(maximum, Math.max(1, Math.round(mine?.percentage ?? available))),
     );
@@ -779,16 +757,18 @@ export default function LazyBillBoard({
                   assignments,
                   participantId ?? 0,
                 );
-                const myAssignment = assignments.find(
-                  (entry) =>
-                    participantId !== null &&
-                    entry.participant_id === participantId,
-                );
+                const myAssignment = assignments.find(isMine);
                 const locked = isLazyItemSelectionLocked(
                   paid,
                   Boolean(currentShare?.paid),
                 );
                 const unavailable = !mine && available < 1;
+                const rowDisabled =
+                  !identityReady ||
+                  participantId === null ||
+                  unavailable ||
+                  locked ||
+                  isSavingSelection;
                 return (
                   <div
                     key={item.id}
@@ -797,13 +777,7 @@ export default function LazyBillBoard({
                     <button
                       type="button"
                       aria-label={`${mine ? "Unselect" : "Select"} ${item.name}`}
-                      disabled={
-                        !identityReady ||
-                        participantId === null ||
-                        unavailable ||
-                        locked ||
-                        isSavingSelection
-                      }
+                      disabled={rowDisabled}
                       onClick={() => toggleItem(item)}
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 ${mine ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-light)] dark:border-[var(--border-dark)]"} ${locked ? "opacity-50" : ""}`}
                     >
@@ -837,13 +811,7 @@ export default function LazyBillBoard({
                     </div>
                     <button
                       type="button"
-                      disabled={
-                        !identityReady ||
-                        participantId === null ||
-                        unavailable ||
-                        locked ||
-                        isSavingSelection
-                      }
+                      disabled={rowDisabled}
                       onClick={() => openSplit(item)}
                       aria-label={`Edit split for ${item.name}`}
                       className="rounded-xl p-3 text-[var(--text-secondary)] hover:bg-[var(--secondary)] dark:hover:bg-white/10 disabled:opacity-30"

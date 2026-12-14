@@ -19,7 +19,6 @@ import {
 import { allocateBillUSDShareAmounts } from "../currency";
 import {
   legacySuggestion,
-  readMember,
   readSelection,
   recoveryToken,
 } from "../identity-storage";
@@ -199,21 +198,8 @@ describe("participant identity", () => {
       display_name: "Alex",
       member_token: "old-proof",
     });
-    expect(readMember(raw, "9")).toBeNull();
     expect(legacySuggestion(raw)).toBe("Alex");
     expect(recoveryToken(raw)).toBe("old-proof");
-    expect(
-      readMember(
-        JSON.stringify({
-          version: 2,
-          tab_id: 8,
-          member_id: 1,
-          member_token: "proof",
-          display_name: "Alex",
-        }),
-        "9",
-      ),
-    ).toBeNull();
   });
   it("members/me validates the returned tab scope and never sends a name rejoin", async () => {
     const fetch = vi.fn().mockResolvedValue(

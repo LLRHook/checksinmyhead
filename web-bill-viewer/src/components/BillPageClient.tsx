@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FaTriangleExclamation } from "react-icons/fa6";
 import BillAppHandoff from "@/components/BillAppHandoff";
 import BillBreakdown from "@/components/BillBreakdown";
 import BillHeader from "@/components/BillHeader";
 import DesktopLayout from "@/components/DesktopLayout";
 import LazyBillBoard from "@/components/LazyBillBoard";
+import MessageCard from "@/components/MessageCard";
 import PaymentDetails from "@/components/PaymentDetails";
 import PersonShare from "@/components/PersonShare";
 import RecordedShares from "@/components/RecordedShares";
@@ -58,16 +58,11 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
           setState({ status: "error", errorType: "invalid_token" });
           return;
         }
-        if (
-          error instanceof Error &&
-          error instanceof ApiError &&
-          error.status === 404
-        ) {
+        if (error instanceof ApiError && error.status === 404) {
           setState({ status: "error", errorType: "not_found" });
           return;
         }
 
-        // If we have retries left, wait and try again
         if (attempt < RETRY_DELAYS.length) {
           const delay = RETRY_DELAYS[attempt];
           setState({
@@ -153,7 +148,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     };
   }, [id, isLazyBill, token]);
 
-  // --- Loading state ---
   if (state.status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
@@ -170,7 +164,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
-  // --- Retrying state ---
   if (state.status === "retrying") {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
@@ -183,7 +176,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
             This usually takes 10-15 seconds. Hang tight!
           </p>
 
-          {/* Progress bar */}
           <div className="w-full h-1.5 bg-[var(--border-light)] dark:bg-[var(--border-dark)] rounded-full overflow-hidden">
             <div
               className="h-full bg-[var(--primary)] rounded-full transition-all duration-100 ease-linear"
@@ -198,52 +190,28 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
-  // --- Error states ---
   if (state.status === "error") {
     if (state.errorType === "invalid_token") {
       return (
-        <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-          <div className="text-center bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-3xl p-12 shadow-xl dark:shadow-none dark:border dark:border-[var(--border-dark)] max-w-md">
-            <FaTriangleExclamation className="text-5xl text-red-500 mb-6 mx-auto" />
-            <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
-              Invalid Access Token
-            </h1>
-            <p className="text-[var(--text-secondary)]">
-              The access token provided is not valid for this bill.
-            </p>
-          </div>
-        </div>
+        <MessageCard title="Invalid Access Token">
+          The access token provided is not valid for this bill.
+        </MessageCard>
       );
     }
 
     if (state.errorType === "not_found") {
       return (
-        <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-          <div className="text-center bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-3xl p-12 shadow-xl dark:shadow-none dark:border dark:border-[var(--border-dark)] max-w-md">
-            <FaTriangleExclamation className="text-5xl text-red-500 mb-6 mx-auto" />
-            <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
-              Bill Not Found
-            </h1>
-            <p className="text-[var(--text-secondary)]">
-              The bill you are looking for does not exist or has been removed.
-            </p>
-          </div>
-        </div>
+        <MessageCard title="Bill Not Found">
+          The bill you are looking for does not exist or has been removed.
+        </MessageCard>
       );
     }
 
     // errorType === "failed" — all retries exhausted
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-        <div className="text-center bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-3xl p-12 shadow-xl dark:shadow-none dark:border dark:border-[var(--border-dark)] max-w-md">
-          <FaTriangleExclamation className="text-5xl text-red-500 mb-6 mx-auto" />
-          <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
-            Something Went Wrong
-          </h1>
-          <p className="text-[var(--text-secondary)] mb-6">
-            We couldn&apos;t load this bill after several attempts. The server
-            may be temporarily unavailable.
-          </p>
+      <MessageCard
+        title="Something Went Wrong"
+        action={
           <button
             type="button"
             onClick={fetchBill}
@@ -251,12 +219,14 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
           >
             Try Again
           </button>
-        </div>
-      </div>
+        }
+      >
+        We couldn&apos;t load this bill after several attempts. The server may
+        be temporarily unavailable.
+      </MessageCard>
     );
   }
 
-  // --- Success state ---
   const { bill } = state;
 
   const hasVenmo =
@@ -336,9 +306,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
                   personShare={share}
                   bill={bill}
                   hasVenmo={hasVenmo}
-                  billId={bill.id}
-                  token={token}
-                  readOnly
                   currency={
                     bill.display_currency ?? bill.currency_code ?? "USD"
                   }
