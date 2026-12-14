@@ -20,9 +20,9 @@ import 'package:checks_frontend/screens/settings/services/preferences_service.da
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:checks_frontend/database/database_provider.dart';
 import 'package:checks_frontend/models/person.dart';
 
-import 'models/recent_people_manager.dart';
 import 'models/group_manager.dart';
 import 'providers/participants_provider.dart';
 
@@ -443,5 +443,25 @@ Future<void> showParticipantSelectionSheet(BuildContext context) async {
         builder: (context) => BillEntryScreen(participants: participants),
       ),
     );
+  }
+}
+
+class RecentPeopleManager {
+  static const int _maxRecentPeople = 12;
+
+  static Future<List<Person>> loadRecentPeople() async {
+    try {
+      return await DatabaseProvider.db.getRecentPeople(limit: _maxRecentPeople);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static Future<void> saveRecentPeople(List<Person> currentParticipants) async {
+    try {
+      await DatabaseProvider.db.addPeopleToRecent(currentParticipants);
+    } catch (e) {
+      debugPrint('Error saving recent people: $e');
+    }
   }
 }

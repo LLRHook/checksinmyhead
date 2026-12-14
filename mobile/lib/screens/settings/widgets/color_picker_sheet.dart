@@ -19,7 +19,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/settings/widgets/hsv_color_wheel_painter.dart';
-import 'package:checks_frontend/screens/settings/utils/animation_utils.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/utils/color_utils.dart';
 
 class ColorPickerSheet extends StatefulWidget {
@@ -417,4 +416,15 @@ Future<void> showColorPickerSheet({
       );
     },
   );
+}
+
+class BouncyEntranceCurve extends Curve {
+  @override
+  double transformInternal(double t) {
+    // easeOutBack: overshoots slightly then settles at 1.0
+    // Maps 0.0 → 0.0 and 1.0 → 1.0 as required by Flutter
+    const s = 1.70158;
+    final p = 1.0 - t;
+    return 1.0 - p * p * ((s + 1) * p - s);
+  }
 }
