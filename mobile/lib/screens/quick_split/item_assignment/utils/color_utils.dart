@@ -21,6 +21,8 @@ import 'package:checks_frontend/models/person.dart';
 class ColorUtils {
   static const Color slateGray = Color(0xFF64748B);
 
+  /// Slate gray for two or more people, so a shared item never reads as one
+  /// person's.
   static Color getDominantColor(List<Person> assignedPeople) {
     return assignedPeople.length == 1 ? assignedPeople.first.color : slateGray;
   }

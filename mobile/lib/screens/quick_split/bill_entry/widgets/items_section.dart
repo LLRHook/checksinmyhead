@@ -71,6 +71,7 @@ class _ItemsSectionState extends State<ItemsSection>
   }
 
   void _updateAnimation(BillData billData) {
+    // Skip changes under a cent so rounding differences do not animate.
     if ((billData.itemsTotal - billData.animatedItemsTotal).abs() > 0.01) {
       _progressAnimation = Tween<double>(
         begin: billData.animatedItemsTotal,

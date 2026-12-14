@@ -386,6 +386,7 @@ class _ItemCardState extends State<ItemCard>
     );
   }
 
+  /// Purple hues are hard to see in dark mode, so they get extra lightening.
   Color getDominantColorForTheme(
     List<Person> assignedPeople,
     Brightness brightness,
@@ -828,6 +829,7 @@ class _ItemCardState extends State<ItemCard>
             : widget.assignedPeople;
     final slotCount = hasOverflow ? 4 : displayPeople.length;
 
+    // Extra padding keeps avatar borders from being cut off in dark mode.
     final containerWidth =
         (slotCount - 1) * _assigneeStep + _assigneeDiameter + 6.0;
 
@@ -855,6 +857,7 @@ class _ItemCardState extends State<ItemCard>
         children: [
           for (int i = 0; i < displayPeople.length; i++)
             Positioned(
+              // Extra right padding keeps borders from being cut off.
               right: i * _assigneeStep + 3.0,
               child: Container(
                 decoration: BoxDecoration(
@@ -897,6 +900,7 @@ class _ItemCardState extends State<ItemCard>
 
           if (hasOverflow)
             Positioned(
+              // Extra right padding keeps borders from being cut off.
               right: 3 * _assigneeStep + 3.0,
               child: Container(
                 decoration: BoxDecoration(

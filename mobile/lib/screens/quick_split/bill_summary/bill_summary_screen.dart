@@ -262,6 +262,7 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                         }(),
                       ],
 
+                      // Keeps content from being hidden behind the bottom bar.
                       const SizedBox(height: 80),
                     ],
                   ),
