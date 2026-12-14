@@ -189,11 +189,7 @@ class ApiService {
     final response = await _client
         .patch(
           Uri.parse('$baseUrl/api/bills/$billId/shares/$shareId'),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Billington-Identity-Version': '2',
-            'Authorization': 'Bearer $token',
-          },
+          headers: identityHeaders(token),
           body: jsonEncode({'paid': paid}),
         )
         .timeout(_timeout);
@@ -592,18 +588,10 @@ class ApiService {
     String currencyCode, {
     String? memberToken,
   }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $accessToken',
-      'X-Billington-Identity-Version': '2',
-    };
-    if (memberToken != null) {
-      headers['X-Member-Token'] = memberToken;
-    }
     final response = await _client
         .patch(
           Uri.parse('$baseUrl/api/tabs/$tabId'),
-          headers: headers,
+          headers: identityHeaders(accessToken, memberToken),
           body: jsonEncode({'display_currency': currencyCode}),
         )
         .timeout(_timeout);
@@ -625,15 +613,7 @@ class ApiService {
     String? memberToken,
   }) async {
     await _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-        'X-Billington-Identity-Version': '2',
-      };
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
-
+      final headers = identityHeaders(accessToken, memberToken);
       if (expectedRevision == null) {
         headers.remove('X-Billington-Identity-Version');
       }
@@ -666,15 +646,10 @@ class ApiService {
     String? memberToken,
   }) async {
     return _withStandardErrors(() async {
-      final headers = identityHeaders(accessToken);
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
-
       final response = await _client
           .post(
             Uri.parse('$baseUrl/api/tabs/$tabId/finalize'),
-            headers: headers,
+            headers: identityHeaders(accessToken, memberToken),
           )
           .timeout(_timeout);
 
@@ -742,18 +717,10 @@ class ApiService {
     String? memberToken,
   }) async {
     await _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-        'X-Billington-Identity-Version': '2',
-      };
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
       final response = await _client
           .patch(
             Uri.parse('$baseUrl/api/tabs/$tabId/settlements/$settlementId'),
-            headers: headers,
+            headers: identityHeaders(accessToken, memberToken),
             body: jsonEncode({'paid': paid}),
           )
           .timeout(_timeout);
@@ -772,15 +739,10 @@ class ApiService {
     String displayName,
   ) async {
     return _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-        'X-Billington-Identity-Version': '2',
-      };
       final response = await _client
           .post(
             Uri.parse('$baseUrl/api/tabs/$tabId/join'),
-            headers: headers,
+            headers: identityHeaders(accessToken),
             body: jsonEncode({'display_name': displayName}),
           )
           .timeout(_timeout);

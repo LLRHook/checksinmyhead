@@ -19,7 +19,6 @@ dependencies:
   path: ^1.8.3
   url_launcher: ^6.3.1
   http: ^1.5.0
-  logger: ^2.8.0
   image_picker: ^1.2.3
   app_links: ^6.4.1
   package_info_plus: ^10.2.2
@@ -36,5 +35,4 @@ flutter:
   uses-material-design: true
 
   assets:
-    - ios/Runner/Assets.xcassets/AppIcon.appiconset/breh1.png
     - assets/images/
