@@ -28,15 +28,8 @@ import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_fo
 /// and a detailed cost breakdown (subtotal, tax, tip).
 class BillTotalCard extends StatefulWidget {
   final BillSummaryData data;
-  final bool initiallyExpandedItems;
-  final bool initiallyExpandedCostBreakdown;
 
-  const BillTotalCard({
-    super.key,
-    required this.data,
-    this.initiallyExpandedItems = true,
-    this.initiallyExpandedCostBreakdown = true,
-  });
+  const BillTotalCard({super.key, required this.data});
 
   @override
   State<BillTotalCard> createState() => _BillTotalCardState();
@@ -44,8 +37,8 @@ class BillTotalCard extends StatefulWidget {
 
 class _BillTotalCardState extends State<BillTotalCard>
     with TickerProviderStateMixin {
-  late bool _isItemsExpanded;
-  late bool _isCostBreakdownExpanded;
+  bool _isItemsExpanded = true;
+  bool _isCostBreakdownExpanded = true;
   late AnimationController _itemsController;
   late AnimationController _costBreakdownController;
   late Animation<double> _itemsIconTurns;
@@ -63,8 +56,6 @@ class _BillTotalCardState extends State<BillTotalCard>
   @override
   void initState() {
     super.initState();
-    _isItemsExpanded = widget.initiallyExpandedItems;
-    _isCostBreakdownExpanded = widget.initiallyExpandedCostBreakdown;
 
     _itemsController = AnimationController(
       duration: const Duration(milliseconds: 300),
@@ -81,14 +72,9 @@ class _BillTotalCardState extends State<BillTotalCard>
       _halfTween.chain(_easeInTween),
     );
 
-    // Initialize animation states based on expansion
-    if (_isItemsExpanded) {
-      _itemsController.value = 1.0;
-    }
-
-    if (_isCostBreakdownExpanded) {
-      _costBreakdownController.value = 1.0;
-    }
+    // Both sections start expanded
+    _itemsController.value = 1.0;
+    _costBreakdownController.value = 1.0;
   }
 
   @override
@@ -438,18 +424,13 @@ class _BillTotalCardState extends State<BillTotalCard>
     String label,
     double amount, {
     bool showPercentage = false,
-    bool isBold = false,
-    double fontSize = 14,
-    Color? textColor,
   }) {
     final brightness = Theme.of(context).brightness;
 
-    final defaultTextColor =
+    final textColor =
         brightness == Brightness.dark
             ? Colors.grey.shade300
             : Colors.grey.shade800;
-
-    final effectiveTextColor = textColor ?? defaultTextColor;
 
     final displayLabel =
         showPercentage && label == 'Tip' && !widget.data.isCustomTipAmount
@@ -466,9 +447,9 @@ class _BillTotalCardState extends State<BillTotalCard>
             Text(
               displayLabel,
               style: TextStyle(
-                fontSize: fontSize,
-                color: effectiveTextColor,
-                fontWeight: isBold ? FontWeight.w600 : FontWeight.normal,
+                fontSize: 14,
+                color: textColor,
+                fontWeight: FontWeight.normal,
               ),
             ),
             Text(
@@ -477,9 +458,9 @@ class _BillTotalCardState extends State<BillTotalCard>
                 currencyCode: widget.data.currencyCode,
               ),
               style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
-                color: effectiveTextColor,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: textColor,
               ),
             ),
           ],

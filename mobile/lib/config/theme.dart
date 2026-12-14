@@ -34,7 +34,6 @@ class AppTheme {
 
   // Brand colors matching web viewer
   static const Color accentWarm = Color(0xFFD4A843);
-  static const Color primaryDark = Color(0xFF2A736E);
 
   /// Notifier for the current primary color — listeners rebuild when it changes
   static final ValueNotifier<Color> primaryColorNotifier = ValueNotifier<Color>(

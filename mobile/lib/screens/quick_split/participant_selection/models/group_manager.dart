@@ -80,20 +80,6 @@ class GroupManager {
     }
   }
 
-  static Future<void> updateGroupMembers(
-    int groupId,
-    List<Person> members,
-  ) async {
-    try {
-      final personIds = await _personIds(members);
-      if (personIds.length >= 2) {
-        await DatabaseProvider.db.updateGroupMembers(groupId, personIds);
-      }
-    } catch (e) {
-      debugPrint('Error updating group members: $e');
-    }
-  }
-
   static Future<List<int>> _personIds(List<Person> people) async {
     final ids = <int>[];
     for (final person in people) {

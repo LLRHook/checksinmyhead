@@ -32,14 +32,12 @@ import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_fo
 class PersonCard extends StatefulWidget {
   final Person person;
   final BillSummaryData data;
-  final bool initiallyExpanded;
   final double? correctedTotal;
 
   const PersonCard({
     super.key,
     required this.person,
     required this.data,
-    this.initiallyExpanded = false,
     this.correctedTotal,
   });
 
@@ -49,7 +47,7 @@ class PersonCard extends StatefulWidget {
 
 class _PersonCardState extends State<PersonCard>
     with SingleTickerProviderStateMixin {
-  late bool _isExpanded;
+  bool _isExpanded = false;
   late AnimationController _controller;
   late Animation<double> _iconTurns;
 
@@ -65,7 +63,6 @@ class _PersonCardState extends State<PersonCard>
   @override
   void initState() {
     super.initState();
-    _isExpanded = widget.initiallyExpanded;
 
     _controller = AnimationController(
       duration: const Duration(milliseconds: 300),
@@ -73,10 +70,6 @@ class _PersonCardState extends State<PersonCard>
     );
 
     _iconTurns = _controller.drive(_halfTween.chain(_easeInTween));
-
-    if (_isExpanded) {
-      _controller.value = 1.0;
-    }
   }
 
   @override
@@ -468,16 +461,13 @@ class _PersonCardState extends State<PersonCard>
     String label,
     double amount, {
     bool isTotal = false,
-    Color? color,
   }) {
     final brightness = Theme.of(context).brightness;
 
-    final defaultColor =
+    final textColor =
         brightness == Brightness.dark
             ? Colors.grey.shade300
             : Colors.grey.shade800;
-
-    final textColor = color ?? defaultColor;
 
     return Semantics(
       label:

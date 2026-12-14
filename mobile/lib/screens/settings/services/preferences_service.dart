@@ -29,15 +29,6 @@ class PreferencesService {
   static const String _tabCurrencyPrefix = 'tab_currency_';
   static const String _showBillTotalsInUSDKey = 'show_bill_totals_in_usd';
 
-  Future<bool> isFirstLaunch() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(_firstLaunchKey) ?? true;
-    } catch (e) {
-      return true;
-    }
-  }
-
   Future<void> completeOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_firstLaunchKey, false);
@@ -61,15 +52,6 @@ class PreferencesService {
   Future<void> setAutoAddSelf(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_autoAddSelfKey, value);
-  }
-
-  Future<void> saveSelectedPaymentMethods(List<String> methods) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_selectedPaymentsKey, methods);
-    } catch (e) {
-      debugPrint('Failed to save selected payment settings: $e');
-    }
   }
 
   Future<List<String>> getSelectedPaymentMethods() async {

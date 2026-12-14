@@ -90,15 +90,8 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
   /// Loads bills from persistent storage
   ///
   /// Bills are stored locally in SQLite, so reads are near-instant.
-  /// Loading state is only shown during manual refresh actions.
-  Future<void> _loadBills({bool showLoading = false}) async {
+  Future<void> _loadBills() async {
     try {
-      if (showLoading) {
-        setState(() {
-          _isLoading = true;
-        });
-      }
-
       // Fetch bills from local database via the manager
       final bills = await _billsManager.getRecentBills();
       final showBillTotalsInUSD =

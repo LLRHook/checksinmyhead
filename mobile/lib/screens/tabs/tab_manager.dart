@@ -40,16 +40,12 @@ class TabManager extends ChangeNotifier {
     }
   }
 
-  Future<AppTab?> createTab(
-    String name, {
-    String description = '',
-    String? creatorDisplayName,
-  }) async {
+  Future<AppTab?> createTab(String name, {String? creatorDisplayName}) async {
     try {
       final id = await _db.insertTab(
         TabsCompanion(
           name: Value(name),
-          description: Value(description),
+          description: const Value(''),
           billIds: const Value(''),
           createdAt: Value(DateTime.now()),
         ),
@@ -58,7 +54,7 @@ class TabManager extends ChangeNotifier {
       await _syncTabToBackend(
         id,
         name,
-        description,
+        '',
         creatorDisplayName: creatorDisplayName,
       );
 

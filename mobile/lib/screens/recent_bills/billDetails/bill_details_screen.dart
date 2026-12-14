@@ -273,10 +273,7 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                               ),
                             );
                           },
-                          child: CombinedBillDetailsCard(
-                            bill: _bill,
-                            calculations: billCalculations,
-                          ),
+                          child: CombinedBillDetailsCard(bill: _bill),
                         ),
 
                         const SizedBox(height: 16),
@@ -705,13 +702,8 @@ class _ShimmerEffectState extends State<ShimmerEffect>
 /// A single card that combines bill items and breakdown sections
 class CombinedBillDetailsCard extends StatelessWidget {
   final RecentBillModel bill;
-  final BillCalculations calculations;
 
-  const CombinedBillDetailsCard({
-    super.key,
-    required this.bill,
-    required this.calculations,
-  });
+  const CombinedBillDetailsCard({super.key, required this.bill});
 
   @override
   Widget build(BuildContext context) {
@@ -980,7 +972,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
     BuildContext context,
     String label,
     double value, {
-    bool isTotal = false,
     Color? textColor,
   }) {
     return Semantics(
@@ -992,8 +983,8 @@ class CombinedBillDetailsCard extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
-              fontSize: isTotal ? 16 : 14,
+              fontWeight: FontWeight.normal,
+              fontSize: 14,
               color: textColor,
             ),
           ),
@@ -1003,8 +994,8 @@ class CombinedBillDetailsCard extends StatelessWidget {
               currencyCode: bill.currencyCode,
             ),
             style: TextStyle(
-              fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
-              fontSize: isTotal ? 18 : 14,
+              fontWeight: FontWeight.w500,
+              fontSize: 14,
               color: textColor,
             ),
           ),

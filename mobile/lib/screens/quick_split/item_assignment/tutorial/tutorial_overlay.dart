@@ -419,16 +419,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
               color: descriptionColor,
             ),
           ),
-
-          // Image if provided
-          if (step.image != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset(step.image!, height: 120, fit: BoxFit.cover),
-              ),
-            ),
         ],
       ),
     );
@@ -446,14 +436,10 @@ class TutorialStep {
   // Icon displayed next to the title
   final IconData icon;
 
-  // Optional image path for visual illustrations
-  final String? image;
-
   const TutorialStep({
     required this.title,
     required this.description,
     required this.icon,
-    this.image,
   });
 }
 
@@ -462,19 +448,18 @@ class TutorialStep {
 void showTutorialOverlay(
   BuildContext context, {
   required List<TutorialStep> steps,
-  bool barrierDismissible = true,
 }) {
   // Simplified entrance animation
   showGeneralDialog(
     context: context,
-    barrierDismissible: barrierDismissible,
+    barrierDismissible: true,
     barrierLabel: 'Tutorial',
     transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (context, animation, secondaryAnimation) {
       return TutorialOverlay(
         steps: steps,
         onComplete: () => Navigator.of(context).pop(),
-        showCloseButton: barrierDismissible,
+        showCloseButton: true,
       );
     },
     transitionBuilder: (context, animation, secondaryAnimation, child) {

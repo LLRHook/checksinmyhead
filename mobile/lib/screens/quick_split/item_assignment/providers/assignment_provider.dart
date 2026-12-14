@@ -94,19 +94,10 @@ class AssignmentProvider extends ChangeNotifier {
   }
 
   // Getters for accessing the data properties
-  AssignmentData get data => _data;
   List<Person> get participants => _data.participants;
   List<BillItem> get items => _data.items;
-  double get subtotal => _data.subtotal;
-  double get tax => _data.tax;
-  double get tipAmount => _data.tipAmount;
-  double get total => _data.total;
-  double get tipPercentage => _data.tipPercentage;
-  bool get isCustomTipAmount => _data.isCustomTipAmount;
-  Map<Person, double> get personTotals => _data.personTotals;
   Map<Person, double> get personFinalShares => _data.personFinalShares;
   double get unassignedAmount => _data.unassignedAmount;
-  Person? get selectedPerson => _data.selectedPerson;
   Person? get birthdayPerson => _data.birthdayPerson;
 
   /// Initializes assignments and calculates each person's share
@@ -228,21 +219,6 @@ class AssignmentProvider extends ChangeNotifier {
     Map<Person, double> newAssignments = AssignmentUtils.splitItemEvenly(
       people,
     );
-    assignItem(item, newAssignments);
-  }
-
-  /// Rebalances an item equally between people who already have a share of it.
-  ///
-  /// This is useful for redistributing percentages when people are added
-  /// or removed from an item's assignment.
-  ///
-  /// @param item The bill item to rebalance
-  /// @param assignedPeople List of people currently assigned to the item
-  void balanceItemBetweenAssignees(BillItem item, List<Person> assignedPeople) {
-    if (assignedPeople.isEmpty) return;
-
-    Map<Person, double> newAssignments =
-        AssignmentUtils.balanceItemBetweenAssignees(assignedPeople);
     assignItem(item, newAssignments);
   }
 

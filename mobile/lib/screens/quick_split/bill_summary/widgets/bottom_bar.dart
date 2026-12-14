@@ -32,7 +32,6 @@ class BottomBar extends StatelessWidget {
   final VoidCallback onShareTap;
   final Function onDoneTap;
   final BillSummaryData data;
-  final bool lazyMode;
   final AppTab? tab;
 
   const BottomBar({
@@ -40,7 +39,6 @@ class BottomBar extends StatelessWidget {
     required this.onShareTap,
     required this.onDoneTap,
     required this.data,
-    this.lazyMode = false,
     this.tab,
   });
 
@@ -82,60 +80,43 @@ class BottomBar extends StatelessWidget {
         ],
       ),
       child: SafeArea(
-        child:
-            lazyMode
-                ? FilledButton.icon(
-                  onPressed: () {
-                    onDoneTap();
-                  },
-                  icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: const Text('Create Link'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorScheme.primary,
-                    foregroundColor: buttonTextColor,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onShareTap,
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: const Text('Share'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: outlineButtonColor,
+                  side: BorderSide(color: outlineButtonColor),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                )
-                : Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onShareTap,
-                        icon: const Icon(Icons.ios_share, size: 18),
-                        label: const Text('Share'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: outlineButtonColor,
-                          side: BorderSide(color: outlineButtonColor),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          onDoneTap();
-                        },
-                        icon: const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text('Done'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: buttonTextColor,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () {
+                  onDoneTap();
+                },
+                icon: const Icon(Icons.check_circle_outline, size: 18),
+                label: const Text('Done'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: buttonTextColor,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

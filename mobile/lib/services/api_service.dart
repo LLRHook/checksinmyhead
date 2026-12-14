@@ -547,13 +547,12 @@ class ApiService {
     String name,
     String description, {
     String? creatorDisplayName,
-    String displayCurrency = 'USD',
   }) async {
     return _withStandardErrors(() async {
       final body = <String, dynamic>{
         'name': name,
         'description': description,
-        'display_currency': displayCurrency,
+        'display_currency': 'USD',
       };
       if (creatorDisplayName != null && creatorDisplayName.isNotEmpty) {
         body['creator_display_name'] = creatorDisplayName;
@@ -701,14 +700,12 @@ class ApiService {
   /// Header2 history preserves review/unavailable separately from an empty array.
   Future<SettlementHistoryResponse> getSettlementHistory(
     int tabId,
-    String token, {
-    String? memberToken,
-  }) async {
+    String token,
+  ) async {
     final body = await identityRequest(
       'GET',
       '/api/tabs/$tabId/settlements',
       token,
-      memberToken: memberToken,
     );
     final rows = body['settlements'];
     if (rows is! List ||
@@ -775,18 +772,14 @@ class ApiService {
   Future<TabJoinResponse> joinTab(
     int tabId,
     String accessToken,
-    String displayName, {
-    String? memberToken,
-  }) async {
+    String displayName,
+  ) async {
     return _withStandardErrors(() async {
       final headers = <String, String>{
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $accessToken',
         'X-Billington-Identity-Version': '2',
       };
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
       final response = await _client
           .post(
             Uri.parse('$baseUrl/api/tabs/$tabId/join'),

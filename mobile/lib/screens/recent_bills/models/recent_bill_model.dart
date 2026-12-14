@@ -358,7 +358,7 @@ class RecentBillModel {
           ),
       ];
   List<Person> get participants => List.unmodifiable(_registry);
-  Person _savedPerson(String key, {String? label, int ordinal = 0}) {
+  Person _savedPerson(String key, {String? label}) {
     if (receiptParticipants != null) {
       return _registry.where((p) => p.clientRef == key).firstOrNull ??
           Person(name: label ?? key, color: color, clientRef: key);
@@ -371,8 +371,7 @@ class RecentBillModel {
         : Person(
           name: label ?? key,
           color: color,
-          clientRef:
-              'legacy_${id}_raw_${ordinal}_${base64Url.encode(utf8.encode(key))}',
+          clientRef: 'legacy_${id}_raw_0_${base64Url.encode(utf8.encode(key))}',
         );
   }
 
