@@ -448,7 +448,6 @@
       "backend/pkg/safehttp/TestA1ServerShutdown",
       "backend/pkg/safehttp/TestA1ServerTCP",
       "backend/pkg/safehttp/TestA1SharedGateRelease",
-      "backend/pkg/safehttp/TestA1SingleJSONDocument",
       "backend/pkg/safehttp/TestAccessToken",
       "backend/pkg/safehttp/TestBoundedArrayStdlibCompatibility",
       "backend/pkg/safehttp/TestFormatRequestLogOmitsQueryCredentials",

@@ -36,7 +36,7 @@ func (b *countingBody) Read(p []byte) (int, error) {
 func (*countingBody) Close() error { return nil }
 
 // The streaming entry point keeps every single-document, byte-cap and public
-// error result of DecodeJSON (same table as TestA1SingleJSONDocument).
+// error result of DecodeJSON: each case asserts both decoders.
 func TestStreamSingleJSONDocument(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
@@ -89,13 +89,15 @@ func TestStreamSingleJSONDocument(t *testing.T) {
 		})
 	}
 	t.Run("no_malformed_drain", func(t *testing.T) {
-		body := &noDrain{}
-		r := httptest.NewRequest("POST", "/", nil)
-		r.Body = body
-		r.ContentLength = -1
-		var v any
-		if err := DecodeJSONStream(httptest.NewRecorder(), r, &v, 64, false); err != ErrInvalidJSON || body.reads != 1 {
-			t.Errorf("err=%v reads=%d", err, body.reads)
+		for _, decode := range []func(http.ResponseWriter, *http.Request, any, int64, bool) error{DecodeJSON, DecodeJSONStream} {
+			body := &noDrain{}
+			r := httptest.NewRequest("POST", "/", nil)
+			r.Body = body
+			r.ContentLength = -1
+			var v any
+			if err := decode(httptest.NewRecorder(), r, &v, 64, false); err != ErrInvalidJSON || body.reads != 1 {
+				t.Errorf("err=%v reads=%d", err, body.reads)
+			}
 		}
 	})
 }
