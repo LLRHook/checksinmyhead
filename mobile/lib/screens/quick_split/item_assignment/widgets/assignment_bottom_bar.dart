@@ -42,7 +42,6 @@ class AssignmentBottomBar extends StatelessWidget {
   final double totalBill;
   final String currencyCode;
 
-  /// Callback function executed when the continue button is tapped
   final VoidCallback onContinueTap;
 
   /// Creates an AssignmentBottomBar with the required parameters
@@ -57,7 +56,6 @@ class AssignmentBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Access theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
@@ -68,13 +66,11 @@ class AssignmentBottomBar extends StatelessWidget {
             ? colorScheme.surfaceContainerHighest
             : Theme.of(context).scaffoldBackgroundColor;
 
-    // Shadow intensity varies by theme brightness for proper visual hierarchy
     final shadowColor =
         brightness == Brightness.dark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .05);
 
-    // Label color is more subdued than the value color
     final labelColor =
         brightness == Brightness.dark
             ? colorScheme.onSurface.withValues(alpha: .7)
@@ -99,8 +95,6 @@ class AssignmentBottomBar extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            // Bill total information section
-            // Fixed position on the left side
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -127,8 +121,6 @@ class AssignmentBottomBar extends StatelessWidget {
               ],
             ),
 
-            // Continue button section
-            // Fixed position on the right side
             ElevatedButton(
               onPressed: onContinueTap,
               style: ElevatedButton.styleFrom(

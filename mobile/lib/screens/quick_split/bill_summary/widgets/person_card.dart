@@ -25,10 +25,6 @@ import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-/// PersonCard - Displays an individual's payment details with expandable item breakdown
-///
-/// Shows a person's total share, assigned items, and tax/tip contribution in an
-/// interactive card with collapsible sections. Special styling for birthday person.
 class PersonCard extends StatefulWidget {
   final Person person;
   final BillSummaryData data;
@@ -51,7 +47,6 @@ class _PersonCardState extends State<PersonCard>
   late AnimationController _controller;
   late Animation<double> _iconTurns;
 
-  // Animation curves for smooth transitions
   static final Animatable<double> _easeInTween = CurveTween(
     curve: Curves.easeIn,
   );
@@ -78,9 +73,7 @@ class _PersonCardState extends State<PersonCard>
     super.dispose();
   }
 
-  /// Toggles the expanded state with animation
   void _toggleExpanded() {
-    // Provide haptic feedback for card interaction
     HapticFeedback.lightImpact();
 
     setState(() {
@@ -99,13 +92,11 @@ class _PersonCardState extends State<PersonCard>
     final brightness = Theme.of(context).brightness;
     final isBirthdayPerson = widget.data.birthdayPerson == widget.person;
 
-    // Find items assigned to this person
     final personItems =
         widget.data.items
             .where((item) => (item.assignments[widget.person] ?? 0) > 0)
             .toList();
 
-    // Get person's calculated amounts (subtotal, tax, tip, total)
     final personAmounts = CalculationUtils.calculatePersonAmounts(
       person: widget.person,
       personShares: widget.data.personShares,
@@ -118,7 +109,6 @@ class _PersonCardState extends State<PersonCard>
     final double totalShare =
         widget.correctedTotal ?? (personAmounts['total'] ?? 0.0);
 
-    // Theme-aware colors
     final cardBgColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
@@ -137,7 +127,6 @@ class _PersonCardState extends State<PersonCard>
             ? colorScheme.outline.withValues(alpha: 0.2)
             : Colors.grey.shade200;
 
-    // Birthday-specific colors
     final birthdayBgColor =
         brightness == Brightness.dark ? Color(0xFF4A243B) : Colors.pink.shade50;
 
@@ -172,7 +161,6 @@ class _PersonCardState extends State<PersonCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Interactive header with person info and total amount
           Semantics(
             label:
                 '${widget.person.name}${isBirthdayPerson ? ', birthday person' : ''}, owes ${CurrencyFormatter.formatCurrency(totalShare, currencyCode: widget.data.currencyCode)}${totalShare > 0 ? ', tap to ${_isExpanded ? 'collapse' : 'expand'} details' : ''}',
@@ -193,7 +181,6 @@ class _PersonCardState extends State<PersonCard>
             ),
           ),
 
-          // Animated collapsible content
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -202,7 +189,6 @@ class _PersonCardState extends State<PersonCard>
                     ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Items list
                         if (personItems.isNotEmpty) ...[
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -263,7 +249,6 @@ class _PersonCardState extends State<PersonCard>
     );
   }
 
-  /// Builds the person card header with avatar, name, and total amount
   Widget _buildPersonHeader(
     BuildContext context,
     bool isBirthdayPerson,
@@ -277,7 +262,6 @@ class _PersonCardState extends State<PersonCard>
     final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
 
-    // Calculate color based on person's assigned color or birthday status
     final headerBgColor =
         isBirthdayPerson
             ? birthdayBgColor
@@ -401,7 +385,6 @@ class _PersonCardState extends State<PersonCard>
     );
   }
 
-  /// Builds a row for an item assigned to the person
   Widget _buildItemRow(BuildContext context, BillItem item, Person person) {
     final percentage = item.assignments[person] ?? 0;
     final colorScheme = Theme.of(context).colorScheme;
@@ -455,7 +438,6 @@ class _PersonCardState extends State<PersonCard>
     );
   }
 
-  /// Builds a row for displaying tax/tip amounts
   Widget _buildAmountRow(
     BuildContext context,
     String label,

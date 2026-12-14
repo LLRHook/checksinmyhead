@@ -24,10 +24,6 @@ import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/services/api_service.dart';
 import 'package:flutter/material.dart';
 
-/// BottomBar - Fixed navigation bar at bottom of bill screens
-///
-/// Displays "Share" and "Done" buttons for completing bill actions.
-/// Uses a consolidated BillSummaryData object for all bill information.
 class BottomBar extends StatelessWidget {
   final VoidCallback onShareTap;
   final Function onDoneTap;
@@ -47,7 +43,6 @@ class BottomBar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors
     final backgroundColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
@@ -122,10 +117,6 @@ class BottomBar extends StatelessWidget {
   }
 }
 
-/// Utility class to handle the "Done" button actions
-///
-/// Provides a method to save bill data, show confirmation,
-/// and navigate back to the starting screen.
 class DoneButtonHandler {
   static bool _isSaving = false;
 

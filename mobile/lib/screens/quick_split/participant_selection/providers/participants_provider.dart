@@ -31,7 +31,6 @@ class ParticipantsProvider extends ChangeNotifier {
   late final List<Color> _shuffledColors =
       ColorUtils.getParticipantColors()..shuffle();
 
-  // Simple getters
   String? get validationError => _validationError;
   List<Person> get participants => _participants;
   Map<String, Animation<double>> get listItemAnimations => _listItemAnimations;
@@ -108,7 +107,6 @@ class ParticipantsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resets provider state entirely
   void clearAll() {
     _validationError = null;
     _participants.clear();
@@ -116,8 +114,6 @@ class ParticipantsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tracks animations for smooth list item removal effects
-  /// Animation key is person name for identification
   void registerAnimation(String personName, Animation<double> animation) {
     _listItemAnimations[personName] = animation;
     notifyListeners();

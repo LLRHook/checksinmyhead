@@ -28,11 +28,9 @@ import 'package:checks_frontend/models/bill_item.dart';
 /// creates a new instance with the specified changes. This pattern supports a clean,
 /// predictable state management approach.
 class AssignmentData {
-  // Bill participants and items
   final List<Person> participants; // People sharing the bill
   final List<BillItem> items; // Individual items on the bill
 
-  // Bill monetary values
   final double subtotal; // Sum of all item prices
   final double tax; // Tax amount
   final double tipAmount; // Tip amount in currency
@@ -41,7 +39,6 @@ class AssignmentData {
   final bool
   isCustomTipAmount; // Whether tip was entered as amount (true) or percentage (false)
 
-  // Assignment state data
   final Map<Person, double>
   personTotals; // Amount assigned to each person (item costs only)
   final Map<Person, double>

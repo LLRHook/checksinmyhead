@@ -38,7 +38,6 @@ import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_fo
 /// This component is a core part of the bill details screen, providing a comprehensive
 /// overview of how costs are distributed among participants.
 class ParticipantsCard extends StatefulWidget {
-  /// The bill model containing participant and item data
   final RecentBillModel bill;
   final List<int>? participantOrder;
 
@@ -57,24 +56,18 @@ class ParticipantsCard extends StatefulWidget {
 }
 
 class _ParticipantsCardState extends State<ParticipantsCard> {
-  /// Track the expansion state of each participant panel
-  /// Map keys are participant names, values are boolean expansion states
   final Map<String, bool> _expansionState = {};
 
   @override
   Widget build(BuildContext context) {
-    // Extract theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Get pre-calculated person totals from the BillCalculations utility
     final personTotals = widget.calculations.calculatePersonTotals();
 
-    // Check if bill has custom item assignments or uses equal splitting
     final hasRealAssignments = widget.calculations.hasRealAssignments();
     final equalShare = widget.calculations.calculateEqualShare();
 
-    // Define theme-aware colors that adapt to light/dark mode
     final cardBgColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
@@ -136,7 +129,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card header with title and participant count badge
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
@@ -159,7 +151,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                   ),
                 ),
                 const Spacer(),
-                // Participant count badge
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -182,7 +173,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
             ),
           ),
 
-          // Expandable list of participants
           ListView.builder(
             shrinkWrap: true, // Use only the space needed
             physics:
@@ -196,7 +186,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
               // Color belongs to the saved occurrence, even for one person or
               // when multiple people intentionally chose the same color.
               final avatarColor = person.color;
-              // Get expansion state for this participant
               final isExpanded = _expansionState[ref] ?? false;
 
               // Calculate amounts for this person
@@ -204,11 +193,9 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
               final totalAmount =
                   hasRealAssignments ? (personTotals[ref] ?? 0.0) : equalShare;
 
-              // Get tax and tip portion for this person
               final taxAndTipAmount =
                   widget.calculations.calculatePersonTaxAndTip()[ref] ?? 0.0;
 
-              // Extract items this person is paying for from the bill data
               List<Map<String, dynamic>> personItems = [];
               if (widget.bill.items != null) {
                 for (var item in widget.bill.items!) {
@@ -217,7 +204,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                   final assignments =
                       item['assignments'] as Map<String, dynamic>?;
 
-                  // If this person has an assignment for this item
                   if (assignments != null &&
                       assignments.containsKey(
                         widget.bill.receiptParticipants == null
@@ -251,7 +237,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                     (b['price'] as double).compareTo(a['price'] as double),
               );
 
-              // Build the expansion tile for this participant
               return Column(
                 children: [
                   // Add a divider before each participant except the first one
@@ -279,10 +264,8 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                       maintainState:
                           true, // Keep state when collapsed for better performance
                       onExpansionChanged: (expanded) {
-                        // Provide haptic feedback when expansion state changes
                         HapticFeedback.lightImpact();
 
-                        // Update the expansion state when toggled
                         setState(() {
                           _expansionState[ref] = expanded;
                         });
@@ -308,7 +291,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                         ),
                       ),
 
-                      // Participant's name
                       title: Text(
                         name,
                         style: TextStyle(
@@ -330,12 +312,10 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                               )
                               : null,
 
-                      // Total amount and expand/collapse indicator
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Total amount in a badge
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -378,11 +358,8 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                         ],
                       ),
 
-                      // Expanded content showing item breakdown
                       children: [
-                        // Items section
                         if (personItems.isNotEmpty) ...[
-                          // Items header
                           Padding(
                             padding: const EdgeInsets.only(top: 8, bottom: 10),
                             child: Text(
@@ -395,7 +372,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                             ),
                           ),
 
-                          // List of items this person is paying for
                           ...personItems.map(
                             (item) => _buildItemRow(
                               context,
@@ -415,7 +391,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                             padding: const EdgeInsets.only(top: 12, bottom: 8),
                             child: Row(
                               children: [
-                                // Tax & Tip label
                                 Text(
                                   'Tax & Tip',
                                   style: TextStyle(
@@ -426,7 +401,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
                                 ),
 
                                 const Spacer(), // Push amount to right side
-                                // Tax & Tip amount
                                 Text(
                                   CurrencyFormatter.formatCurrency(
                                     taxAndTipAmount,
@@ -482,7 +456,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
         children: [
           const SizedBox(width: 14),
 
-          // Bullet point indicator
           Container(
             width: 6,
             height: 6,
@@ -493,7 +466,6 @@ class _ParticipantsCardState extends State<ParticipantsCard> {
           ),
           const SizedBox(width: 8),
 
-          // Item name
           Expanded(
             child: Text(
               name,

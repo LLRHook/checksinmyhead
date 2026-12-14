@@ -32,7 +32,6 @@ class EnhancedShareSheet extends StatelessWidget {
 
   const EnhancedShareSheet({super.key, this.shareUrl, required this.data});
 
-  /// Shows the enhanced share sheet as a modal bottom sheet
   static Future<void> show({
     required BuildContext context,
     String? shareUrl,
@@ -54,7 +53,6 @@ class EnhancedShareSheet extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors
     final backgroundColor =
         brightness == Brightness.dark
             ? colorScheme.surfaceContainerHighest
@@ -89,7 +87,6 @@ class EnhancedShareSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Drag handle
               Center(
                 child: Container(
                   width: 36,
@@ -102,7 +99,6 @@ class EnhancedShareSheet extends StatelessWidget {
                 ),
               ),
 
-              // Header
               Text(
                 'Share Bill Summary',
                 style: TextStyle(
@@ -137,7 +133,6 @@ class EnhancedShareSheet extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
 
-              // Share Text Receipt Option
               _buildShareOption(
                 context: context,
                 icon: Icons.receipt_long,
@@ -167,7 +162,6 @@ class EnhancedShareSheet extends StatelessWidget {
                     Clipboard.setData(ClipboardData(text: shareUrl!));
                     Navigator.pop(context);
 
-                    // Show confirmation snackbar
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: const Row(
@@ -196,7 +190,6 @@ class EnhancedShareSheet extends StatelessWidget {
     );
   }
 
-  /// Builds a single share option card
   Widget _buildShareOption({
     required BuildContext context,
     required IconData icon,
@@ -218,7 +211,6 @@ class EnhancedShareSheet extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Icon container
               Container(
                 width: 48,
                 height: 48,
@@ -230,7 +222,6 @@ class EnhancedShareSheet extends StatelessWidget {
               ),
               const SizedBox(width: 16),
 
-              // Text content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,7 +246,6 @@ class EnhancedShareSheet extends StatelessWidget {
                 ),
               ),
 
-              // Arrow icon
               Icon(
                 Icons.arrow_forward_ios,
                 size: 16,
@@ -268,7 +258,6 @@ class EnhancedShareSheet extends StatelessWidget {
     );
   }
 
-  /// Shows the text share options modal
   void _showTextShareOptions(BuildContext context) async {
     final options = await SettingsManager.getShareOptions();
 

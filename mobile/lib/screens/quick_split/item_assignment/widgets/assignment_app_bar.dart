@@ -36,10 +36,8 @@ import 'package:flutter/material.dart';
 /// )
 /// ```
 class AssignmentAppBar extends StatelessWidget implements PreferredSizeWidget {
-  /// Callback function executed when the back button is pressed
   final VoidCallback onBackPressed;
 
-  /// Optional callback function executed when the help button is pressed
   final VoidCallback? onHelpPressed;
 
   /// Controls the visibility of the help button in the AppBar
@@ -60,10 +58,8 @@ class AssignmentAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Retrieve the current theme's color scheme for theme-aware styling
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Define theme-aware colors for consistent styling
     final backgroundColor = colorScheme.surface;
     final iconColor = colorScheme.onSurface;
 
@@ -102,10 +98,6 @@ class AssignmentAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  /// Defines the preferred size for this widget
-  ///
-  /// Uses the standard toolbar height (kToolbarHeight) defined in the Material library
-  /// This implementation is required by the PreferredSizeWidget interface
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }

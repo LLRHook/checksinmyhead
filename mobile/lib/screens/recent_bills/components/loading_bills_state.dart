@@ -41,10 +41,8 @@ class LoadingBillsState extends StatefulWidget {
 
 class _LoadingBillsStateState extends State<LoadingBillsState>
     with SingleTickerProviderStateMixin {
-  // Animation controller for the loading effect
   late AnimationController _loadingAnimationController;
 
-  // Animation for the pulsing opacity effect
   late Animation<double> _loadingAnimation;
 
   @override
@@ -58,8 +56,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
       duration: const Duration(milliseconds: 1500), // 1.5 seconds per cycle
     )..repeat(reverse: true); // Automatically repeat the animation in reverse
 
-    // Create a tween animation that changes opacity from 60% to 100%
-    // This creates a subtle breathing effect that indicates loading
     _loadingAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
       CurvedAnimation(
         parent: _loadingAnimationController,
@@ -78,11 +74,8 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
 
   @override
   Widget build(BuildContext context) {
-    // Extract theme information for adaptive styling
     final brightness = Theme.of(context).brightness;
 
-    // Define shimmer colors based on the current theme
-    // Darker grays for dark mode, lighter grays for light mode
     final shimmerBaseColor =
         brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!;
     final shimmerHighlightColor =
@@ -96,11 +89,9 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
           return Padding(
             padding: const EdgeInsets.only(bottom: 16.0), // Space between cards
             child: AnimatedBuilder(
-              // Attach the animated builder to our loading animation
               animation: _loadingAnimation,
               builder: (context, child) {
                 return Opacity(
-                  // Apply the animated opacity value
                   opacity: _loadingAnimation.value,
                   child: Container(
                     height: 100, // Fixed height matching real bill cards
@@ -113,7 +104,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
                     child: Row(
                       children: [
                         const SizedBox(width: 16), // Left padding
-                        // Bill icon placeholder (circular)
                         Container(
                           width: 50,
                           height: 50,
@@ -123,13 +113,11 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
                           ),
                         ),
                         const SizedBox(width: 16), // Spacing
-                        // Bill details placeholder (two horizontal bars)
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Title placeholder (shorter, thicker bar)
                               Container(
                                 height: 18,
                                 width: 120,
@@ -139,7 +127,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
                                 ),
                               ),
                               const SizedBox(height: 12), // Vertical spacing
-                              // Subtitle placeholder (longer, thinner bar)
                               Container(
                                 height: 14,
                                 width: 180,
@@ -152,7 +139,6 @@ class _LoadingBillsStateState extends State<LoadingBillsState>
                           ),
                         ),
                         const SizedBox(width: 16), // Spacing
-                        // Price placeholder (right-aligned bar)
                         Container(
                           height: 22,
                           width: 70,

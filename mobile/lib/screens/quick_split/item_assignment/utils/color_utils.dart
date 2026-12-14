@@ -44,18 +44,6 @@ class ColorUtils {
     return assignedPeople.length == 1 ? assignedPeople.first.color : slateGray;
   }
 
-  /// Lightens a color by a specified factor
-  ///
-  /// This method increases the brightness of a color by moving each RGB channel
-  /// value toward white (255) by the specified factor.
-  ///
-  /// Parameters:
-  /// - [color]: The base color to lighten
-  /// - [factor]: A value between 0.0 and 1.0 where:
-  ///   - 0.0 = No change to the original color
-  ///   - 1.0 = Fully white
-  ///
-  /// Returns a new Color instance with lightened RGB values
   static Color getLightenedColor(Color color, double factor) {
     return Color.fromARGB(
       (color.a * 255.0).round(),
@@ -65,18 +53,6 @@ class ColorUtils {
     );
   }
 
-  /// Darkens a color by a specified factor
-  ///
-  /// This method decreases the brightness of a color by moving each RGB channel
-  /// value toward black (0) by the specified factor.
-  ///
-  /// Parameters:
-  /// - [color]: The base color to darken
-  /// - [factor]: A value between 0.0 and 1.0 where:
-  ///   - 0.0 = No change to the original color
-  ///   - 1.0 = Fully black
-  ///
-  /// Returns a new Color instance with darkened RGB values
   static Color getDarkenedColor(Color color, double factor) {
     return Color.fromARGB(
       (color.a * 255.0).round() & 0xff,
@@ -164,21 +140,9 @@ class ColorUtils {
             ((baseColor.g * 255.0).round() & 0xff);
   }
 
-  /// Adjusts colors for better visibility in dark mode
-  ///
-  /// This helper method brightens colors that would be too dark
-  /// to see properly in dark mode.
-  ///
-  /// Parameters:
-  /// - color: The original color to adjust
-  ///
-  /// Returns a color that is visible in dark mode
   static Color adjustColorForDarkMode(Color color) {
-    // If the color is too dark (luminance < 0.4), brighten it
     if (_luminance(color) < 0.4) {
-      // Convert to HSL color space to adjust lightness while preserving hue
       final HSLColor hslColor = HSLColor.fromColor(color);
-      // Increase lightness by 20%, clamped to valid range
       return hslColor
           .withLightness((hslColor.lightness + 0.2).clamp(0.0, 1.0))
           .toColor();

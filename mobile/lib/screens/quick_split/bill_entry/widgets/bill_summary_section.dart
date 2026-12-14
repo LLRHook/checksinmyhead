@@ -60,7 +60,6 @@ class BillSummarySection extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            // Header with title and icon
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -79,7 +78,6 @@ class BillSummarySection extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Bill breakdown rows
             _buildBreakdownRow(
               context,
               'Subtotal',
@@ -107,7 +105,6 @@ class BillSummarySection extends StatelessWidget {
               ),
             ],
 
-            // Total row with visual separator
             const SizedBox(height: 12),
             Divider(
               height: 1,
@@ -152,7 +149,6 @@ class BillSummarySection extends StatelessWidget {
           '$label: ${CurrencyFormatter.formatCurrency(value, currencyCode: currencyCode)}${showPercentage && tipPercentage != null ? ', ${tipPercentage.toInt()} percent' : ''}',
       child: Row(
         children: [
-          // Label text (left-aligned)
           ExcludeSemantics(
             child: Text(
               label,
@@ -164,7 +160,6 @@ class BillSummarySection extends StatelessWidget {
             ),
           ),
 
-          // Flexible space to push amount to right edge
           const Spacer(),
 
           // Amount value (right-aligned) with optional percentage

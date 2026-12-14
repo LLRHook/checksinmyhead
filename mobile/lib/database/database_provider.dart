@@ -29,6 +29,5 @@ class DatabaseProvider {
 
   final AppDatabase database = AppDatabase();
 
-  // Global access point for database operations
   static AppDatabase get db => DatabaseProvider().database;
 }

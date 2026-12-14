@@ -21,8 +21,6 @@ import 'package:checks_frontend/services/receipt_validation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-/// A dual-state widget that expands from a button to a form field
-/// for adding participants to the bill splitting flow.
 class AddPersonField extends StatefulWidget {
   const AddPersonField({super.key});
 
@@ -41,7 +39,6 @@ class _AddPersonFieldState extends State<AddPersonField> {
     super.dispose();
   }
 
-  /// Validates and adds a person to the participants list
   void _addPerson(BuildContext context) {
     if (_formKey.currentState!.validate()) {
       final participantsProvider = Provider.of<ParticipantsProvider>(
@@ -67,7 +64,6 @@ class _AddPersonFieldState extends State<AddPersonField> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Pre-calculate theme-dependent colors
     final textFieldFillColor =
         colorScheme.brightness == Brightness.dark
             ? colorScheme.surfaceContainerHighest
@@ -94,7 +90,6 @@ class _AddPersonFieldState extends State<AddPersonField> {
     );
   }
 
-  /// Builds the expanded form state with text field and add button
   Widget _buildForm(
     BuildContext context,
     Color fillColor,
@@ -156,7 +151,6 @@ class _AddPersonFieldState extends State<AddPersonField> {
     );
   }
 
-  /// Builds the collapsed button state
   Widget _buildButton(
     BuildContext context,
     Color bgColor,

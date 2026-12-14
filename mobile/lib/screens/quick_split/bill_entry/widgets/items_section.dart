@@ -54,7 +54,6 @@ class _ItemsSectionState extends State<ItemsSection>
   late AnimationController _progressAnimationController;
   late Animation<double> _progressAnimation;
 
-  // Tracks whether the items list is shown in full or collapsed state
   bool _isItemsListCollapsed = false;
 
   // Maximum number of items to show when the list is collapsed
@@ -64,7 +63,6 @@ class _ItemsSectionState extends State<ItemsSection>
   void initState() {
     super.initState();
 
-    // Set up animation for smooth transitions in the progress indicator
     _progressAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
@@ -97,7 +95,6 @@ class _ItemsSectionState extends State<ItemsSection>
   void _updateAnimation(BillData billData) {
     // Only animate if there's a significant change (greater than 1 cent)
     if ((billData.itemsTotal - billData.animatedItemsTotal).abs() > 0.01) {
-      // Update the animation with new values
       _progressAnimation = Tween<double>(
         begin: billData.animatedItemsTotal,
         end: billData.itemsTotal,
@@ -108,7 +105,6 @@ class _ItemsSectionState extends State<ItemsSection>
         ),
       );
 
-      // Reset and start the animation
       _progressAnimationController.reset();
       _progressAnimationController.forward();
     }
@@ -132,7 +128,6 @@ class _ItemsSectionState extends State<ItemsSection>
     final name = billData.itemNameController.text.trim();
     final priceText = billData.itemPriceController.text.trim();
 
-    // Validate inputs
     if (name.isEmpty) {
       widget.showSnackBar('Please enter an item name');
       return;
@@ -156,10 +151,8 @@ class _ItemsSectionState extends State<ItemsSection>
       return;
     }
 
-    // Check if adding this item would exceed the subtotal
     final newTotalItems = billData.itemsTotal + price;
     if (billData.subtotal > 0 && newTotalItems > billData.subtotal) {
-      // Show error message with remaining amount
       final remaining = billData.subtotal - billData.itemsTotal;
       widget.showSnackBar(
         'Item price exceeds remaining amount. You can add up to '
@@ -168,7 +161,6 @@ class _ItemsSectionState extends State<ItemsSection>
       return;
     }
 
-    // Add item with haptic feedback
     HapticFeedback.mediumImpact();
 
     billData.addItem(name, price);
@@ -176,7 +168,6 @@ class _ItemsSectionState extends State<ItemsSection>
     billData.itemPriceController.clear();
     _updateAnimation(billData);
 
-    // Auto-expand list when adding new items
     if (_isItemsListCollapsed &&
         billData.items.length > _maxVisibleItemsWhenCollapsed) {
       setState(() {
@@ -184,11 +175,9 @@ class _ItemsSectionState extends State<ItemsSection>
       });
     }
 
-    // Clear focus for a better user experience
     FocusScope.of(context).requestFocus(FocusNode());
   }
 
-  /// Removes an item from the bill
   void _removeItem(BillData billData, int index) {
     HapticFeedback.mediumImpact();
     billData.removeItem(index);
@@ -208,7 +197,6 @@ class _ItemsSectionState extends State<ItemsSection>
     // Small threshold to account for floating point imprecision
     const precisionThreshold = 0.01;
 
-    // Theme-aware success color
     final successColor =
         brightness == Brightness.dark
             ? const Color(0xFF66BB6A) // Darker green for dark mode
@@ -227,7 +215,6 @@ class _ItemsSectionState extends State<ItemsSection>
     }
   }
 
-  /// Toggles between collapsed and expanded items list
   void _toggleItemsList() {
     setState(() {
       _isItemsListCollapsed = !_isItemsListCollapsed;
@@ -242,7 +229,6 @@ class _ItemsSectionState extends State<ItemsSection>
     final textTheme = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors for visual consistency
     final itemBgColor =
         brightness == Brightness.dark
             ? colorScheme.surfaceContainerHighest
@@ -258,10 +244,8 @@ class _ItemsSectionState extends State<ItemsSection>
             ? colorScheme.surfaceContainerHighest.withValues(alpha: .3)
             : Colors.grey.withValues(alpha: .1);
 
-    // Enable/disable UI based on subtotal presence
     final isSubtotalSet = billData.subtotal > 0;
 
-    // Help text based on subtotal status
     final itemDescription =
         isSubtotalSet
             ? 'Add items that add to your subtotal'
@@ -269,11 +253,9 @@ class _ItemsSectionState extends State<ItemsSection>
 
     final itemIcon = isSubtotalSet ? Icons.restaurant_menu : Icons.info_outline;
 
-    // Control visibility of expand/collapse toggle
     final shouldShowCollapseControl =
         billData.items.length > _maxVisibleItemsWhenCollapsed;
 
-    // Calculate which items to display based on collapsed state
     final visibleItems =
         _isItemsListCollapsed && shouldShowCollapseControl
             ? billData.items.take(_maxVisibleItemsWhenCollapsed).toList()
@@ -284,7 +266,6 @@ class _ItemsSectionState extends State<ItemsSection>
       subTitle: itemDescription,
       icon: itemIcon,
       children: [
-        // Item name field
         TextFormField(
           controller: billData.itemNameController,
           decoration: AppInputDecoration.buildInputDecoration(
@@ -304,7 +285,6 @@ class _ItemsSectionState extends State<ItemsSection>
 
         const SizedBox(height: 16),
 
-        // Item price field with add button
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -364,11 +344,9 @@ class _ItemsSectionState extends State<ItemsSection>
 
         const SizedBox(height: 20),
 
-        // Progress indicator showing items total vs subtotal
         if (billData.items.isNotEmpty && billData.subtotal > 0) ...[
           Row(
             children: [
-              // Animated progress text with gradient color
               ShaderMask(
                 blendMode: BlendMode.srcIn,
                 shaderCallback:
@@ -457,7 +435,6 @@ class _ItemsSectionState extends State<ItemsSection>
 
                   return Stack(
                     children: [
-                      // Animated progress fill with gradient and shadow
                       Container(
                         width: constraints.maxWidth * progressPercentage,
                         decoration: BoxDecoration(
@@ -498,11 +475,9 @@ class _ItemsSectionState extends State<ItemsSection>
             ),
           ),
 
-          // Items list section
           if (billData.items.isNotEmpty) ...[
             const SizedBox(height: 20),
 
-            // Header with items count and clear all button
             Row(
               children: [
                 Icon(
@@ -533,7 +508,6 @@ class _ItemsSectionState extends State<ItemsSection>
                 if (billData.items.length > 1)
                   TextButton.icon(
                     onPressed: () {
-                      // Confirmation dialog for clearing all items
                       AppDialogs.showConfirmationDialog(
                         context: context,
                         title: 'Clear All Items?',
@@ -542,7 +516,6 @@ class _ItemsSectionState extends State<ItemsSection>
                         isDestructive: true,
                       ).then((confirmed) {
                         if (confirmed == true) {
-                          // Clear all items
                           for (int i = billData.items.length - 1; i >= 0; i--) {
                             billData.removeItem(i);
                           }
@@ -568,7 +541,6 @@ class _ItemsSectionState extends State<ItemsSection>
               ],
             ),
 
-            // Expand/collapse control button
             if (shouldShowCollapseControl) ...[
               const SizedBox(height: 8),
               Semantics(
@@ -626,7 +598,6 @@ class _ItemsSectionState extends State<ItemsSection>
             ],
             const SizedBox(height: 12),
 
-            // Items list with card-style design for each item
             ...List.generate(visibleItems.length, (index) {
               final item = visibleItems[index];
               final originalIndex = billData.items.indexOf(item);
@@ -696,7 +667,6 @@ class _ItemsSectionState extends State<ItemsSection>
                           ),
                         ),
                         const SizedBox(width: 8),
-                        // Delete button with ripple effect
                         Semantics(
                           label: 'Remove ${item.name}',
                           button: true,
@@ -724,10 +694,8 @@ class _ItemsSectionState extends State<ItemsSection>
               );
             }),
 
-            // Add "+X more items" indicator when list is in collapsed state
             if (_isItemsListCollapsed && shouldShowCollapseControl) ...[
               const SizedBox(height: 8),
-              // Calculate remaining items count
               AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeInOut,
@@ -748,7 +716,6 @@ class _ItemsSectionState extends State<ItemsSection>
                     highlightColor: colorScheme.primary.withValues(alpha: .05),
                     onTap: () {
                       _toggleItemsList();
-                      // Subtle haptic feedback for microinteraction
                       HapticFeedback.lightImpact();
                     },
                     child: Container(
@@ -793,7 +760,6 @@ class _ItemsSectionState extends State<ItemsSection>
                 shouldShowCollapseControl &&
                 visibleItems.length >= 4) ...[
               const SizedBox(height: 8),
-              // AnimatedContainer for subtle entrance animation
               AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeInOut,
@@ -814,7 +780,6 @@ class _ItemsSectionState extends State<ItemsSection>
                     highlightColor: colorScheme.primary.withValues(alpha: .05),
                     onTap: () {
                       _toggleItemsList();
-                      // Subtle haptic feedback for microinteraction
                       HapticFeedback.lightImpact();
                     },
                     child: Container(

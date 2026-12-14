@@ -22,21 +22,15 @@ import 'package:checks_frontend/screens/settings/utils/validation_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// A bottom sheet for configuring payment methods
 class PaymentMethodSheet extends StatefulWidget {
-  /// Whether this sheet is shown during onboarding
   final bool isOnboarding;
 
-  /// The initially selected payment methods
   final List<String> initialSelectedMethods;
 
-  /// A map of payment method identifiers
   final Map<String, String> initialIdentifiers;
 
-  /// Callback when settings are saved
   final Function(List<String>, Map<String, String>) onSave;
 
-  /// Callback when sheet is closed
   final VoidCallback? onClose;
 
   const PaymentMethodSheet({
@@ -53,13 +47,10 @@ class PaymentMethodSheet extends StatefulWidget {
 }
 
 class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
-  /// The list of selected payment methods
   late List<String> _selectedPayments;
 
-  /// The map of identifiers for payment methods
   late Map<String, String> _paymentIdentifiers;
 
-  /// Track if any changes were made
   bool _hasChanges = false;
 
   @override
@@ -74,7 +65,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
   void initState() {
     super.initState();
 
-    // Initialize selected methods and identifiers from props
     _selectedPayments = List<String>.from(widget.initialSelectedMethods);
     _paymentIdentifiers = Map<String, String>.from(widget.initialIdentifiers);
   }
@@ -92,7 +82,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drag handle
             Center(
               child: ExcludeSemantics(
                 child: Container(
@@ -107,7 +96,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
               ),
             ),
 
-            // Title section
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
@@ -132,7 +120,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
               ),
             ),
 
-            // Payment methods list
             Flexible(
               child: ListView.builder(
                 shrinkWrap: true,
@@ -148,18 +135,15 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                     children: [
                       ListTile(
                         title: Text(option),
-                        // Show identifier as subtitle if available
                         subtitle:
                             hasIdentifier
                                 ? Text(_paymentIdentifiers[option] ?? '')
                                 : null,
-                        // Show action buttons for selected methods
                         trailing:
                             isSelected
                                 ? Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    // Edit button
                                     IconButton(
                                       icon: Icon(
                                         Icons.edit,
@@ -170,7 +154,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                                         _showIdentifierInput(option);
                                       },
                                     ),
-                                    // Delete button
                                     IconButton(
                                       icon: const Icon(
                                         Icons.delete,
@@ -195,15 +178,12 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                                 : null,
                         onTap: () {
                           if (isSelected) {
-                            // Show options menu for existing method
                             _showPaymentMethodOptions(option);
                           } else {
-                            // Direct to input for new method
                             _showIdentifierInput(option);
                           }
                         },
                       ),
-                      // Add divider between items except the last one
                       if (index <
                           PaymentMethod.availablePaymentMethods.length - 1)
                         const Divider(height: 1),
@@ -222,10 +202,8 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: () {
-                        // Success haptic feedback
                         HapticFeedback.mediumImpact();
 
-                        // Close the sheet
                         Navigator.pop(context);
                       },
                       style: FilledButton.styleFrom(
@@ -259,7 +237,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
     );
   }
 
-  /// Shows options for an existing payment method
   void _showPaymentMethodOptions(String paymentMethod) {
     showModalBottomSheet(
       context: context,
@@ -268,7 +245,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
               Center(
                 child: ExcludeSemantics(
                   child: Container(
@@ -282,7 +258,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                   ),
                 ),
               ),
-              // Edit option
               ListTile(
                 leading: const Icon(Icons.edit),
                 title: const Text('Edit'),
@@ -291,7 +266,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                   _showIdentifierInput(paymentMethod);
                 },
               ),
-              // Delete option
               ListTile(
                 leading: const Icon(Icons.delete, color: Colors.redAccent),
                 title: const Text(
@@ -316,7 +290,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
     );
   }
 
-  /// Shows input field for entering/editing a payment identifier
   void _showIdentifierInput(String paymentMethod) {
     showPaymentMethodEditor(
       context: context,
@@ -339,7 +312,6 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
   }
 }
 
-/// Shows the payment method selection sheet
 Future<void> showPaymentMethodSheet({
   required BuildContext context,
   bool isOnboarding = false,
@@ -368,7 +340,6 @@ Future<void> showPaymentMethodSheet({
   );
 }
 
-/// Directly shows the identifier input dialog for a specific payment method
 Future<void> showPaymentMethodEditor({
   required BuildContext context,
   required String paymentMethod,
@@ -376,14 +347,11 @@ Future<void> showPaymentMethodEditor({
   required Map<String, String> identifiers,
   required Function(List<String>, Map<String, String>) onSave,
 }) async {
-  // Create controller with existing value if available
   final TextEditingController controller = TextEditingController();
   controller.text = identifiers[paymentMethod] ?? '';
 
-  // State for tracking validation error
   String? errorText;
 
-  // Select appropriate keyboard type based on payment method
   TextInputType keyboardType = TextInputType.text;
   if (PaymentMethod.requiresPhoneNumber(paymentMethod)) {
     keyboardType = TextInputType.phone;
@@ -412,7 +380,6 @@ Future<void> showPaymentMethodEditor({
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Drag handle
                 Center(
                   child: Container(
                     width: 36,
@@ -425,7 +392,6 @@ Future<void> showPaymentMethodEditor({
                   ),
                 ),
 
-                // Title
                 Text(
                   'Set Up $paymentMethod',
                   style: const TextStyle(
@@ -435,13 +401,11 @@ Future<void> showPaymentMethodEditor({
                 ),
                 const SizedBox(height: 16),
 
-                // Input field
                 TextField(
                   controller: controller,
                   keyboardType: keyboardType,
                   autofocus: true, // Automatically show keyboard
                   onChanged: (value) {
-                    // Clear error when user types
                     if (errorText != null) {
                       setSheetState(() {
                         errorText = null;
@@ -516,20 +480,16 @@ Future<void> showPaymentMethodEditor({
                 ),
                 const SizedBox(height: 16),
 
-                // Done button
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () async {
                       final value = controller.text.trim();
 
-                      // Validate phone numbers
                       if (PaymentMethod.requiresPhoneNumber(paymentMethod) &&
                           !ValidationUtils.isValidPhoneNumber(value)) {
-                        // Trigger error haptic feedback
                         HapticFeedback.heavyImpact();
 
-                        // Show error in the input field
                         setSheetState(() {
                           errorText =
                               'Please enter a valid 10-digit phone number';
@@ -556,10 +516,8 @@ Future<void> showPaymentMethodEditor({
                               value,
                             );
 
-                        // Success haptic feedback (feels satisfying)
                         HapticFeedback.mediumImpact();
 
-                        // Save changes
                         onSave(updatedMethods, updatedIdentifiers);
                       }
 

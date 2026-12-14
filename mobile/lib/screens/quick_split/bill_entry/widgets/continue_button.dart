@@ -48,7 +48,6 @@ class ContinueButton extends StatelessWidget {
         billData.subtotal > 0 &&
         (billData.subtotal - billData.itemsTotal).abs() <= 0.01;
 
-    // Use a distinct green color for success state
     final successColor =
         brightness == Brightness.dark
             ? const Color(0xFF66BB6A) // Softer green for dark mode
@@ -64,7 +63,6 @@ class ContinueButton extends StatelessWidget {
             ? Colors.black.withValues(alpha: 0.9)
             : Colors.white;
 
-    // Check if any items have been added
     final hasItems = billData.items.isNotEmpty;
 
     return Container(
@@ -131,9 +129,7 @@ class ContinueButton extends StatelessWidget {
                 size: 20,
                 color: textColor.withValues(alpha: .9),
               ),
-            ]
-            // No items added yet
-            else ...[
+            ] else ...[
               Text(
                 'Add Items & Continue',
                 style: TextStyle(

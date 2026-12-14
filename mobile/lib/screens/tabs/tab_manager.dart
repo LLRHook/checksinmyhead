@@ -229,7 +229,6 @@ class TabManager extends ChangeNotifier {
     }
   }
 
-  /// Joins a remote tab via share URL
   Future<AppTab?> joinTab(String shareUrl, String displayName) async {
     try {
       // Parse and validate URL: https://billingtonapp.vercel.app/t/{id}?t={token}
@@ -249,7 +248,6 @@ class TabManager extends ChangeNotifier {
 
       final apiService = _api;
 
-      // Join the tab
       final existing = (await _db.getAllTabs()).where(
         (tab) =>
             tab.backendId == tabId &&
@@ -283,10 +281,8 @@ class TabManager extends ChangeNotifier {
         displayName,
       );
 
-      // Fetch full tab data
       final tabData = await apiService.getTabData(tabId, accessToken);
 
-      // Insert as remote tab in local DB
       final localId = await _db.insertTab(
         TabsCompanion(
           name: Value(tabData['name'] ?? 'Joined Tab'),

@@ -54,7 +54,6 @@ class TipOptionsSection extends StatelessWidget {
       title: 'Tip Options',
       icon: Icons.volunteer_activism,
       children: [
-        // Align the mode toggle to the right
         Row(
           children: [
             const Spacer(),
@@ -122,7 +121,6 @@ class TipOptionsSection extends StatelessWidget {
             color: colorScheme.primary,
             onChanged: (value) {
               billData.setTipPercentage(value);
-              // Provide subtle haptic feedback at 5% intervals
               if (value.toInt() % 5 == 0) {
                 HapticFeedback.selectionClick();
               }
@@ -173,7 +171,6 @@ class _ToggleOption extends StatelessWidget {
             ? Colors.black.withValues(alpha: .9)
             : Colors.white;
 
-    // Dimmed text for unselected state
     final unselectedTextColor =
         brightness == Brightness.dark
             ? colorScheme.onSurface.withValues(alpha: .7)
@@ -232,7 +229,6 @@ class _TipPercentageSlider extends StatelessWidget {
             ? color.withValues(alpha: .15)
             : color.withValues(alpha: .1);
 
-    // Slightly adjust text color for dark mode
     final percentageTextColor =
         brightness == Brightness.dark ? color.withValues(alpha: .9) : color;
 
@@ -255,7 +251,6 @@ class _TipPercentageSlider extends StatelessWidget {
             ),
           ),
           Expanded(
-            // Customized slider with theme-appropriate styling
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 activeTrackColor: color,
@@ -310,7 +305,6 @@ class _QuickTipPercentageButtons extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors for selected and unselected states
     final selectedTextColor =
         brightness == Brightness.dark
             ? Colors.black.withValues(alpha: .9)

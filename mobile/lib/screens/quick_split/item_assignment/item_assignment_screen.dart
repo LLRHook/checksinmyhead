@@ -25,28 +25,20 @@ import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/tab.dart';
 import 'tutorial/tutorial_manager.dart';
 
-// Widgets
 import 'widgets/unassigned_amount_banner.dart';
 import 'widgets/assignment_app_bar.dart';
 import 'widgets/assignment_bottom_bar.dart';
 import 'widgets/item_card.dart'; // Import the enhanced version
 
-// Bill summary screen
 import 'package:checks_frontend/screens/quick_split/bill_summary/bill_summary_screen.dart';
 
-// Provider and utils
 import 'providers/assignment_provider.dart';
 import 'utils/assignment_utils.dart';
 import 'models/assignment_result.dart';
 
-// Screen that allows users to assign bill items to participants
-// Shows a list of items with options to split them among people
 class ItemAssignmentScreen extends StatefulWidget {
-  // List of people sharing the bill
   final List<Person> participants;
-  // List of items on the bill to be assigned
   final List<BillItem> items;
-  // Bill amounts
   final double subtotal;
   final double tax;
   final double tipAmount;
@@ -81,10 +73,8 @@ class ItemAssignmentScreen extends StatefulWidget {
 
 class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     with SingleTickerProviderStateMixin {
-  // Animation controller for UI elements
   late AnimationController _animationController;
 
-  // Tutorial manager
   late TutorialManager _tutorialManager;
   bool _tutorialManagerInitialized = false;
 
@@ -97,11 +87,9 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
     _animationController.forward();
 
-    // Initialize tutorial manager asynchronously
     _initTutorialManager();
   }
 
-  // Initializes the tutorial manager and triggers UI update when ready
   Future<void> _initTutorialManager() async {
     _tutorialManager = await TutorialManager.create();
     if (mounted) {
@@ -117,7 +105,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
   void dispose() {
     _animationController.dispose();
 
-    // Dispose tutorial manager if initialized
     if (_tutorialManagerInitialized) {
       _tutorialManager.dispose();
     }
@@ -125,16 +112,13 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     super.dispose();
   }
 
-  // Validates assignment completeness and navigates to summary or shows error
   void _checkAssignmentComplete(
     BuildContext context,
     AssignmentProvider provider,
   ) {
-    // Get theme info
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors for dialog
     final dialogBgColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
@@ -142,12 +126,9 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
       alpha: brightness == Brightness.dark ? 0.2 : 0.1,
     );
 
-    // Check if everything is assigned
     if (provider.unassignedAmount > 0.01) {
-      // Provide haptic feedback for error
       HapticFeedback.vibrate();
 
-      // Show modern validation error banner
       showModalBottomSheet(
         context: context,
         shape: const RoundedRectangleBorder(
@@ -222,7 +203,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
       return;
     }
 
-    // Navigate to summary screen with animation
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder:
@@ -258,14 +238,11 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
   }
 
-  // Convenience method for the continue button
   void _continueToSummary(AssignmentProvider provider) {
-    // Provide haptic feedback for continue button tap
     HapticFeedback.mediumImpact();
     _checkAssignmentComplete(context, provider);
   }
 
-  // Shows dialog for custom splitting of an item
   void _showCustomSplitDialog(
     BillItem item,
     List<Person> preselectedPeople,
@@ -356,12 +333,10 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
   }
 
-  // Bill information panel showing assignment progress
   Widget _buildBillInfoPanel(AssignmentProvider provider) {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Calculate how much of the bill has been assigned
     final assignedAmount = widget.subtotal - provider.unassignedAmount;
     final assignedPercentage =
         widget.subtotal > 0
@@ -412,11 +387,9 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top row with bill info
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Bill amount column
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -449,7 +422,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
                 ],
               ),
 
-              // Assigned amount column
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -550,7 +522,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
   }
 
-  // Builds the scrollable list of bill items
   Widget _buildItemsListView(AssignmentProvider provider) {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -564,7 +535,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
           (sum, value) => sum + value,
         );
 
-        // Get all people assigned to this item
         final assignedPeople = AssignmentUtils.getAssignedPeopleForItem(item);
 
         return ItemCard(

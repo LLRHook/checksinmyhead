@@ -19,8 +19,6 @@ import 'package:checks_frontend/screens/quick_split/participant_selection/provid
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// A context-aware button that enables/disables based on participant selection,
-/// showing a count badge when participants are present.
 class ContinueButton extends StatelessWidget {
   final VoidCallback onContinue;
 
@@ -33,7 +31,6 @@ class ContinueButton extends StatelessWidget {
     final hasParticipants = participantsProvider.hasParticipants;
     final participantsCount = participantsProvider.participants.length;
 
-    // Pre-calculate theme-dependent colors
     final disabledBgColor =
         colorScheme.brightness == Brightness.dark
             ? colorScheme.surface.withValues(alpha: 0.2)
@@ -88,7 +85,6 @@ class ContinueButton extends StatelessWidget {
     );
   }
 
-  /// Creates a pill-shaped badge showing participant count with proper pluralization
   Widget _buildCountBadge(int count, ColorScheme colorScheme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

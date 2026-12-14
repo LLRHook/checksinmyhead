@@ -69,14 +69,12 @@ void showCustomSplitDialog({
           ? preselectedPeople
           : participants;
 
-  // Initially distribute the bill evenly among relevant participants
   double evenShare = 100.0 / relevantParticipants.length;
   for (var person in participants) {
     workingAssignments[person] =
         relevantParticipants.contains(person) ? evenShare : 0.0;
   }
 
-  // Initial total should be 100%
   double totalPercentage = 100.0;
 
   showDialog(
@@ -85,16 +83,13 @@ void showCustomSplitDialog({
         (context) => StatefulBuilder(
           // StatefulBuilder allows the dialog to manage its own state
           builder: (context, setStateDialog) {
-            // Get predominant color based on participant colors for theming
             Color dominantColor = ColorUtils.getDominantColor(
               relevantParticipants,
             );
 
-            // Get the current theme information
             final colorScheme = Theme.of(context).colorScheme;
             final brightness = Theme.of(context).brightness;
 
-            // Define theme-aware colors for different UI elements
             final dialogBgColor =
                 brightness == Brightness.dark
                     ? colorScheme.surface
@@ -145,7 +140,6 @@ void showCustomSplitDialog({
                 vertical: 24,
               ),
               child: ConstrainedBox(
-                // Constrain dialog size for better appearance on different screen sizes
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(context).size.height * 0.8,
                   maxWidth: math.min(
@@ -168,7 +162,6 @@ void showCustomSplitDialog({
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Item name and price display
                           Row(
                             children: [
                               const SizedBox(width: 10),
@@ -264,11 +257,9 @@ void showCustomSplitDialog({
 
                               const Spacer(),
 
-                              // "Even" button to reset to even distribution
                               TextButton(
                                 onPressed: () {
                                   setStateDialog(() {
-                                    // Reset to even distribution among relevant participants
                                     double evenShare =
                                         100.0 / relevantParticipants.length;
                                     for (var person in participants) {
@@ -329,7 +320,6 @@ void showCustomSplitDialog({
                       ),
                     ),
 
-                    // Scrollable list of participants with their sliders
                     Flexible(
                       child: ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -337,7 +327,6 @@ void showCustomSplitDialog({
                         itemCount: relevantParticipants.length,
                         itemBuilder: (context, index) {
                           final person = relevantParticipants[index];
-                          // Special color for birthday person
                           final isBirthdayPerson = birthdayPerson == person;
                           final personColor =
                               isBirthdayPerson
@@ -361,7 +350,6 @@ void showCustomSplitDialog({
                               setStateDialog(() {
                                 // Update this person's percentage
                                 workingAssignments[person] = value;
-                                // Recalculate the total
                                 totalPercentage = workingAssignments.values
                                     .fold(0, (sum, value) => sum + value);
                               });
@@ -372,7 +360,6 @@ void showCustomSplitDialog({
                       ),
                     ),
 
-                    // Bottom action buttons
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       decoration: BoxDecoration(
@@ -388,7 +375,6 @@ void showCustomSplitDialog({
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          // Cancel button
                           OutlinedButton(
                             onPressed: () => Navigator.pop(context),
                             style: OutlinedButton.styleFrom(
@@ -413,11 +399,9 @@ void showCustomSplitDialog({
                               onPressed:
                                   (totalPercentage - 100.0).abs() < 0.01
                                       ? () {
-                                        // Close dialog and call the assignment callback
                                         Navigator.pop(context);
                                         onAssign(item, workingAssignments);
 
-                                        // Show success confirmation with theme-aware styling
                                         final successColor =
                                             brightness == Brightness.dark
                                                 ? const Color(
@@ -427,7 +411,6 @@ void showCustomSplitDialog({
                                                   0xFF047857,
                                                 ); // Dark enough for white text
 
-                                        // Account for status bar height when positioning
                                         final topPadding =
                                             MediaQuery.of(context).padding.top;
 
@@ -436,7 +419,6 @@ void showCustomSplitDialog({
                                           context,
                                         ).hideCurrentSnackBar();
 
-                                        // Show success toast
                                         ScaffoldMessenger.of(
                                           context,
                                         ).showSnackBar(
@@ -477,7 +459,6 @@ void showCustomSplitDialog({
                                               borderRadius:
                                                   BorderRadius.circular(12),
                                             ),
-                                            // Position toast at a user-friendly location
                                             margin: EdgeInsets.only(
                                               top:
                                                   topPadding +
@@ -579,7 +560,6 @@ Widget _buildPersonSlider({
   final isActive = percentage > 0;
   final individualAmount = (price * percentage / 100);
 
-  // Theme-aware colors for UI elements
   final containerBgColor =
       brightness == Brightness.dark
           ? Color(0xFF1E1E1E) // Dark background for dark mode
@@ -689,7 +669,6 @@ Widget _buildPersonSlider({
 
             const SizedBox(width: 10),
 
-            // Person name and their individual amount
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -743,10 +722,8 @@ Widget _buildPersonSlider({
 
         const SizedBox(height: 12),
 
-        // Interactive adjustment controls
         Row(
           children: [
-            // Decrease button (1% increments)
             IconButton(
               onPressed:
                   percentage > 0
@@ -814,7 +791,6 @@ Widget _buildPersonSlider({
               ),
             ),
 
-            // Increase button (1% increments)
             IconButton(
               onPressed:
                   percentage < 100
@@ -836,13 +812,11 @@ Widget _buildPersonSlider({
         // Quick preset percentage buttons
         const SizedBox(height: 8),
 
-        // Horizontally scrollable preset buttons (0%, 25%, 50%, 75%, 100%)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children:
                 [0, 25, 50, 75, 100].map((presetValue) {
-                  // Highlight the currently selected preset
                   final isSelected = (percentage - presetValue).abs() < 0.1;
 
                   return Padding(
@@ -924,7 +898,6 @@ Widget _buildPersonSlider({
 ///   - Blue: Total is between 0% and 100% (in progress)
 ///   - Orange: Total is 0% (warning/empty)
 Color _getStatusColor(double percentage, Brightness brightness) {
-  // Define theme-aware colors for different statuses
   final successGreen =
       brightness == Brightness.dark
           ? const Color(0xFF34D399) // Lighter green for dark mode

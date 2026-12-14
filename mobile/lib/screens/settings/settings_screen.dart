@@ -44,27 +44,19 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  /// List of payment methods the user has selected to use
   List<String> _selectedPayments = [];
 
-  /// Map storing the user identifier for each payment method
-  /// Key: Payment method name, Value: User identifier
   Map<String, String> _paymentIdentifiers = {};
 
-  /// Service for handling preferences
   final _prefsService = PreferencesService();
 
-  /// Display name controller
   final _displayNameController = TextEditingController();
 
-  /// Loading state
   bool _isLoading = true;
 
-  /// Auto-add self to bills toggle
   bool _autoAddSelf = true;
   bool _showBillTotalsInUSD = false;
 
-  /// Debounce timer for display name saving
   Timer? _debounceTimer;
 
   /// Currently selected accent color
@@ -90,7 +82,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
 
-    // Load saved payment preferences when screen initializes
     _loadPaymentSettings();
   }
 
@@ -104,26 +95,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Loads saved payment preferences from persistent storage
   Future<void> _loadPaymentSettings() async {
     try {
-      // Get selected payment methods
       final savedPayments = await _prefsService.getSelectedPaymentMethods();
 
-      // Load identifiers for each payment method
       final savedIdentifiers = await _prefsService.getAllPaymentIdentifiers();
 
-      // Load display name
       final savedName = await _prefsService.getDisplayName();
       if (savedName != null) {
         _displayNameController.text = savedName;
       }
 
-      // Load auto-add self preference
       final autoAdd = await _prefsService.getAutoAddSelf();
       final showBillTotalsInUSD = await _prefsService.getShowBillTotalsInUSD();
 
       // Load accent color preference
       final savedAccentColor = await _prefsService.getAccentColor();
 
-      // Update state with retrieved values
       if (!mounted) return;
       setState(() {
         _selectedPayments = savedPayments;
@@ -143,7 +129,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _isLoading = false;
       });
     } catch (e) {
-      // Handle error
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -162,7 +147,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Persists payment preferences to persistent storage
   Future<void> _savePaymentSettings() async {
-    // Save all payment settings
     await _prefsService.saveAllPaymentSettings(
       selectedMethods: _selectedPayments,
       identifiers: _paymentIdentifiers,
@@ -174,7 +158,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// Saves the display name to preferences
   Future<void> _saveDisplayName() async {
     final name = _displayNameController.text.trim();
     if (name.isNotEmpty) {
@@ -182,7 +165,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// Shows the payment method selection and configuration sheet
   void _showPaymentSelection() {
     showPaymentMethodSheet(
       context: context,
@@ -219,7 +201,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// Opens the device's share sheet to share the app
   Future<void> _shareApp() async {
     const String appStoreLink = 'https://apps.apple.com/app/id6746379502';
 
@@ -228,26 +209,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     const String subject = 'Try Billington!';
 
-    // Launch the system share sheet
     SharePlus.instance.share(ShareParams(text: shareText, subject: subject));
   }
 
   /// Handles accent color selection from the color picker
   Future<void> _onAccentColorTapped(Color color) async {
-    // Haptic feedback
     HapticFeedback.selectionClick();
 
-    // Save to preferences
     if (color.toARGB32() == AppTheme.defaultPrimary.toARGB32()) {
       await _prefsService.resetAccentColor();
     } else {
       await _prefsService.setAccentColor(color.toARGB32());
     }
 
-    // Update the theme
     AppTheme.setPrimaryColor(color);
 
-    // Update local state
     setState(() {
       _selectedAccentColor = color;
     });
@@ -255,7 +231,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // ValueNotifier in AppTheme automatically triggers MaterialApp rebuild
   }
 
-  /// Shows the color wheel picker bottom sheet
   void _showHexColorPicker() {
     showColorPickerSheet(
       context: context,
@@ -424,7 +399,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Extract theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final screenHeight = MediaQuery.of(context).size.height;
     final baseSurface = Color.alphaBlend(
@@ -475,7 +449,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Logo stays fixed
                         Center(
                           child: Transform.translate(
                             offset: Offset(0, -screenHeight * 0.06),
@@ -492,7 +465,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
 
-                        // Everything below the logo shifts up responsively
                         Transform.translate(
                           offset: Offset(0, -screenHeight * 0.10),
                           child: Column(
@@ -513,7 +485,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                               const SizedBox(height: 40),
 
-                              // Display name section
                               Container(
                                 decoration: BoxDecoration(
                                   color: panelOverlay,
@@ -834,7 +805,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                               const SizedBox(height: 16),
 
-                              // App color section
                               Container(
                                 decoration: BoxDecoration(
                                   color: panelOverlay,
@@ -952,7 +922,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                               const SizedBox(height: 24),
 
-                              // Support options
                               Container(
                                 decoration: BoxDecoration(
                                   color: panelOverlay,

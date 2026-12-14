@@ -20,14 +20,6 @@ import 'package:checks_frontend/services/receipt_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// A modal bottom sheet that displays parsed receipt data for user review.
-///
-/// Users can:
-/// - Edit item names and prices
-/// - Delete false-positive items
-/// - Add missed items
-/// - Edit subtotal, tax, and tip
-/// - Apply the final result to BillData
 class ReceiptReviewSheet extends StatefulWidget {
   final ParsedReceipt receipt;
 
@@ -43,7 +35,6 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
   late TextEditingController _taxController;
   late TextEditingController _tipController;
 
-  // For adding new items
   final _newNameController = TextEditingController();
   final _newPriceController = TextEditingController();
 
@@ -168,7 +159,6 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Drag handle
             const SizedBox(height: 12),
             Container(
               width: 40,
@@ -180,7 +170,6 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
             ),
             const SizedBox(height: 16),
 
-            // Title
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
@@ -222,13 +211,11 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
             ),
             const SizedBox(height: 16),
 
-            // Scrollable content
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  // Items section
                   if (_items.isNotEmpty) ...[
                     _buildSectionLabel('Items (${_items.length})', colorScheme),
                     const SizedBox(height: 8),
@@ -236,11 +223,9 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                     const SizedBox(height: 12),
                   ],
 
-                  // Add item row
                   _buildAddItemRow(colorScheme, brightness),
                   const SizedBox(height: 20),
 
-                  // Summary fields
                   _buildSectionLabel('Totals', colorScheme),
                   const SizedBox(height: 8),
                   _buildSummaryField(
@@ -268,7 +253,6 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
               ),
             ),
 
-            // Action buttons
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               child: SafeArea(
@@ -360,7 +344,6 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
           ),
           child: Row(
             children: [
-              // Item name
               Expanded(
                 flex: 3,
                 child: TextField(
@@ -379,7 +362,6 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                 ),
               ),
               const SizedBox(width: 8),
-              // Item price
               SizedBox(
                 width: 80,
                 child: TextField(

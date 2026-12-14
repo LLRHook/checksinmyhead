@@ -36,7 +36,6 @@ import 'services/version_policy_service.dart';
 // - Initializes Flutter binding
 // - Loads saved accent color preference on startup
 
-/// App entry point
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -104,7 +103,6 @@ Future<void> _routePendingShareLink() async {
   }
 }
 
-/// Root application widget that configures global app settings
 class MyApp extends StatelessWidget {
   final Future<VersionPolicyDecision> versionPolicyFuture;
 
@@ -118,18 +116,15 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           navigatorKey: _rootNavigatorKey,
           title: 'Billington',
-          // Theme configuration
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: ThemeMode.system, // Follow system light/dark preference
           debugShowCheckedModeBanner: false,
-          // Initial screen is always the splash screen
           home: SplashScreen(
             versionPolicyFuture: versionPolicyFuture,
             onStartupReady: _markAppReadyForShareLinks,
           ),
 
-          // Named routes for navigation throughout the app
           routes: {
             '/landing':
                 (context) =>

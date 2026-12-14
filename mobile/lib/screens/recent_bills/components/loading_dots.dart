@@ -17,29 +17,11 @@
 
 import 'package:flutter/material.dart';
 
-/// LoadingDots
-///
-/// A customizable animated loading indicator that displays a sequence of pulsing dots.
-/// This widget creates a smooth, subtle animation showing three dots that fade in and out
-/// in sequence, creating a visual indicator of an ongoing process.
-///
-/// Features:
-/// - Customizable dot color, size, and spacing
-/// - Smooth sequential animation that loops continuously
-/// - Lightweight and reusable across the application
-/// - Visually consistent with modern mobile UX patterns
-///
-/// This component is designed to be used in any context where a compact,
-/// unobtrusive loading indicator is needed, such as within buttons,
-/// inline with text, or in smaller UI areas where a full spinner would be too large.
 class LoadingDots extends StatefulWidget {
-  /// The color of the dots
   final Color color;
 
-  /// The diameter of each dot in logical pixels
   final double size;
 
-  /// The horizontal spacing between dots in logical pixels
   final double spacing;
 
   const LoadingDots({
@@ -55,10 +37,8 @@ class LoadingDots extends StatefulWidget {
 
 class _LoadingDotsState extends State<LoadingDots>
     with TickerProviderStateMixin {
-  /// Animation controller for the entire dot sequence
   late AnimationController _controller;
 
-  /// Individual animations for each of the three dots
   late List<Animation<double>> _animations;
 
   @override
@@ -101,7 +81,6 @@ class _LoadingDotsState extends State<LoadingDots>
 
   @override
   Widget build(BuildContext context) {
-    // Calculate the total width based on dot size and spacing
     return SizedBox(
       width: 3 * widget.size + 4 * widget.spacing,
       child: Row(
@@ -125,7 +104,6 @@ class _LoadingDotsState extends State<LoadingDots>
                           10 // Fade out (1-0 over 0.9-1.0)
                       : 1.0; // Full opacity in the middle
 
-              // Render the dot as a circular container with animated opacity
               return Container(
                 margin: EdgeInsets.symmetric(horizontal: widget.spacing / 2),
                 width: widget.size,

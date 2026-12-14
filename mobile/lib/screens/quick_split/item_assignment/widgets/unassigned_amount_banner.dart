@@ -108,11 +108,9 @@ class UnassignedAmountBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                // Warning icon to draw attention to the unassigned amount
                 Icon(Icons.warning_amber_rounded, color: iconColor, size: 24),
                 const SizedBox(width: 12),
 
-                // Text content with amount and action suggestion
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

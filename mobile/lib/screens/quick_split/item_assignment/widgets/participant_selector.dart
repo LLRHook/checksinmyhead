@@ -72,7 +72,6 @@ class ParticipantSelector extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Premium color scheme
     final primaryBlueColor =
         brightness == Brightness.dark
             ? const Color(0xFF60A5FA)
@@ -89,7 +88,6 @@ class ParticipantSelector extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header area with fixed height - always present, content conditionally shown
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -105,7 +103,6 @@ class ParticipantSelector extends StatelessWidget {
                       ? Row(
                         key: const ValueKey('multiselect-header'),
                         children: [
-                          // Animated icon
                           TweenAnimationBuilder<double>(
                             duration: const Duration(milliseconds: 300),
                             tween: Tween(begin: 0.0, end: 1.0),
@@ -131,7 +128,6 @@ class ParticipantSelector extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          // Animated counter badge
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 150),
                             transitionBuilder: (
@@ -169,7 +165,6 @@ class ParticipantSelector extends StatelessWidget {
           ),
 
           const SizedBox(height: 2), // Minimal spacing for premium feel
-          // Avatar list with consistent height and premium padding
           Container(
             height: 96, // Slightly reduced height
             padding: const EdgeInsets.only(

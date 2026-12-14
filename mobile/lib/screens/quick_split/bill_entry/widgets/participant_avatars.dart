@@ -51,7 +51,6 @@ class ParticipantAvatars extends StatelessWidget {
             ? colorScheme.surfaceContainerHighest
             : colorScheme.surfaceContainerHighest.withValues(alpha: .3);
 
-    // Name text color - solid in dark mode, variant in light mode
     final nameColor =
         brightness == Brightness.dark
             ? colorScheme.onSurface
@@ -74,7 +73,6 @@ class ParticipantAvatars extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Avatar with shadow for depth
                 Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -102,7 +100,6 @@ class ParticipantAvatars extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                // Fixed width container for name with ellipsis for overflow
                 SizedBox(
                   width: 45,
                   child: Text(

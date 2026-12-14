@@ -38,7 +38,6 @@ class HueRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
 
-    // Draw the hue ring
     final ringRect = Rect.fromCircle(center: center, radius: outerRadius);
     final ringPaint = Paint()
       ..shader = SweepGradient(
@@ -54,7 +53,6 @@ class HueRingPainter extends CustomPainter {
         transform: GradientRotation(-pi / 2), // Rotate so 0° (Red) is at top
       ).createShader(ringRect);
 
-    // Clip to annular ring shape
     canvas.save();
     final outerPath = Path()..addOval(ringRect);
     final innerPath = Path()
@@ -65,7 +63,6 @@ class HueRingPainter extends CustomPainter {
     canvas.drawOval(ringRect, ringPaint);
     canvas.restore();
 
-    // Draw indicator circle on the ring at the selected hue
     final midRadius = (innerRadius + outerRadius) / 2;
     final angle = (hue - 90) * pi / 180; // -90 so 0° is at top
     final indicatorCenter = Offset(
@@ -74,7 +71,6 @@ class HueRingPainter extends CustomPainter {
     );
     final indicatorRadius = (outerRadius - innerRadius) / 2 - 1;
 
-    // White outline
     canvas.drawCircle(
       indicatorCenter,
       indicatorRadius + 2,
@@ -84,7 +80,6 @@ class HueRingPainter extends CustomPainter {
         ..strokeWidth = 3,
     );
 
-    // Fill with the selected hue color
     canvas.drawCircle(
       indicatorCenter,
       indicatorRadius,
@@ -121,13 +116,11 @@ class SaturationBrightnessPainter extends CustomPainter {
     canvas.save();
     canvas.clipRRect(rrect);
 
-    // Base hue fill
     canvas.drawRect(
       rect,
       Paint()..color = HSVColor.fromAHSV(1, hue, 1, 1).toColor(),
     );
 
-    // White → transparent horizontal gradient (saturation)
     canvas.drawRect(
       rect,
       Paint()
@@ -138,7 +131,6 @@ class SaturationBrightnessPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // Transparent → black vertical gradient (brightness)
     canvas.drawRect(
       rect,
       Paint()
@@ -151,7 +143,6 @@ class SaturationBrightnessPainter extends CustomPainter {
 
     canvas.restore();
 
-    // Draw selector circle
     final selectorX = saturation * size.width;
     final selectorY = (1 - brightness) * size.height;
     final selectorCenter = Offset(selectorX, selectorY);
@@ -168,7 +159,6 @@ class SaturationBrightnessPainter extends CustomPainter {
         ..strokeWidth = 3,
     );
 
-    // Fill with selected color
     canvas.drawCircle(
       selectorCenter,
       8,

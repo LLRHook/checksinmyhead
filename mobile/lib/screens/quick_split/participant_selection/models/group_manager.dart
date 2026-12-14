@@ -156,7 +156,6 @@ class GroupManager {
               .take(3)
               .toList();
 
-      // Remove suggestions that are subsets of other suggestions
       final filteredSuggestions = <MapEntry<String, int>>[];
       for (final suggestion in suggestions) {
         final names = suggestion.key.split(',').toSet();

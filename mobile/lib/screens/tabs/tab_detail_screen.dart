@@ -270,7 +270,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
   Future<void> _finalizeTab() async {
     if (!_canFinalize || _currentTab.id == null) return;
 
-    // Show settlement preview / confirmation
     final personTotals = _calculatePersonTotals();
     final confirmed = await showFinalizeConfirmSheet(context, personTotals);
 
@@ -1661,7 +1660,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Show finalize button when ready
     if (_canFinalize) {
       return Container(
         height: 56,
@@ -1758,7 +1756,6 @@ Future<bool?> showFinalizeConfirmSheet(
   builder: (context) => _FinalizeConfirmSheet(personTotals: personTotals),
 );
 
-// Finalize confirmation sheet
 class _FinalizeConfirmSheet extends StatefulWidget {
   final Map<String, double> personTotals;
 
@@ -2107,7 +2104,6 @@ class _BillSelectorSheetState extends State<_BillSelectorSheet> {
   }
 }
 
-// Remove Bill Confirmation Sheet
 class _RemoveBillSheet extends StatelessWidget {
   final String billName;
 

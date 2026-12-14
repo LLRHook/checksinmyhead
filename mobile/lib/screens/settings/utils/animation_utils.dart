@@ -17,7 +17,6 @@
 
 import 'package:flutter/animation.dart';
 
-/// Custom curve for a bouncy entrance (easeOutBack style)
 class BouncyEntranceCurve extends Curve {
   @override
   double transformInternal(double t) {

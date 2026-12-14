@@ -186,17 +186,14 @@ class ShareUtils {
     return text.toString();
   }
 
-  /// Shares the bill summary text using the system share sheet
   static void shareBillSummary({required String summary}) {
     SharePlus.instance.share(
       ShareParams(text: summary, subject: 'Bill Summary'),
     );
-    // Provide tactile feedback to confirm the action
     HapticFeedback.selectionClick();
   }
 }
 
-/// Bottom sheet widget for configuring share options
 class ShareOptionsSheet extends StatefulWidget {
   final ShareOptions initialOptions;
   final Function(ShareOptions) onOptionsChanged;
@@ -209,7 +206,6 @@ class ShareOptionsSheet extends StatefulWidget {
     required this.onShareTap,
   });
 
-  /// Shows this sheet as a modal bottom sheet
   static Future<void> show({
     required BuildContext context,
     required ShareOptions initialOptions,
@@ -422,7 +418,6 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
   }
 }
 
-/// Model class for share customization options
 class ShareOptions {
   bool showAllItems;
   bool showPersonItems;

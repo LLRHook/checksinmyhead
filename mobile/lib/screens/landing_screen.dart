@@ -48,28 +48,23 @@ class LandingScreen extends StatefulWidget {
 
 class _LandingScreenState extends State<LandingScreen>
     with SingleTickerProviderStateMixin {
-  // Animation controller to handle all animations on the landing screen
   late AnimationController _animationController;
 
-  // Animation for fading in the content
   late Animation<double> _fadeInAnimation;
 
   @override
   void initState() {
     super.initState();
 
-    // Initialize animation controller with 700ms duration
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 700),
       vsync: this, // The SingleTickerProviderStateMixin provides vsync
     );
 
-    // Create a fade-in animation that eases out
     _fadeInAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
     );
 
-    // Start the animation immediately when screen loads
     _animationController.forward();
 
     // Silently retry uploading bills missing share URLs
@@ -86,7 +81,6 @@ class _LandingScreenState extends State<LandingScreen>
     super.dispose();
   }
 
-  /// Opens the bottom sheet for selecting participants in a bill split
   void _showQuickSplitSheet() {
     HapticFeedback.mediumImpact();
     showParticipantSelectionSheet(context);
@@ -105,7 +99,6 @@ class _LandingScreenState extends State<LandingScreen>
     );
   }
 
-  /// Navigates to the tabs screen
   void _navigateToTabs() {
     HapticFeedback.selectionClick();
     Navigator.push(
@@ -123,7 +116,6 @@ class _LandingScreenState extends State<LandingScreen>
     );
   }
 
-  /// Navigates to the app settings screen
   void _navigateToSettings() {
     HapticFeedback.selectionClick();
     Navigator.push(
@@ -134,10 +126,8 @@ class _LandingScreenState extends State<LandingScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Get the app's color scheme for consistent styling
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Get screen dimensions to create responsive layout
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
@@ -147,7 +137,6 @@ class _LandingScreenState extends State<LandingScreen>
         elevation: 0,
         automaticallyImplyLeading: false,
         actions: [
-          // Settings button in top-right corner
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
@@ -185,7 +174,6 @@ class _LandingScreenState extends State<LandingScreen>
 
                       const Spacer(),
 
-                      // Hero: Quick Split button — dramatic primary action
                       ElevatedButton(
                         onPressed: _showQuickSplitSheet,
                         style: ElevatedButton.styleFrom(
@@ -233,7 +221,6 @@ class _LandingScreenState extends State<LandingScreen>
 
                       const SizedBox(height: 20),
 
-                      // Lazy mode shortcut
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton(
@@ -297,7 +284,6 @@ class _LandingScreenState extends State<LandingScreen>
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
-                            // Tabs button
                             Expanded(
                               child: TextButton(
                                 onPressed: _navigateToTabs,

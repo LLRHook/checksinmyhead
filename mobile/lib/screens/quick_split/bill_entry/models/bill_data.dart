@@ -103,34 +103,27 @@ class BillData extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Text input controllers
   final TextEditingController subtotalController = TextEditingController();
   final TextEditingController taxController = TextEditingController();
   final TextEditingController customTipController = TextEditingController();
   final TextEditingController itemNameController = TextEditingController();
   final TextEditingController itemPriceController = TextEditingController();
 
-  // Tip settings
   double tipPercentage = 18.0;
   bool useCustomTipAmount = false;
 
-  // Bill calculation values
   double subtotal = 0.0;
   double tax = 0.0;
   double tipAmount = 0.0;
   double total = 0.0;
 
-  // List of items to split
   List<BillItem> items = [];
 
-  // Items total tracking
   double itemsTotal = 0.0;
   double animatedItemsTotal = 0.0;
 
-  // Vendor name from receipt scan (used to pre-fill bill name)
   String? scannedVendor;
 
-  // Birthday person tracking
   Person? _birthdayPerson;
   Person? get birthdayPerson => _birthdayPerson;
   set birthdayPerson(Person? person) {
@@ -139,7 +132,6 @@ class BillData extends ChangeNotifier {
   }
 
   BillData() {
-    // Add listeners to controllers for real-time calculation updates
     subtotalController.addListener(calculateBill);
     taxController.addListener(calculateBill);
     customTipController.addListener(calculateBill);
@@ -156,7 +148,6 @@ class BillData extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Calculates bill totals based on current input values
   void calculateBill() {
     subtotal = double.tryParse(subtotalController.text) ?? 0.0;
     tax = double.tryParse(taxController.text) ?? 0.0;
@@ -168,13 +159,11 @@ class BillData extends ChangeNotifier {
       tipAmount = subtotal * (tipPercentage / 100);
     }
 
-    // Calculate final total
     total = subtotal + tax + tipAmount;
 
     notifyListeners();
   }
 
-  /// Recalculates the total of all items in the list
   void calculateItemsTotal() {
     double total = 0.0;
     for (var item in items) {
@@ -184,21 +173,18 @@ class BillData extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds a new item to the list and updates totals
   void addItem(String name, double price) {
     items.add(BillItem(name: name, price: price, assignments: {}));
     calculateItemsTotal();
     notifyListeners();
   }
 
-  /// Removes an item from the list and updates totals
   void removeItem(int index) {
     items.removeAt(index);
     calculateItemsTotal();
     notifyListeners();
   }
 
-  /// Updates the animated total for UI transitions
   void updateAnimatedItemsTotal(double value) {
     animatedItemsTotal = value;
     notifyListeners();
@@ -216,15 +202,11 @@ class BillData extends ChangeNotifier {
     calculateBill();
   }
 
-  /// Updates the items list with new items that may have assignments
   void updateItems(List<BillItem> newItems) {
-    // Clear current items
     items.clear();
 
-    // Add all new items with their assignments
     items.addAll(newItems);
 
-    // Recalculate totals
     calculateItemsTotal();
     notifyListeners();
   }

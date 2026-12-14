@@ -17,7 +17,6 @@
 
 import 'package:flutter/material.dart';
 
-/// Simple spacing constants for consistent UI
 class AppSpacing {
   static const double small = 8.0;
   static const double medium = 16.0;
@@ -43,7 +42,6 @@ class AppTheme {
   /// Current primary color (reads from the notifier so all theme builders stay in sync)
   static Color get _primaryColor => primaryColorNotifier.value;
 
-  /// Updates the primary color used throughout the app theme
   static void setPrimaryColor(Color color) {
     primaryColorNotifier.value = color;
   }
@@ -67,17 +65,14 @@ class AppTheme {
         : Colors.white;
   }
 
-  /// Light theme configuration
   static ThemeData get lightTheme => _buildLightTheme();
 
-  /// Dark theme configuration
   static ThemeData get darkTheme => _buildDarkTheme();
 
   static ThemeData _buildLightTheme() {
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.light(
-        // Light theme color definitions
         primary: _primaryColor,
         primaryContainer: Color(0xFFE3EAF0),
         onPrimaryContainer: _primaryColor,
@@ -312,7 +307,6 @@ class AppTheme {
         color: Color(0xFF161616), // Matches web viewer card color
       ),
 
-      // Input decoration for dark mode
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Color(0xFF161616),
@@ -344,7 +338,6 @@ class AppTheme {
         hintStyle: TextStyle(color: Colors.grey.shade500),
       ),
 
-      // Elevated button for dark mode
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
@@ -362,7 +355,6 @@ class AppTheme {
         ),
       ),
 
-      // Outlined button for dark mode
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: _primaryColor,
@@ -405,7 +397,6 @@ class AppTheme {
         ),
       ),
 
-      // Bottom sheet theme for dark mode
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: Color(0xFF161616),
         shape: RoundedRectangleBorder(

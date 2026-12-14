@@ -37,7 +37,6 @@ class EmptyBillsState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Extract theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
@@ -65,7 +64,6 @@ class EmptyBillsState extends StatelessWidget {
             ) // Dark text on bright button in dark mode
             : Colors.white; // White text on colored button in light mode
 
-    // Button shadow - more pronounced in dark mode for better visual hierarchy
     final buttonShadowColor =
         brightness == Brightness.dark
             ? colorScheme.primary.withValues(
@@ -79,7 +77,6 @@ class EmptyBillsState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Icon container with fixed size for visual consistency
             SizedBox(
               width: 80,
               height: 80,
@@ -87,7 +84,6 @@ class EmptyBillsState extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // Main title - bold and prominent
             Text(
               'No Bills Yet!',
               style: textTheme.headlineMedium?.copyWith(
@@ -105,10 +101,8 @@ class EmptyBillsState extends StatelessWidget {
             ),
             const SizedBox(height: 32),
 
-            // Call-to-action button with premium styling and haptic feedback
             ElevatedButton.icon(
               onPressed: () {
-                // Provide tactile feedback when button is pressed
                 HapticFeedback.mediumImpact();
 
                 // Navigate back to create a new bill
@@ -120,7 +114,6 @@ class EmptyBillsState extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.primary,
                 foregroundColor: buttonTextColor,
-                // Generous padding for better touch target
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 16,
@@ -129,10 +122,8 @@ class EmptyBillsState extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                // Subtle elevation for depth
                 elevation: 2,
                 shadowColor: buttonShadowColor,
-                // Typography styling for emphasis
                 textStyle: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,

@@ -49,7 +49,6 @@ class RecentPeopleSection extends StatelessWidget {
     );
   }
 
-  /// Creates the section header with icon and title
   Widget _buildSectionHeader(
     Color labelColor,
     TextTheme textTheme,
@@ -70,7 +69,6 @@ class RecentPeopleSection extends StatelessWidget {
     );
   }
 
-  /// Builds a flowing wrap of person chips
   Widget _buildChipsWrap(List<Person> people, ParticipantsProvider provider) {
     return Wrap(
       spacing: 8,
@@ -87,7 +85,6 @@ class RecentPeopleSection extends StatelessWidget {
   }
 }
 
-/// Interactive chip that toggles selection state with animated visual feedback
 class _RecentPersonChip extends StatelessWidget {
   final Person person;
   final bool isSelected;
@@ -104,7 +101,6 @@ class _RecentPersonChip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Pre-calculate theme-adaptive colors
     final unselectedBgColor =
         isDark ? colorScheme.surfaceContainerHighest : Colors.grey.shade50;
 
@@ -118,7 +114,6 @@ class _RecentPersonChip extends StatelessWidget {
             ? colorScheme.onSurface.withValues(alpha: 0.7)
             : Colors.grey.shade700;
 
-    // Dynamic color calculation based on theme
     final selectedTextColor =
         isDark
             ? ColorUtils.getLightenedColor(person.color, 0.8)
@@ -161,7 +156,6 @@ class _RecentPersonChip extends StatelessWidget {
     );
   }
 
-  /// Creates the container decoration based on selection state
   BoxDecoration _buildChipDecoration({
     required bool isDark,
     required bool isSelected,
@@ -192,7 +186,6 @@ class _RecentPersonChip extends StatelessWidget {
     );
   }
 
-  /// Creates the animated selection indicator dot
   Widget _buildSelectionIndicator(bool isDark) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
@@ -210,7 +203,6 @@ class _RecentPersonChip extends StatelessWidget {
     );
   }
 
-  /// Creates the animated text with style changes on selection
   Widget _buildChipText({
     required bool isDark,
     required bool isSelected,

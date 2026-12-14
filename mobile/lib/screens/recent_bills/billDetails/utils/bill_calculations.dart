@@ -68,7 +68,6 @@ class BillCalculations {
       }
     }
 
-    // Cache the result for future use
     _personItemTotals = personTotals;
     return personTotals;
   }
@@ -84,7 +83,6 @@ class BillCalculations {
   ///
   /// Note: Results are cached for performance optimization
   Map<String, double> calculatePersonTaxAndTip() {
-    // Return cached result if available
     if (_personTaxAndTip != null) {
       return _personTaxAndTip!;
     }
@@ -92,7 +90,6 @@ class BillCalculations {
     Map<String, double> results = {};
     final personItemTotals = calculatePersonItemTotals();
 
-    // Total amount to distribute (tax + tip combined)
     final double totalTaxAndTip = bill.tax + bill.tipAmount;
 
     // Calculate the total item sum that was assigned to determine proportions
@@ -113,7 +110,6 @@ class BillCalculations {
         results[name] = equalShare;
       }
     } else {
-      // Calculate each person's proportion of the total based on their item assignments
       for (final entry in personItemTotals.entries) {
         // Calculate proportion (or default to equal share if items total is somehow 0)
         final proportion =
@@ -122,12 +118,10 @@ class BillCalculations {
                 : 1.0 /
                     bill.participants.map((p) => p.clientRef).toList().length;
 
-        // Assign tax and tip proportionally based on their item amounts
         results[entry.key] = proportion * totalTaxAndTip;
       }
     }
 
-    // Cache the result for future use
     _personTaxAndTip = results;
     return results;
   }
@@ -148,7 +142,6 @@ class BillCalculations {
           entry.key.clientRef: entry.value,
       };
     }
-    // Return cached result if available
     if (_personTotals != null) {
       return _personTotals!;
     }
@@ -157,16 +150,13 @@ class BillCalculations {
     final itemTotals = calculatePersonItemTotals();
     final taxAndTipTotals = calculatePersonTaxAndTip();
 
-    // Combine all components for each person (items + their portion of tax/tip)
     for (final name in bill.participants.map((p) => p.clientRef).toList()) {
       final itemAmount = itemTotals[name] ?? 0.0;
       final taxTipAmount = taxAndTipTotals[name] ?? 0.0;
 
-      // Total amount = assigned items + portion of tax & tip
       totals[name] = itemAmount + taxTipAmount;
     }
 
-    // Cache the result for future use
     _personTotals = totals;
     return totals;
   }

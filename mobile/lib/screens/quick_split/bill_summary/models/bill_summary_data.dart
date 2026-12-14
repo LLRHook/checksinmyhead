@@ -22,7 +22,6 @@ import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_model.dart';
 
-/// Consolidated data model for bill summary
 class BillSummaryData {
   final List<Person> participants;
   final Map<Person, double> personShares;
@@ -40,7 +39,6 @@ class BillSummaryData {
   final String exchangeRateDate;
   final String exchangeRateSource;
 
-  // Payment method fields
   final List<Map<String, String>> paymentMethods;
 
   BillSummaryData({
@@ -62,7 +60,6 @@ class BillSummaryData {
     this.exchangeRateSource = 'native-usd',
   });
 
-  /// Creates a copy with updated fields
   BillSummaryData copyWith({
     List<BillItem>? items,
     double? subtotal,
@@ -124,7 +121,6 @@ class BillSummaryData {
     );
   }
 
-  /// Returns participants sorted by total amount (highest to lowest)
   List<Person> get sortedParticipants {
     final sorted = List<Person>.from(participants);
     sorted.sort((a, b) {

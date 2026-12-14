@@ -437,7 +437,6 @@ class _TabsScreenState extends State<TabsScreen> {
   }
 }
 
-// Tab Card Widget
 class _TabCard extends StatelessWidget {
   final AppTab tab;
   final VoidCallback onTap;
@@ -602,7 +601,6 @@ class _TabCard extends StatelessWidget {
   }
 }
 
-// Create Tab Sheet
 class _CreateTabSheet extends StatefulWidget {
   @override
   State<_CreateTabSheet> createState() => _CreateTabSheetState();
@@ -755,7 +753,6 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
   }
 }
 
-// Join Tab Sheet
 class _JoinTabSheet extends StatefulWidget {
   final String? prefillUrl;
 
@@ -931,7 +928,6 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
   }
 }
 
-// Local tab removal confirmation
 class _RemoveLocalTabSheet extends StatelessWidget {
   final String tabName;
 

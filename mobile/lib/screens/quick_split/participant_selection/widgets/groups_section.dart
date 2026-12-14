@@ -22,8 +22,6 @@ import 'package:checks_frontend/screens/quick_split/participant_selection/models
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Displays saved and suggested people groups as tappable cards
-/// in the "Groups" tab of the participant selection sheet.
 class GroupsSection extends StatelessWidget {
   final List<PeopleGroupWithMembers> savedGroups;
   final List<PeopleGroupWithMembers> suggestedGroups;
@@ -55,11 +53,9 @@ class GroupsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // "Your Groups" header with optional New button
         _buildSavedHeader(labelColor, textTheme, colorScheme, context),
         const SizedBox(height: 10),
 
-        // Saved group cards or empty state
         if (savedGroups.isEmpty)
           _buildEmptyState(context)
         else
@@ -76,7 +72,6 @@ class GroupsSection extends StatelessWidget {
             ),
           ),
 
-        // Suggested section
         if (suggestedGroups.isNotEmpty) ...[
           const SizedBox(height: 16),
           _buildSuggestedHeader(labelColor, textTheme, colorScheme),
@@ -97,7 +92,6 @@ class GroupsSection extends StatelessWidget {
     );
   }
 
-  /// Header row: icon + "Your Groups" + "New" button
   Widget _buildSavedHeader(
     Color labelColor,
     TextTheme textTheme,
@@ -126,7 +120,6 @@ class GroupsSection extends StatelessWidget {
     );
   }
 
-  /// Header row for suggested groups (more muted)
   Widget _buildSuggestedHeader(
     Color labelColor,
     TextTheme textTheme,
@@ -149,7 +142,6 @@ class GroupsSection extends StatelessWidget {
     );
   }
 
-  /// Empty state when no saved groups exist
   Widget _buildEmptyState(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -210,7 +202,6 @@ class GroupsSection extends StatelessWidget {
   }
 }
 
-/// A card representing a single group (saved or suggested)
 class _GroupCard extends StatelessWidget {
   final PeopleGroupWithMembers groupWithMembers;
   final bool isSuggested;
@@ -274,7 +265,6 @@ class _GroupCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Group name
                   Text(
                     isSuggested
                         ? memberNamesText
@@ -298,7 +288,6 @@ class _GroupCard extends StatelessWidget {
                   ),
                   if (!isSuggested) ...[
                     const SizedBox(height: 2),
-                    // Member names subtitle
                     Text(
                       memberNamesText,
                       style: TextStyle(
@@ -310,7 +299,6 @@ class _GroupCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 6),
-                  // Member color dots
                   _buildMemberDots(members),
                 ],
               ),
@@ -325,7 +313,6 @@ class _GroupCard extends StatelessWidget {
     );
   }
 
-  /// Row of small colored circles representing members
   Widget _buildMemberDots(List<Person> members) {
     final displayMembers = members.take(5).toList();
     final remaining = members.length - displayMembers.length;
@@ -354,7 +341,6 @@ class _GroupCard extends StatelessWidget {
     );
   }
 
-  /// Shows rename/delete options for a saved group
   void _showOptionsSheet(BuildContext context) {
     HapticFeedback.mediumImpact();
     final colorScheme = Theme.of(context).colorScheme;
@@ -370,7 +356,6 @@ class _GroupCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Handle bar
               Container(
                 width: 36,
                 height: 4,
@@ -406,7 +391,6 @@ class _GroupCard extends StatelessWidget {
     );
   }
 
-  /// Prompt to rename a saved group
   void _promptRename(BuildContext context) {
     final controller = TextEditingController(text: groupWithMembers.group.name);
     final colorScheme = Theme.of(context).colorScheme;
@@ -428,7 +412,6 @@ class _GroupCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle bar
             Container(
               width: 36,
               height: 4,
@@ -504,7 +487,6 @@ class _GroupCard extends StatelessWidget {
     );
   }
 
-  /// Confirm deletion of a saved group
   void _confirmDelete(BuildContext context) {
     AppDialogs.showConfirmationDialog(
       context: context,
@@ -521,7 +503,6 @@ class _GroupCard extends StatelessWidget {
     });
   }
 
-  /// Prompt to name and save a suggested group
   void _promptSaveName(BuildContext context) {
     final controller = TextEditingController();
     final colorScheme = Theme.of(context).colorScheme;
@@ -545,7 +526,6 @@ class _GroupCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle bar
             Container(
               width: 36,
               height: 4,
@@ -622,7 +602,6 @@ class _GroupCard extends StatelessWidget {
   }
 }
 
-/// Small outlined button with "+" icon and "New" text
 class _CreateGroupButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -663,7 +642,6 @@ class _CreateGroupButton extends StatelessWidget {
   }
 }
 
-/// Bottom sheet for creating a new group from scratch
 class _CreateGroupSheet extends StatefulWidget {
   final List<Person> recentPeople;
   final Future<void> Function(String name, List<Person> members) onCreateGroup;
@@ -746,7 +724,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle bar
             Container(
               width: 36,
               height: 4,
@@ -756,7 +733,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            // Title
             Text(
               'Create Group',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -764,7 +740,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                   ),
             ),
             const SizedBox(height: 16),
-            // Group name field
             TextField(
               controller: _nameController,
               autofocus: true,
@@ -794,7 +769,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               style: TextStyle(color: colorScheme.onSurface),
             ),
             const SizedBox(height: 16),
-            // People selection label
             if (widget.recentPeople.isNotEmpty) ...[
               Align(
                 alignment: Alignment.centerLeft,
@@ -808,7 +782,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              // Selectable chips
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -824,7 +797,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               ),
               const SizedBox(height: 20),
             ],
-            // Create button
             SizedBox(
               width: double.infinity,
               child: AnimatedOpacity(
@@ -946,7 +918,6 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
   }
 }
 
-/// Small outlined "Save" button for suggested group cards
 class _SaveButton extends StatelessWidget {
   final VoidCallback onTap;
 

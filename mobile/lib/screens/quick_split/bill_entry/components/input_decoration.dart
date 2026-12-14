@@ -17,27 +17,7 @@
 
 import 'package:flutter/material.dart';
 
-/// AppInputDecoration - Utility class for consistent text input styling
-///
-/// Provides a factory method to create standardized InputDecoration objects
-/// with theme-aware styling that adapts to light and dark modes.
-///
-/// Purpose:
-///   Creates consistent, theme-aware text field decorations across the app
-///
-/// Inputs:
-///   - context: BuildContext for accessing theme data
-///   - labelText: The label text displayed above the input
-///   - prefixText: Optional text to display at the start of the input
-///   - hintText: Optional placeholder text shown when the field is empty
-///   - prefixIcon: Optional icon to display at the start of the input
-///
-/// Output:
-///   Returns an InputDecoration configured with appropriate styling for the current theme
 class AppInputDecoration {
-  /// Creates a standardized InputDecoration with theme-aware styling
-  ///
-  /// Automatically adapts colors and appearance based on the current theme (light/dark)
   static InputDecoration buildInputDecoration({
     required BuildContext context,
     required String labelText,

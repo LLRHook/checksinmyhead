@@ -26,10 +26,8 @@ import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/tab.dart';
 
-// Models
 import 'models/bill_data.dart';
 
-// Widgets
 import 'widgets/participant_avatars.dart';
 import 'widgets/scan_receipt_button.dart';
 import 'widgets/bill_total_section.dart';
@@ -106,7 +104,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
       return;
     }
 
-    // Check if items have been added
     if (_billData.items.isEmpty) {
       _showValidationError('Please add at least one item');
       return;
@@ -119,10 +116,8 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
       return;
     }
 
-    // Provide haptic feedback for continuing
     HapticFeedback.mediumImpact();
 
-    // All good, navigate to the next screen
     _navigateToItemAssignment();
   }
 
@@ -131,10 +126,8 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
   /// Displays an error message with an icon and a dismissible button,
   /// providing clear feedback about validation issues.
   void _showValidationError(String message) {
-    // Provide haptic feedback for error
     HapticFeedback.vibrate();
 
-    // Show modern validation error banner
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -148,7 +141,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Error icon in a colored container
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -209,10 +201,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
     );
   }
 
-  /// Navigates to the item assignment screen with bill data
-  ///
-  /// Passes all necessary bill information to the next screen for
-  /// assigning items to participants.
   void _navigateToItemAssignment() async {
     if (widget.lazyMode) {
       Navigator.of(context).push(
@@ -238,7 +226,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
       return;
     }
 
-    // Create a deep copy of the original items with their assignments
     final originalItems =
         _billData.items
             .map(
@@ -250,7 +237,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
             )
             .toList();
 
-    // Navigate to item assignment screen
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
         builder:
@@ -271,22 +257,17 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
       ),
     );
 
-    // If result was returned with assignments, update items and birthday person
     if (result != null && result is AssignmentResult) {
-      // Clear existing items
       while (_billData.items.isNotEmpty) {
         _billData.removeItem(0);
       }
 
-      // Add returned items back with deep copy of assignments
       for (final item in result.items) {
         _billData.addItem(item.name, item.price);
-        // Copy assignments from the returned item to the newly added one
         final index = _billData.items.length - 1;
         _billData.items[index].assignments = Map.from(item.assignments);
       }
 
-      // Update birthday person if it was set
       _billData.birthdayPerson = result.birthdayPerson;
     }
   }
@@ -296,7 +277,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
   /// Used for lightweight notifications that don't require
   /// user intervention to dismiss.
   void _showSnackBar(String message) {
-    // Provide haptic feedback for error
     HapticFeedback.vibrate();
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -352,7 +332,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
             top: false,
             bottom: false,
             child: GestureDetector(
-              // Dismiss keyboard when tapping outside input fields
               onTap: () => FocusScope.of(context).unfocus(),
               child: ListView(
                 padding: const EdgeInsets.symmetric(
@@ -361,13 +340,11 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                 ),
                 children: [
                   if (!widget.lazyMode) ...[
-                    // Horizontal scrollable list of participant avatars
                     ParticipantAvatars(participants: widget.participants),
 
                     const SizedBox(height: AppSpacing.large),
                   ],
 
-                  // Scan a receipt to auto-fill bill details
                   const ScanReceiptButton(),
 
                   const SizedBox(height: AppSpacing.large),
@@ -389,7 +366,6 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                   const SizedBox(height: AppSpacing.large),
 
-                  // Subtotal and tax input fields
                   const BillTotalSection(),
 
                   const SizedBox(height: AppSpacing.large),
@@ -399,17 +375,14 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                   const SizedBox(height: AppSpacing.large),
 
-                  // Itemized bill entry with progress tracking
                   ItemsSection(showSnackBar: _showSnackBar),
 
                   const SizedBox(height: AppSpacing.large),
 
-                  // Overview of bill totals
                   const BillSummarySection(),
 
                   const SizedBox(height: AppSpacing.large),
 
-                  // Adaptive continue button with validation
                   ContinueButton(onPressed: _continueToItemAssignment),
 
                   const SizedBox(height: AppSpacing.large),

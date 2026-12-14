@@ -504,7 +504,6 @@ class ApiService {
     int identityVersion,
   ) {
     return items.map((item) {
-      // Map person assignments using person names
       final assignments = <Map<String, dynamic>>[];
 
       item.assignments.forEach((person, percentage) {
@@ -735,7 +734,6 @@ class ApiService {
     );
   }
 
-  /// Toggles the paid status of a settlement
   Future<void> updateSettlement(
     int tabId,
     int settlementId,
@@ -768,7 +766,6 @@ class ApiService {
     });
   }
 
-  /// Joins a tab as a new member
   Future<TabJoinResponse> joinTab(
     int tabId,
     String accessToken,
@@ -838,7 +835,6 @@ class ApiService {
     });
   }
 
-  /// Gets members of a tab
   Future<List<TabMemberResponse>> getTabMembers(
     int tabId,
     String accessToken,
@@ -1024,7 +1020,6 @@ class ApiService {
     );
   }
 
-  /// Builds the person_shares JSON structure
   List<Map<String, dynamic>> _buildPersonSharesJson(
     Map<Person, double> personShares,
     List<BillItem> items,
@@ -1036,7 +1031,6 @@ class ApiService {
     final personSharesList = <Map<String, dynamic>>[];
 
     personShares.forEach((person, totalAmount) {
-      // Calculate this person's share of items
       final personItems = <Map<String, dynamic>>[];
       double subtotalForPerson = 0;
 
@@ -1054,7 +1048,6 @@ class ApiService {
         }
       }
 
-      // Calculate proportional tax and tip
       final denominator = total - tax - tipAmount;
       final proportion =
           denominator > 0 ? subtotalForPerson / denominator : 0.0;
@@ -1076,7 +1069,6 @@ class ApiService {
   }
 }
 
-/// Response object from tab creation
 class TabCreateResponse {
   final int tabId;
   final String accessToken;
@@ -1093,7 +1085,6 @@ class TabCreateResponse {
   });
 }
 
-/// Response object from joining a tab
 class TabJoinResponse {
   final int memberId;
   final String memberToken;
@@ -1108,7 +1099,6 @@ class TabJoinResponse {
   });
 }
 
-/// Response object for tab members
 class TabMemberResponse {
   final int id;
   final String displayName;
@@ -1132,7 +1122,6 @@ class TabMemberResponse {
   }
 }
 
-/// Response object from bill upload
 class BillUploadResponse {
   final int billId;
   final String accessToken;
@@ -1219,7 +1208,6 @@ class BillUploadResponse {
   }
 }
 
-/// Response object for tab settlements
 class SettlementResponse {
   final int id;
   final int tabId;

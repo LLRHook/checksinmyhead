@@ -37,22 +37,16 @@ import 'package:checks_frontend/models/person.dart';
 /// The avatar displays the person's first initial by default, but shows a
 /// cake icon with animation effects when the person is marked as the birthday person.
 class ParticipantAvatar extends StatelessWidget {
-  /// The person data to display in this avatar
   final Person person;
 
-  /// Whether this person is currently assigned to an item
   final bool isAssigned;
 
-  /// Whether this person is currently selected in multi-select mode
   final bool isSelected;
 
-  /// Whether this person is celebrating their birthday (and exempt from payment)
   final bool isBirthdayPerson;
 
-  /// Callback when the avatar is tapped
   final VoidCallback onTap;
 
-  /// Callback when the avatar is long-pressed
   final VoidCallback? onLongPress;
 
   final double? assignedPercentage;
@@ -77,7 +71,6 @@ class ParticipantAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Get theme information for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final effectiveSurface = Color.alphaBlend(
@@ -94,7 +87,6 @@ class ParticipantAvatar extends StatelessWidget {
             ) // Extra light purple for dark mode (Purple 200)
             : const Color(0xFF8E24AA); // Purple 600 for light mode
 
-    // Calculate the appropriate text color for the name based on state and theme
     final nameColor = _getNameColor(context, birthdayColor);
 
     // Border color for the checkmark - use neutral background color based on theme
@@ -125,7 +117,6 @@ class ParticipantAvatar extends StatelessWidget {
               mainAxisSize:
                   MainAxisSize.min, // Minimize column size to prevent overflow
               children: [
-                // Avatar with selection indication - explicit height for consistency
                 SizedBox(
                   height: 52, // Fixed height contains all avatar elements
                   child: Stack(
@@ -151,7 +142,6 @@ class ParticipantAvatar extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              // Progress arc
                               SizedBox(
                                 width: 54,
                                 height: 54,
@@ -196,7 +186,6 @@ class ParticipantAvatar extends StatelessWidget {
                           ),
                         ),
 
-                      // Animated pulse effect for selected avatars (except birthday person)
                       if (isSelected && !isBirthdayPerson)
                         SizedBox(
                           width: 60,
@@ -206,7 +195,6 @@ class ParticipantAvatar extends StatelessWidget {
                           ),
                         ),
 
-                      // Main avatar circle with person's color and initial
                       Container(
                         margin: const EdgeInsets.all(4),
                         width: 44,
@@ -258,11 +246,9 @@ class ParticipantAvatar extends StatelessWidget {
                         ),
                       ),
 
-                      // Animated cake icon for birthday person with special effects
                       if (isBirthdayPerson)
                         _buildShakingCakeIcon(birthdayColor, brightness),
 
-                      // Checkmark indicator for selected or assigned state
                       if (isSelected || isAssigned)
                         Positioned(
                           bottom: 0,
@@ -291,13 +277,11 @@ class ParticipantAvatar extends StatelessWidget {
                   ),
                 ),
 
-                // Small gap between avatar and name
                 const SizedBox(height: 2),
 
                 // Name and percentage labels stacked vertically
                 Column(
                   children: [
-                    // Name label with explicit constraints and overflow handling
                     SizedBox(
                       height: 20,
                       child: Text(
@@ -351,9 +335,7 @@ class ParticipantAvatar extends StatelessWidget {
   Color _getNameColor(BuildContext context, Color birthdayColor) {
     final brightness = Theme.of(context).brightness;
 
-    // Special handling for birthday person
     if (isBirthdayPerson) {
-      // Make birthday color extra bright in dark mode for visibility
       return brightness == Brightness.dark
           ? ColorUtils.getLightenedColor(
             birthdayColor,
@@ -362,13 +344,11 @@ class ParticipantAvatar extends StatelessWidget {
           : birthdayColor;
     }
 
-    // For selected or assigned states, use the person's color with adjustments
     if (isSelected || isAssigned) {
       // Check if color is in the purple family (harder to see in dark mode)
       bool isPurplish = ColorUtils.isPurplish(person.color);
 
       if (brightness == Brightness.dark) {
-        // Apply extra lightening for purplish colors in dark mode
         if (isPurplish) {
           return ColorUtils.getLightenedColor(
             person.color,
@@ -402,7 +382,6 @@ class ParticipantAvatar extends StatelessWidget {
     bool isPurplish = ColorUtils.isPurplish(color);
 
     if (brightness == Brightness.dark) {
-      // Apply extra lightening for purplish colors in dark mode
       if (isPurplish) {
         return ColorUtils.getLightenedColor(
           color,
@@ -419,10 +398,6 @@ class ParticipantAvatar extends StatelessWidget {
     return ColorUtils.getDarkenedColor(color, 0.1);
   }
 
-  /// Builds an animated cake icon with rotation, scaling, and glowing effects
-  ///
-  /// Creates a celebratory animation for the birthday person's avatar
-  /// with multiple overlapping effects for visual interest.
   Widget _buildShakingCakeIcon(Color backgroundColor, Brightness brightness) {
     // Adjust cake icon color for dark mode to ensure visibility
     final iconColor =
@@ -441,15 +416,12 @@ class ParticipantAvatar extends StatelessWidget {
         Future.microtask(() {});
       },
       builder: (context, value, child) {
-        // Calculate rotation using a sin wave for natural swaying motion
         final rotation =
             sin(value * pi * 2) * 0.08; // Gentle rotation of ±0.08 radians
 
-        // Calculate scale using a different frequency sin wave for bouncing effect
         final scale =
             1.0 + sin(value * pi * 4 + 0.3) * 0.1; // Scale between 0.9-1.1
 
-        // Calculate glow intensity with a third sin wave for pulsing effect
         final glowIntensity =
             0.3 + sin(value * pi * 3) * 0.1; // Glow between 0.2-0.4
 
@@ -473,7 +445,6 @@ class ParticipantAvatar extends StatelessWidget {
               ),
             ),
 
-            // Rotating and scaling cake icon for lively animation
             Transform.scale(
               scale: scale,
               child: Transform.rotate(
@@ -494,7 +465,6 @@ class ParticipantAvatar extends StatelessWidget {
                 angle: value * pi * 4, // Rotating sparkle
                 child: Icon(
                   Icons.star,
-                  // Opacity also pulses for twinkling effect
                   color: iconColor.withValues(
                     alpha: .7 + sin(value * pi * 6) * 0.3,
                   ),

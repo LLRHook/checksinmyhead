@@ -22,12 +22,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:checks_frontend/models/person.dart';
 
-// Models and Providers
 import 'models/recent_people_manager.dart';
 import 'models/group_manager.dart';
 import 'providers/participants_provider.dart';
 
-// Widgets
 import 'widgets/add_person_field.dart';
 import 'widgets/recent_people_section.dart';
 import 'widgets/current_participants_section.dart';
@@ -78,7 +76,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     setState(() => _recentPeople = recentPeople);
   }
 
-  /// Loads saved and suggested groups from database
   Future<void> _loadGroups() async {
     final saved = await GroupManager.loadSavedGroups();
     final suggested = await GroupManager.loadSuggestedGroups();
@@ -89,7 +86,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     });
   }
 
-  /// Auto-adds the user as a participant if the preference is enabled
   Future<void> _autoAddSelf(ParticipantsProvider provider) async {
     final prefsService = PreferencesService();
     final autoAdd = await prefsService.getAutoAddSelf();
@@ -108,7 +104,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     provider.addPerson(name, color: saved?.color);
   }
 
-  /// Adds all members of a group as participants
   void _onGroupTapped(
     PeopleGroupWithMembers group,
     ParticipantsProvider provider,
@@ -119,25 +114,21 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     setState(() => _selectedTab = 0); // Switch back to Recents
   }
 
-  /// Saves a suggested group with a user-provided name
   Future<void> _onGroupSaved(int groupId, String name) async {
     await GroupManager.saveSuggestedGroup(groupId, name);
     await _loadGroups();
   }
 
-  /// Deletes a group
   Future<void> _onGroupDeleted(int groupId) async {
     await GroupManager.deleteGroup(groupId);
     await _loadGroups();
   }
 
-  /// Renames a group
   Future<void> _onGroupRenamed(int groupId, String newName) async {
     await GroupManager.renameGroup(groupId, newName);
     await _loadGroups();
   }
 
-  /// Creates a new group
   Future<void> _onCreateGroup(String name, List<Person> members) async {
     await GroupManager.createGroup(name, members);
     await _loadGroups();
@@ -149,7 +140,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     GroupManager.refreshSuggestions(); // fire-and-forget
   }
 
-  /// Handles continuation to bill entry screen if participants are selected
   void _continueToBillEntry(BuildContext context, List<Person> participants) {
     if (participants.isEmpty) {
       _showRequiredParticipantsMessage(context);
@@ -257,7 +247,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Creates the sheet title and close button header
   Widget _buildSheetHeader(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -278,7 +267,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
               textAlign: TextAlign.center,
             ),
           ),
-          // Close button
           Container(
             width: 32,
             height: 32,
@@ -338,7 +326,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Builds a single segment button within the segmented control
   Widget _buildSegmentButton({
     required String label,
     required int index,
@@ -382,7 +369,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Creates the scrollable middle content area
   Widget _buildScrollableContent(BuildContext context) {
     return Expanded(
       child: SingleChildScrollView(
@@ -433,7 +419,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Creates the continue button at the bottom of the sheet
   Widget _buildContinueButton(BuildContext context) {
     return Consumer<ParticipantsProvider>(
       builder:
@@ -445,7 +430,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
   }
 }
 
-/// Shows the participant selection sheet and handles navigation to bill entry
 Future<void> showParticipantSelectionSheet(BuildContext context) async {
   final participants = await showModalBottomSheet<List<Person>>(
     context: context,

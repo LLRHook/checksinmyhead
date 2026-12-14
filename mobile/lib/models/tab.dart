@@ -45,7 +45,6 @@ class AppTab {
     return billTotals.fold(0.0, (sum, total) => sum + total);
   }
 
-  // Helper to serialize/deserialize billIds for storage
   String get billIdsJson => billIds.join(',');
 
   static List<int> parseBillIds(String json) {

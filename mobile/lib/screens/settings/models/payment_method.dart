@@ -17,7 +17,6 @@
 
 /// Payment method names and their input rules.
 class PaymentMethod {
-  /// Payment method hint/placeholder text based on the method name
   static String hintTextFor(String methodName) {
     switch (methodName) {
       case 'Venmo':
@@ -33,7 +32,6 @@ class PaymentMethod {
     }
   }
 
-  /// List of available payment methods
   static List<String> availablePaymentMethods = [
     'Venmo',
     'Zelle',
@@ -41,7 +39,6 @@ class PaymentMethod {
     'Cash App',
   ];
 
-  /// Returns if the method requires a phone number input
   static bool requiresPhoneNumber(String methodName) {
     return methodName == 'Zelle' || methodName == 'Apple Pay';
   }

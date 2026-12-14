@@ -53,17 +53,14 @@ class SectionCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors that adapt to light/dark mode
     final backgroundColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
-    // Shadow is more prominent in dark mode for better visibility
     final shadowColor =
         brightness == Brightness.dark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .05);
 
-    // Subtitle uses semi-transparent color for subtle visual hierarchy
     final subtitleColor =
         brightness == Brightness.dark
             ? colorScheme.onSurface.withValues(alpha: .6)
@@ -85,7 +82,6 @@ class SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section header with icon badge and title
           Row(
             children: [
               Container(
@@ -107,7 +103,6 @@ class SectionCard extends StatelessWidget {
             ],
           ),
 
-          // Optional subtitle with left padding to align with title text
           if (subTitle != null) ...[
             const SizedBox(height: 8),
             Padding(
@@ -121,7 +116,6 @@ class SectionCard extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // Section content widgets
           ...children,
         ],
       ),

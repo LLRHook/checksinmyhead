@@ -36,12 +36,10 @@ class CalculationUtils {
     double personSubtotal = 0.0;
 
     if (items.isNotEmpty) {
-      // Itemized approach: Sum costs of items assigned to this person
       for (var item in items) {
         personSubtotal += item.amountForPerson(person);
       }
     } else {
-      // Proportional approach based on person's share
       final personTotal = personShares[person] ?? 0.0;
       final totalWithoutExtras = subtotal;
       final extras = tax + tipAmount;
@@ -54,7 +52,6 @@ class CalculationUtils {
       personSubtotal = proportion * totalWithoutExtras;
     }
 
-    // Calculate tax and tip proportionally to subtotal
     final proportion = subtotal > 0 ? personSubtotal / subtotal : 0.0;
     final personTax = tax * proportion;
     final personTip = tipAmount * proportion;
@@ -104,7 +101,6 @@ class CalculationUtils {
       total,
     );
 
-    // Merge corrected totals back into per-person maps
     final result = <Person, Map<String, double>>{};
     for (final person in participants) {
       final raw = rawAmounts[person]!;

@@ -20,15 +20,11 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'tutorial_overlay.dart';
 
-// A class that manages the tutorial state and functionality for the item assignment screen
 class TutorialManager extends ChangeNotifier {
-  // Flag to track if user has seen the tutorial
   bool _hasSeenTutorial = false;
 
-  // Preference key for storing tutorial state in the database
   final String _tutorialPreferenceKey = 'has_seen_item_assignment_tutorial';
 
-  // Tutorial steps for item assignment screen with enhanced descriptions
   final List<TutorialStep> tutorialSteps = [
     const TutorialStep(
       title: 'Expand Items',
@@ -62,16 +58,12 @@ class TutorialManager extends ChangeNotifier {
   // Private constructor
   TutorialManager._();
 
-  // Factory method to create and initialize the manager
-  // Returns a future that completes when the tutorial state is loaded
   static Future<TutorialManager> create() async {
     final manager = TutorialManager._();
     await manager._loadTutorialState();
     return manager;
   }
 
-  // Loads the tutorial state from the database
-  // Sets _hasSeenTutorial to false if there's an error
   Future<void> _loadTutorialState() async {
     try {
       _hasSeenTutorial = await DatabaseProvider.db.hasTutorialBeenSeen(
@@ -127,7 +119,6 @@ class TutorialManager extends ChangeNotifier {
     }
   }
 
-  // Clean up resources
   @override
   void dispose() {
     _initTimer?.cancel();

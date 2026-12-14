@@ -246,7 +246,6 @@ class _ScanReceiptButtonState extends State<ScanReceiptButton> {
   }
 }
 
-/// Bottom sheet for choosing between camera and gallery.
 class _ImageSourceSheet extends StatelessWidget {
   const _ImageSourceSheet();
 
