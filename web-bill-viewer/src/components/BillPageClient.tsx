@@ -58,16 +58,11 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
           setState({ status: "error", errorType: "invalid_token" });
           return;
         }
-        if (
-          error instanceof Error &&
-          error instanceof ApiError &&
-          error.status === 404
-        ) {
+        if (error instanceof ApiError && error.status === 404) {
           setState({ status: "error", errorType: "not_found" });
           return;
         }
 
-        // If we have retries left, wait and try again
         if (attempt < RETRY_DELAYS.length) {
           const delay = RETRY_DELAYS[attempt];
           setState({
@@ -153,7 +148,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     };
   }, [id, isLazyBill, token]);
 
-  // --- Loading state ---
   if (state.status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
@@ -170,7 +164,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
-  // --- Retrying state ---
   if (state.status === "retrying") {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
@@ -183,7 +176,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
             This usually takes 10-15 seconds. Hang tight!
           </p>
 
-          {/* Progress bar */}
           <div className="w-full h-1.5 bg-[var(--border-light)] dark:bg-[var(--border-dark)] rounded-full overflow-hidden">
             <div
               className="h-full bg-[var(--primary)] rounded-full transition-all duration-100 ease-linear"
@@ -198,7 +190,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
-  // --- Error states ---
   if (state.status === "error") {
     if (state.errorType === "invalid_token") {
       return (
@@ -236,7 +227,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
-  // --- Success state ---
   const { bill } = state;
 
   const hasVenmo =
