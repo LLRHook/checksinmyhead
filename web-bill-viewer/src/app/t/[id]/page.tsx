@@ -149,7 +149,6 @@ export default async function TabPage({
               balances={tab.net_balances ?? []}
               finalized={tab.finalized}
               venmoId={venmoId}
-              currentMemberName={null}
               currency={tab.accounting_currency ?? "USD"}
             />
           )}

@@ -10,7 +10,6 @@ interface NetBalancesProps {
   balances: NetBalance[];
   finalized: boolean;
   venmoId?: string | null;
-  currentMemberName?: string | null;
   currentMemberId?: number | null;
   currency?: string;
 }
@@ -70,6 +69,30 @@ export default function NetBalances({
     const toLabel = isYouTo ? "You" : partyLabel(balance.to);
     const toReference = isYouTo ? null : balanceReference(balance.to);
     const hasReference = Boolean(fromReference || toReference);
+    const party = (
+      label: string,
+      reference: string | null,
+      // Full class names keep the colors visible to Tailwind's source scan.
+      colors: [string, string],
+    ) => (
+      <>
+        <div
+          className={`w-9 h-9 rounded-full ${colors[0]} flex items-center justify-center font-semibold text-sm ${colors[1]}${hasReference ? " shrink-0" : ""}`}
+        >
+          {label[0]}
+        </div>
+        <span
+          className={`font-medium text-[var(--accent)] dark:text-white${hasReference ? " min-w-0 flex-1 [overflow-wrap:anywhere]" : ""}`}
+        >
+          {label}
+          {reference && (
+            <span className="block text-xs text-[var(--text-secondary)]">
+              {` · ${reference}`}
+            </span>
+          )}
+        </span>
+      </>
+    );
 
     return (
       <div
@@ -79,39 +102,17 @@ export default function NetBalances({
         <div
           className={`flex items-center gap-3${hasReference ? " w-full min-w-0 sm:w-auto sm:flex-1" : ""}`}
         >
-          <div
-            className={`w-9 h-9 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center font-semibold text-sm text-red-600 dark:text-red-400${hasReference ? " shrink-0" : ""}`}
-          >
-            {fromLabel[0]}
-          </div>
-          <span
-            className={`font-medium text-[var(--accent)] dark:text-white${hasReference ? " min-w-0 flex-1 [overflow-wrap:anywhere]" : ""}`}
-          >
-            {fromLabel}
-            {fromReference && (
-              <span className="block text-xs text-[var(--text-secondary)]">
-                {` · ${fromReference}`}
-              </span>
-            )}
-          </span>
+          {party(fromLabel, fromReference, [
+            "bg-red-100 dark:bg-red-900/30",
+            "text-red-600 dark:text-red-400",
+          ])}
           <FaArrowRight
             className={`text-[var(--text-secondary)] text-xs${hasReference ? " shrink-0" : ""}`}
           />
-          <div
-            className={`w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center font-semibold text-sm text-emerald-600 dark:text-emerald-400${hasReference ? " shrink-0" : ""}`}
-          >
-            {toLabel[0]}
-          </div>
-          <span
-            className={`font-medium text-[var(--accent)] dark:text-white${hasReference ? " min-w-0 flex-1 [overflow-wrap:anywhere]" : ""}`}
-          >
-            {toLabel}
-            {toReference && (
-              <span className="block text-xs text-[var(--text-secondary)]">
-                {` · ${toReference}`}
-              </span>
-            )}
-          </span>
+          {party(toLabel, toReference, [
+            "bg-emerald-100 dark:bg-emerald-900/30",
+            "text-emerald-600 dark:text-emerald-400",
+          ])}
         </div>
         <div
           className={`flex items-center gap-3${hasReference ? " ml-auto shrink-0" : ""}`}
