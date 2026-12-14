@@ -392,98 +392,13 @@ class _GroupCard extends StatelessWidget {
   }
 
   void _promptRename(BuildContext context) {
-    final controller = TextEditingController(text: groupWithMembers.group.name);
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 16,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: colorScheme.onSurface.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Text(
-              'Rename Group',
-              style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Group name',
-                filled: true,
-                fillColor: isDark
-                    ? colorScheme.surfaceContainerHighest
-                    : Colors.grey.shade100,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.primary, width: 2),
-                ),
-              ),
-              onSubmitted: (value) {
-                final name = value.trim();
-                if (name.isNotEmpty && onRename != null) {
-                  Navigator.pop(ctx);
-                  onRename!(name);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  final name = controller.text.trim();
-                  if (name.isNotEmpty && onRename != null) {
-                    Navigator.pop(ctx);
-                    onRename!(name);
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: const Text('Rename'),
-              ),
-            ),
-          ],
-        ),
-      ),
+    _promptGroupName(
+      context,
+      title: 'Rename Group',
+      hintText: 'Group name',
+      actionLabel: 'Rename',
+      initialName: groupWithMembers.group.name,
+      onSubmit: onRename,
     );
   }
 
@@ -504,11 +419,35 @@ class _GroupCard extends StatelessWidget {
   }
 
   void _promptSaveName(BuildContext context) {
-    final controller = TextEditingController();
+    HapticFeedback.mediumImpact();
+    _promptGroupName(
+      context,
+      title: 'Save Group',
+      hintText: 'Enter group name',
+      actionLabel: 'Save',
+      onSubmit: onSave,
+    );
+  }
+
+  void _promptGroupName(
+    BuildContext context, {
+    required String title,
+    required String hintText,
+    required String actionLabel,
+    String? initialName,
+    required Future<void> Function(String name)? onSubmit,
+  }) {
+    final controller = TextEditingController(text: initialName);
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    HapticFeedback.mediumImpact();
+    void submit(BuildContext ctx, String value) {
+      final name = value.trim();
+      if (name.isNotEmpty && onSubmit != null) {
+        Navigator.pop(ctx);
+        onSubmit(name);
+      }
+    }
 
     showModalBottomSheet(
       context: context,
@@ -536,7 +475,7 @@ class _GroupCard extends StatelessWidget {
               ),
             ),
             Text(
-              'Save Group',
+              title,
               style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -546,7 +485,7 @@ class _GroupCard extends StatelessWidget {
               controller: controller,
               autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Enter group name',
+                hintText: hintText,
                 filled: true,
                 fillColor: isDark
                     ? colorScheme.surfaceContainerHighest
@@ -564,25 +503,13 @@ class _GroupCard extends StatelessWidget {
                   borderSide: BorderSide(color: colorScheme.primary, width: 2),
                 ),
               ),
-              onSubmitted: (value) {
-                final name = value.trim();
-                if (name.isNotEmpty && onSave != null) {
-                  Navigator.pop(ctx);
-                  onSave!(name);
-                }
-              },
+              onSubmitted: (value) => submit(ctx, value),
             ),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  final name = controller.text.trim();
-                  if (name.isNotEmpty && onSave != null) {
-                    Navigator.pop(ctx);
-                    onSave!(name);
-                  }
-                },
+                onPressed: () => submit(ctx, controller.text),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colorScheme.primary,
                   foregroundColor: colorScheme.onPrimary,
@@ -592,7 +519,7 @@ class _GroupCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text('Save'),
+                child: Text(actionLabel),
               ),
             ),
           ],

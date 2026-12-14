@@ -614,75 +614,19 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: ExcludeSemantics(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.onSurface.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.edit_note,
-                      color: colorScheme.primary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Text(
-                    'Create New Tab',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ],
-              ),
+              ..._sheetHeader(colorScheme, Icons.edit_note, 'Create New Tab'),
               const SizedBox(height: 24),
               TextFormField(
                 controller: _nameController,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
                 style: TextStyle(fontSize: 18, color: colorScheme.onSurface),
-                decoration: InputDecoration(
+                decoration: _fieldDecoration(
+                  colorScheme,
+                  fillColor: fillColor,
                   hintText: 'Banff Trip',
                   labelText: 'Tab Name',
-                  prefixIcon: Icon(
-                    Icons.folder_special_outlined,
-                    color: colorScheme.primary,
-                  ),
-                  filled: true,
-                  fillColor: fillColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(
-                      color: colorScheme.primary,
-                      width: 2,
-                    ),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 18,
-                  ),
+                  icon: Icons.folder_special_outlined,
                 ),
                 validator:
                     (value) =>
@@ -779,73 +723,23 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.onSurface.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.group_add,
-                        color: colorScheme.primary,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Flexible(
-                      child: Text(
-                        'Join a Tab',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                  ],
+                ..._sheetHeader(
+                  colorScheme,
+                  Icons.group_add,
+                  'Join a Tab',
+                  flexibleTitle: true,
                 ),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _urlController,
                   autofocus: true,
                   style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
-                  decoration: InputDecoration(
+                  decoration: _fieldDecoration(
+                    colorScheme,
+                    fillColor: fillColor,
                     hintText: 'https://billingtonapp.vercel.app/t/...',
                     labelText: 'Tab Link',
-                    prefixIcon: Icon(Icons.link, color: colorScheme.primary),
-                    filled: true,
-                    fillColor: fillColor,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
-                        color: colorScheme.primary,
-                        width: 2,
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 18,
-                    ),
+                    icon: Icons.link,
                   ),
                   validator: (value) {
                     if (value == null ||
@@ -891,4 +785,76 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
       ),
     );
   }
+}
+
+/// Drag handle and icon title shared by the create and join sheets.
+List<Widget> _sheetHeader(
+  ColorScheme colorScheme,
+  IconData icon,
+  String title, {
+  bool flexibleTitle = false,
+}) {
+  final text = Text(
+    title,
+    style: TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.bold,
+      color: colorScheme.onSurface,
+      letterSpacing: -0.5,
+    ),
+  );
+  return [
+    Center(
+      child: ExcludeSemantics(
+        child: Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(
+            color: colorScheme.onSurface.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+      ),
+    ),
+    const SizedBox(height: 24),
+    Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colorScheme.primary.withValues(alpha: 0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: colorScheme.primary, size: 24),
+        ),
+        const SizedBox(width: 16),
+        flexibleTitle ? Flexible(child: text) : text,
+      ],
+    ),
+  ];
+}
+
+InputDecoration _fieldDecoration(
+  ColorScheme colorScheme, {
+  required Color fillColor,
+  required String hintText,
+  required String labelText,
+  required IconData icon,
+}) {
+  return InputDecoration(
+    hintText: hintText,
+    labelText: labelText,
+    prefixIcon: Icon(icon, color: colorScheme.primary),
+    filled: true,
+    fillColor: fillColor,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: colorScheme.primary, width: 2),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+  );
 }

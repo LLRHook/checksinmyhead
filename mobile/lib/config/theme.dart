@@ -89,139 +89,23 @@ class AppTheme {
         onSurfaceVariant: Color(0xFF6B6B6B),
         outline: Color(0xFFBDBDBD),
       ),
-
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(
-          fontSize: 36,
-          fontWeight: FontWeight.bold,
-          letterSpacing: -0.5,
-        ),
-        displayMedium: TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.bold,
-          letterSpacing: -0.25,
-        ),
-        displaySmall: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        headlineMedium: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-        ),
-        bodyLarge: TextStyle(fontSize: 16, letterSpacing: 0.15, height: 1.5),
-        bodyMedium: TextStyle(fontSize: 14, letterSpacing: 0.25, height: 1.5),
-        labelLarge: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.1,
-        ),
-      ),
-
+      textTheme: _textTheme(null),
       cardTheme: CardThemeData(
         elevation: 2,
         shadowColor: const Color(0x26000000),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         clipBehavior: Clip.antiAlias,
       ),
-
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
+      inputDecorationTheme: _inputTheme(
         fillColor: const Color(0xFFF7F7F7),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: _primaryColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: _errorColor, width: 2),
-        ),
-        prefixIconColor: _primaryColor,
         suffixIconColor: const Color(0xFF9E9E9E),
         labelStyle: const TextStyle(color: Color(0xFF757575)),
-        floatingLabelStyle: TextStyle(color: _primaryColor),
-        errorStyle: TextStyle(color: _errorColor, fontSize: 12),
       ),
-
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _primaryColor,
-          foregroundColor: Color(0xFFFFFFFF),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          elevation: 0,
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ),
-
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _primaryColor,
-          side: BorderSide(color: _primaryColor),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ),
-
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: _primaryColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.25,
-          ),
-        ),
-      ),
-
-      dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titleTextStyle: TextStyle(
-          color: Color(0xFF1A1A1A),
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-        contentTextStyle: TextStyle(
-          color: Color(0xFF1A1A1A).withValues(alpha: 0.9),
-          fontSize: 14,
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-      ),
+      elevatedButtonTheme: _elevatedButtonTheme,
+      outlinedButtonTheme: _outlinedButtonTheme,
+      textButtonTheme: _textButtonTheme,
+      dialogTheme: _dialogTheme(Colors.white, Color(0xFF1A1A1A)),
+      bottomSheetTheme: _bottomSheetTheme(Colors.white),
     );
   }
 
@@ -248,57 +132,7 @@ class AppTheme {
         onSurfaceVariant: Color(0xFFB0B0B0),
         outline: Color(0xFF5E5E5E), // Darker outline for dark mode
       ),
-
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(
-          fontSize: 36,
-          fontWeight: FontWeight.bold,
-          letterSpacing: -0.5,
-          color: Color(0xFFFFFFFF),
-        ),
-        displayMedium: TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.bold,
-          letterSpacing: -0.25,
-          color: Colors.white,
-        ),
-        displaySmall: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-        ),
-        headlineMedium: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-          color: Colors.white,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-          color: Colors.white,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 16,
-          letterSpacing: 0.15,
-          height: 1.5,
-          color: Colors.white,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          letterSpacing: 0.25,
-          height: 1.5,
-          color: Colors.white,
-        ),
-        labelLarge: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.1,
-          color: Colors.white,
-        ),
-      ),
-
+      textTheme: _textTheme(Colors.white),
       cardTheme: CardThemeData(
         elevation: 2,
         shadowColor: const Color(0x3D000000),
@@ -306,102 +140,175 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
         color: Color(0xFF161616), // Matches web viewer card color
       ),
-
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
+      inputDecorationTheme: _inputTheme(
         fillColor: Color(0xFF161616),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: _primaryColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: _errorColor, width: 2),
-        ),
-        prefixIconColor: _primaryColor,
         suffixIconColor: Colors.grey.shade400,
         labelStyle: TextStyle(color: Colors.grey.shade400),
-        floatingLabelStyle: TextStyle(color: _primaryColor),
-        errorStyle: TextStyle(color: _errorColor, fontSize: 12),
         hintStyle: TextStyle(color: Colors.grey.shade500),
       ),
+      elevatedButtonTheme: _elevatedButtonTheme,
+      outlinedButtonTheme: _outlinedButtonTheme,
+      textButtonTheme: _textButtonTheme,
+      dialogTheme: _dialogTheme(Color(0xFF161616), Colors.white),
+      bottomSheetTheme: _bottomSheetTheme(Color(0xFF161616)),
+    );
+  }
 
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _primaryColor,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          elevation: 0,
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
+  static TextTheme _textTheme(Color? color) {
+    return TextTheme(
+      displayLarge: TextStyle(
+        fontSize: 36,
+        fontWeight: FontWeight.bold,
+        letterSpacing: -0.5,
+        color: color,
       ),
-
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _primaryColor,
-          side: BorderSide(color: _primaryColor),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
+      displayMedium: TextStyle(
+        fontSize: 30,
+        fontWeight: FontWeight.bold,
+        letterSpacing: -0.25,
+        color: color,
       ),
-
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: _primaryColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.25,
-          ),
-        ),
+      displaySmall: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: color,
       ),
+      headlineMedium: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.15,
+        color: color,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.15,
+        color: color,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        letterSpacing: 0.15,
+        height: 1.5,
+        color: color,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 14,
+        letterSpacing: 0.25,
+        height: 1.5,
+        color: color,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.1,
+        color: color,
+      ),
+    );
+  }
 
-      dialogTheme: DialogThemeData(
-        backgroundColor: Color(0xFF161616),
+  static InputDecorationTheme _inputTheme({
+    required Color fillColor,
+    required Color suffixIconColor,
+    required TextStyle labelStyle,
+    TextStyle? hintStyle,
+  }) {
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: fillColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: _primaryColor, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: _errorColor, width: 2),
+      ),
+      prefixIconColor: _primaryColor,
+      suffixIconColor: suffixIconColor,
+      labelStyle: labelStyle,
+      floatingLabelStyle: TextStyle(color: _primaryColor),
+      errorStyle: TextStyle(color: _errorColor, fontSize: 12),
+      hintStyle: hintStyle,
+    );
+  }
+
+  static ElevatedButtonThemeData get _elevatedButtonTheme {
+    return ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: _primaryColor,
+        foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titleTextStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+        elevation: 0,
+        textStyle: const TextStyle(
+          fontSize: 16,
           fontWeight: FontWeight.w600,
-        ),
-        contentTextStyle: TextStyle(
-          color: Colors.white.withValues(alpha: 0.9),
-          fontSize: 14,
+          letterSpacing: 0.5,
         ),
       ),
+    );
+  }
 
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: Color(0xFF161616),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  static OutlinedButtonThemeData get _outlinedButtonTheme {
+    return OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _primaryColor,
+        side: BorderSide(color: _primaryColor),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+        textStyle: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.5,
         ),
+      ),
+    );
+  }
+
+  static TextButtonThemeData get _textButtonTheme {
+    return TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: _primaryColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.25,
+        ),
+      ),
+    );
+  }
+
+  static DialogThemeData _dialogTheme(Color background, Color text) {
+    return DialogThemeData(
+      backgroundColor: background,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: TextStyle(
+        color: text,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+      contentTextStyle: TextStyle(
+        color: text.withValues(alpha: 0.9),
+        fontSize: 14,
+      ),
+    );
+  }
+
+  static BottomSheetThemeData _bottomSheetTheme(Color background) {
+    return BottomSheetThemeData(
+      backgroundColor: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     );
   }
