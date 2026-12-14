@@ -27,7 +27,6 @@ type mockTabRepository struct {
 	getSettlementsErr    error
 	updatePaidErr        error
 	createMemberErr      error
-	getMemberByTokenErr  error
 	getMembersByTabIDErr error
 	deleteMemberErr      error
 	updateAssignmentsErr error
@@ -114,18 +113,6 @@ func (m *mockTabRepository) Join(_ context.Context, c JoinCommand) (*models.TabM
 	member := &models.TabMember{ID: 1, TabID: c.Access.TabID, DisplayName: c.DisplayName, MemberToken: token, Role: "member", JoinedAt: time.Now()}
 	return member, false, m.createMemberErr
 }
-func (m *mockTabRepository) GetMemberByToken(token string) (*models.TabMember, error) {
-	if m.getMemberByTokenErr != nil {
-		return nil, m.getMemberByTokenErr
-	}
-	for _, mem := range m.members {
-		if mem.MemberToken == token {
-			return &mem, nil
-		}
-	}
-	return nil, errors.New("not found")
-}
-
 func (m *mockTabRepository) GetMembersByTabID(tabID uint) ([]models.TabMember, error) {
 	if m.getMembersByTabIDErr != nil {
 		return nil, m.getMembersByTabIDErr

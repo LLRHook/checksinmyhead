@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -358,16 +357,6 @@ func TestPostgresReplayMissingWinnerFailsClosed(t *testing.T) {
 	r, err := (&billRepository{db: g}).Create(context.Background(), replayInsert(t, "First", "token"))
 	if !errors.Is(err, ErrCreateUncertain) || r.Result.AccessToken != "" {
 		t.Fatalf("missing winner fallback: %v", err)
-	}
-}
-
-// Keep SQL/panic/error disclosure checks independent of response equality.
-func assertNoReplaySecrets(t *testing.T, body string, values ...string) {
-	t.Helper()
-	for _, v := range values {
-		if v != "" && strings.Contains(body, v) {
-			t.Fatal("capability metadata disclosed")
-		}
 	}
 }
 
