@@ -7,6 +7,7 @@ import (
 	"backend/pkg/security"
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -144,180 +145,91 @@ func (m *mockTabRepository) Leave(context.Context, LeaveCommand) error {
 
 // ── Tests ───────────────────────────────────────────────────────
 
-func TestFinalizeTab_Success(t *testing.T) {
-	repo := newMockRepo()
-
-	repo.tabs[1] = &models.Tab{
-		ID:        1,
-		Finalized: false,
-		Bills: []models.Bill{
-			{
-				ID: 1, Total: 100,
-				PersonShares: []models.PersonShare{
-					{PersonName: "Alice", Total: 60},
-					{PersonName: "Bob", Total: 40},
-				},
+func TestFinalizeTabGrossSettlements(t *testing.T) {
+	members := []models.TabMember{{ID: 1, DisplayName: "Alice"}, {ID: 2, DisplayName: "Bob"}, {ID: 3, DisplayName: "Cara"}}
+	frozenEUR := func(total, usd float64, shares ...models.PersonShare) models.Bill {
+		return models.Bill{ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR", USDExchangeRate: 1.25, Total: total, USDTotal: usd, PersonShares: shares}
+	}
+	for _, tc := range []struct {
+		name  string
+		bills []models.Bill
+		want  map[string]float64
+	}{
+		{
+			// Both explicit Alice/alice participations are confirmed to member 1.
+			name: "success",
+			bills: []models.Bill{
+				{ID: 1, Total: 100, PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 60}, {PersonName: "Bob", Total: 40}}},
+				{ID: 2, Total: 50, PersonShares: []models.PersonShare{{PersonName: "alice", Total: 30}, {PersonName: "Bob", Total: 20}}},
 			},
-			{
-				ID: 2, Total: 50,
-				PersonShares: []models.PersonShare{
-					{PersonName: "alice", Total: 30},
-					{PersonName: "Bob", Total: 20},
-				},
+			want: map[string]float64{"Alice": 90, "Bob": 60},
+		},
+		{
+			name: "uses_frozen_usd_amounts_for_mixed_currencies",
+			bills: []models.Bill{
+				{CurrencyCode: "USD", USDExchangeRate: 1, Total: 25, USDTotal: 25, PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 25}}},
+				frozenEUR(40, 50, models.PersonShare{PersonName: "Alice", Total: 24}, models.PersonShare{PersonName: "Bob", Total: 16}),
 			},
+			want: map[string]float64{"Alice": 55, "Bob": 20},
 		},
-	}
-
-	repo.tabs[1].Members = []models.TabMember{{ID: 1, TabID: 1, DisplayName: "Alice"}, {ID: 2, TabID: 1, DisplayName: "Bob"}, {ID: 3, TabID: 1, DisplayName: "Cara"}}
-	referenceMoneyFixture(t, repo.tabs[1], map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "Cara": 3})
-	settlements, err := grossSettlements(1, repo.tabs[1].Bills, repo.tabs[1].Members)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-
-	if len(settlements) != 2 {
-		t.Fatalf("expected 2 settlements, got %d", len(settlements))
-	}
-
-	totals := make(map[string]float64)
-	for _, s := range settlements {
-		totals[s.PersonName] = s.Amount
-	}
-
-	// Both explicit Alice/alice participations are confirmed to member1.
-	if totals["Alice"] != 90 {
-		t.Errorf("expected Alice total 90, got %f", totals["Alice"])
-	}
-	// Bob (40) + Bob (20) = 60
-	if totals["Bob"] != 60 {
-		t.Errorf("expected Bob total 60, got %f", totals["Bob"])
-	}
-
-}
-
-func TestFinalizeTab_UsesFrozenUSDAmountsForMixedCurrencies(t *testing.T) {
-	repo := newMockRepo()
-	repo.tabs[1] = &models.Tab{
-		ID: 1,
-		Bills: []models.Bill{
-			{CurrencyCode: "USD", USDExchangeRate: 1, Total: 25, USDTotal: 25, PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 25}}},
-			{ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR", USDExchangeRate: 1.25, Total: 40, USDTotal: 50, PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 24}, {PersonName: "Bob", Total: 16}}},
+		{
+			// Deterministic largest-remainder cents reconcile to the frozen USD 1.00.
+			name:  "reconciles_fractional_cents_to_frozen_usd_total",
+			bills: []models.Bill{frozenEUR(0.80, 1.00, models.PersonShare{PersonName: "Alice", Total: 0.80 / 3}, models.PersonShare{PersonName: "Bob", Total: 0.80 / 3}, models.PersonShare{PersonName: "Cara", Total: 0.80 / 3})},
+			want:  map[string]float64{"Alice": 0.34, "Bob": 0.33, "Cara": 0.33},
 		},
-	}
-	repo.tabs[1].Members = []models.TabMember{{ID: 1, TabID: 1, DisplayName: "Alice"}, {ID: 2, TabID: 1, DisplayName: "Bob"}, {ID: 3, TabID: 1, DisplayName: "Cara"}}
-	referenceMoneyFixture(t, repo.tabs[1], map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "Cara": 3})
-	settlements, err := grossSettlements(1, repo.tabs[1].Bills, repo.tabs[1].Members)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	totals := map[string]float64{}
-	for _, settlement := range settlements {
-		totals[settlement.PersonName] = settlement.Amount
-	}
-	if totals["Alice"] != 55 || totals["Bob"] != 20 {
-		t.Fatalf("expected stable USD settlements Alice=55 Bob=20, got %#v", totals)
-	}
-}
-
-func TestFinalizeTab_ReconcilesFractionalCentsToFrozenUSDTotal(t *testing.T) {
-	repo := newMockRepo()
-	repo.tabs[1] = &models.Tab{
-		ID: 1,
-		Bills: []models.Bill{{
-			ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR",
-			USDExchangeRate: 1.25,
-			Total:           0.80,
-			USDTotal:        1.00,
-			PersonShares: []models.PersonShare{
-				{PersonName: "Alice", Total: 0.80 / 3},
-				{PersonName: "Bob", Total: 0.80 / 3},
-				{PersonName: "Cara", Total: 0.80 / 3},
-			},
-		}},
-	}
-	repo.tabs[1].Members = []models.TabMember{{ID: 1, TabID: 1, DisplayName: "Alice"}, {ID: 2, TabID: 1, DisplayName: "Bob"}, {ID: 3, TabID: 1, DisplayName: "Cara"}}
-	referenceMoneyFixture(t, repo.tabs[1], map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "Cara": 3})
-	settlements, err := grossSettlements(1, repo.tabs[1].Bills, repo.tabs[1].Members)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	totals := map[string]float64{}
-	var sum float64
-	for _, settlement := range settlements {
-		totals[settlement.PersonName] = settlement.Amount
-		sum += settlement.Amount
-	}
-	if sum != 1.00 {
-		t.Fatalf("expected shares to reconcile to frozen USD total 1.00, got %.2f", sum)
-	}
-	if totals["Alice"] != 0.34 || totals["Bob"] != 0.33 || totals["Cara"] != 0.33 {
-		t.Fatalf("expected deterministic largest-remainder allocation, got %#v", totals)
-	}
-}
-
-func TestAllocateUSDShareCents_UsesOrdinalNameTieBreak(t *testing.T) {
-	bill := models.Bill{
-		ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR",
-		USDExchangeRate: 1.25,
-		Total:           0.80,
-		USDTotal:        1.00,
-		PersonShares: []models.PersonShare{
-			{PersonName: "ä", Total: 0.80 / 3},
-			{PersonName: "z", Total: 0.80 / 3},
-			{PersonName: "Ω", Total: 0.80 / 3},
+		{
+			// Only the assigned EUR 8 converts to USD 10.
+			name:  "does_not_scale_partial_assignments_to_full_bill",
+			bills: []models.Bill{frozenEUR(80, 100, models.PersonShare{PersonName: "Alice", Total: 8})},
+			want:  map[string]float64{"Alice": 10},
 		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tab := &models.Tab{ID: 1, Members: append([]models.TabMember(nil), members...), Bills: tc.bills}
+			referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "Cara": 3})
+			settlements, err := grossSettlements(1, tab.Bills, tab.Members)
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			got := map[string]float64{}
+			for _, s := range settlements {
+				got[s.PersonName] = s.Amount
+			}
+			if len(settlements) != len(tc.want) || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("settlements=%#v want=%v", settlements, tc.want)
+			}
+		})
 	}
-
-	amounts, err := billpkg.FrozenUSDShareCents(bill)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if amounts[0] != 33 || amounts[1] != 34 || amounts[2] != 33 {
-		t.Fatalf("expected ordinal tie-break to award z the extra cent, got %#v", amounts)
-	}
+	t.Run("no_bills", func(t *testing.T) {
+		if _, err := grossSettlements(1, []models.Bill{}); err == nil || err.Error() != "tab has no bills" {
+			t.Fatalf("expected tab has no bills, got %v", err)
+		}
+	})
 }
 
-func TestAllocateUSDShareCents_UsesUTF8OrderForSupplementaryNames(t *testing.T) {
-	bill := models.Bill{
-		ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR",
-		USDExchangeRate: 1.25,
-		Total:           0.008,
-		USDTotal:        0.01,
-		PersonShares: []models.PersonShare{
-			{PersonName: "😀", Total: 0.004},
-			{PersonName: "Ａ", Total: 0.004},
-		},
-	}
-
-	amounts, err := billpkg.FrozenUSDShareCents(bill)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if amounts[0] != 0 || amounts[1] != 1 {
-		t.Fatalf("expected UTF-8 order to award fullwidth A the cent, got %#v", amounts)
-	}
-}
-
-func TestFinalizeTab_DoesNotScalePartialAssignmentsToFullBill(t *testing.T) {
-	repo := newMockRepo()
-	repo.tabs[1] = &models.Tab{
-		ID: 1,
-		Bills: []models.Bill{{
-			ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR",
-			USDExchangeRate: 1.25,
-			Total:           80,
-			USDTotal:        100,
-			PersonShares:    []models.PersonShare{{PersonName: "Alice", Total: 8}},
-		}},
-	}
-	repo.tabs[1].Members = []models.TabMember{{ID: 1, TabID: 1, DisplayName: "Alice"}, {ID: 2, TabID: 1, DisplayName: "Bob"}, {ID: 3, TabID: 1, DisplayName: "Cara"}}
-	referenceMoneyFixture(t, repo.tabs[1], map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "Cara": 3})
-	settlements, err := grossSettlements(1, repo.tabs[1].Bills, repo.tabs[1].Members)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if len(settlements) != 1 || settlements[0].Amount != 10 {
-		t.Fatalf("expected only the assigned EUR 8 to convert to USD 10, got %#v", settlements)
+func TestAllocateUSDShareCents(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		total, usd float64
+		shares     []models.PersonShare
+		want       []int64
+	}{
+		// Ordinal byte order awards z the extra cent over ä and Ω.
+		{"uses_ordinal_name_tie_break", 0.80, 1.00, []models.PersonShare{{PersonName: "ä", Total: 0.80 / 3}, {PersonName: "z", Total: 0.80 / 3}, {PersonName: "Ω", Total: 0.80 / 3}}, []int64{33, 34, 33}},
+		// UTF-8 order awards fullwidth A the cent over a supplementary-plane name.
+		{"uses_utf8_order_for_supplementary_names", 0.008, 0.01, []models.PersonShare{{PersonName: "😀", Total: 0.004}, {PersonName: "Ａ", Total: 0.004}}, []int64{0, 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bill := models.Bill{ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR", USDExchangeRate: 1.25, Total: tc.total, USDTotal: tc.usd, PersonShares: tc.shares}
+			amounts, err := billpkg.FrozenUSDShareCents(bill)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(amounts, tc.want) {
+				t.Fatalf("got %#v want %v", amounts, tc.want)
+			}
+		})
 	}
 }
 
@@ -349,24 +261,6 @@ func TestFinalizeTabForwardsAtomicCommandAndError(t *testing.T) {
 	_, err := NewTabService(repo).FinalizeTab(context.Background(), FinalizeCommand{Access: TabAccess{TabID: 7, TabToken: "tab"}})
 	if !errors.Is(err, mutation.Review) || repo.finalizedID != 7 {
 		t.Fatalf("atomic command/error lost: %v", err)
-	}
-}
-
-func TestFinalizeTab_NoBills(t *testing.T) {
-	repo := newMockRepo()
-
-	repo.tabs[1] = &models.Tab{
-		ID:        1,
-		Finalized: false,
-		Bills:     []models.Bill{},
-	}
-
-	_, err := grossSettlements(1, repo.tabs[1].Bills)
-	if err == nil {
-		t.Fatal("expected error for tab with no bills")
-	}
-	if err.Error() != "tab has no bills" {
-		t.Errorf("unexpected error: %v", err)
 	}
 }
 
@@ -530,269 +424,86 @@ func TestGetMembers_Success(t *testing.T) {
 
 // ── ComputeNetBalances Tests ────────────────────────────────────
 
-func TestComputeNetBalances_SingleBill(t *testing.T) {
-	// Alice pays a $100 bill. Bob owes $40, Alice owes $30, Charlie owes $30.
-	tab := &models.Tab{
-		ID: 1,
-		Members: []models.TabMember{
-			{ID: 1, TabID: 1, DisplayName: "Alice"},
-			{ID: 2, TabID: 1, DisplayName: "Bob"},
-		},
-		Bills: []models.Bill{
-			{
-				ID: 1, Total: 100,
-				PaidByMemberID: ptrUint(1),
-				PersonShares: []models.PersonShare{
-					{PersonName: "Alice", Total: 30},
-					{PersonName: "Bob", Total: 40},
-					{PersonName: "Charlie", Total: 30},
-				},
-			},
-		},
-	}
-
-	referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Cara": 3, "Dana": 4})
-	balances, err := ReferenceNetBalances(tab)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Alice paid 100, owes 30 → net +70 (owed 70)
-	// Bob paid 0, owes 40 → net -40 (owes 40)
-	// Charlie paid 0, owes 30 → net -30 (owes 30)
-	// Simplified: Bob→Alice $40, Charlie→Alice $30
-	if len(balances) != 2 {
-		t.Fatalf("expected 2 balances, got %d: %+v", len(balances), balances)
-	}
-
-	balanceMap := make(map[string]float64)
-	for _, b := range balances {
-		balanceMap[b.From.Label+"→"+b.To.Label] = b.Amount
-	}
-
-	if balanceMap["Bob→Alice"] != 40 {
-		t.Errorf("expected Bob→Alice 40, got %f", balanceMap["Bob→Alice"])
-	}
-	if balanceMap["Charlie→Alice"] != 30 {
-		t.Errorf("expected Charlie→Alice 30, got %f", balanceMap["Charlie→Alice"])
-	}
-}
-
-func TestComputeNetBalances_MultipleBills(t *testing.T) {
-	// Alice pays $100 dinner (Bob $40, Alice $30, Charlie $30)
-	// Bob pays $60 drinks (Alice $20, Bob $20, Charlie $20)
-	tab := &models.Tab{
-		ID: 1,
-		Members: []models.TabMember{
-			{ID: 1, TabID: 1, DisplayName: "Alice"},
-			{ID: 2, TabID: 1, DisplayName: "Bob"},
-		},
-		Bills: []models.Bill{
-			{
-				ID: 1, Total: 100,
-				PaidByMemberID: ptrUint(1),
-				PersonShares: []models.PersonShare{
-					{PersonName: "Alice", Total: 30},
-					{PersonName: "Bob", Total: 40},
-					{PersonName: "Charlie", Total: 30},
-				},
-			},
-			{
-				ID: 2, Total: 60,
-				PaidByMemberID: ptrUint(2),
-				PersonShares: []models.PersonShare{
-					{PersonName: "Alice", Total: 20},
-					{PersonName: "Bob", Total: 20},
-					{PersonName: "Charlie", Total: 20},
-				},
-			},
-		},
-	}
-
-	tab.Members = append(tab.Members, models.TabMember{ID: 3, TabID: 1, DisplayName: "Charlie"})
-	referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Charlie": 3, "Cara": 3, "Dana": 4})
-	balances, err := ReferenceNetBalances(tab)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Alice: paid 100, owes 50 → net +50
-	// Bob: paid 60, owes 60 → net 0
-	// Charlie: paid 0, owes 50 → net -50
-	// Simplified: Charlie→Alice $50
-	if len(balances) != 1 {
-		t.Fatalf("expected 1 balance, got %d: %+v", len(balances), balances)
-	}
-	if balances[0].From.Label != "Charlie" || balances[0].To.Label != "Alice" {
-		t.Errorf("expected Charlie→Alice, got %s→%s", balances[0].From.Label, balances[0].To.Label)
-	}
-	if balances[0].Amount != 50 {
-		t.Errorf("expected amount 50, got %f", balances[0].Amount)
-	}
-}
-
-func TestComputeNetBalances_AllEven(t *testing.T) {
-	tab := &models.Tab{
-		ID: 1,
-		Members: []models.TabMember{
-			{ID: 1, TabID: 1, DisplayName: "Alice"},
-		},
-		Bills: []models.Bill{
-			{
-				ID: 1, Total: 50,
-				PaidByMemberID: ptrUint(1),
-				PersonShares: []models.PersonShare{
-					{PersonName: "Alice", Total: 50},
-				},
-			},
-		},
-	}
-
-	referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Charlie": 3, "Cara": 3, "Dana": 4})
-	balances, err := ReferenceNetBalances(tab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(balances) != 0 {
-		t.Errorf("expected 0 balances when even, got %d: %+v", len(balances), balances)
-	}
-}
-
-func TestComputeNetBalances_NoPaidByMember(t *testing.T) {
-	tab := &models.Tab{
-		ID: 1,
-		Bills: []models.Bill{
-			{
-				ID: 1, Total: 100,
-				PaidByMemberID: nil,
-				PersonShares: []models.PersonShare{
-					{PersonName: "Alice", Total: 60},
-					{PersonName: "Bob", Total: 40},
-				},
-			},
-		},
-	}
-
-	referenceMoneyFixture(t, tab, nil)
-	balances, err := ReferenceNetBalances(tab)
-	if !errors.Is(err, billpkg.ErrIdentityReview) || balances != nil {
-		t.Fatal("missing payer must be unavailable, not zero transfers")
-	}
-	repo := newMockRepo()
-	repo.tabs[tab.ID] = tab
-	raw, readErr := NewTabService(repo).GetTab(tab.ID)
-	if readErr != nil || raw.TotalStatus != "available" || raw.TotalAmount != 100 || raw.NetBalanceStatus != "identity_review_required" || raw.ReferenceBalances != nil || len(raw.Bills) != 1 {
-		t.Fatal("unavailable net hid safe raw receipt/total")
-	}
-}
-
-func TestComputeNetBalances_CaseInsensitive(t *testing.T) {
-	tab := &models.Tab{
-		ID: 1,
-		Members: []models.TabMember{
-			{ID: 1, TabID: 1, DisplayName: "Alice"},
-			{ID: 2, TabID: 1, DisplayName: "Bob"},
-		},
-		Bills: []models.Bill{
-			{
-				ID: 1, Total: 100,
-				PaidByMemberID: ptrUint(1),
-				PersonShares: []models.PersonShare{
-					{PersonName: "alice", Total: 30},
-					{PersonName: "bob", Total: 70},
-				},
-			},
-		},
-	}
-
-	referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Charlie": 3, "Cara": 3, "Dana": 4})
-	balances, err := ReferenceNetBalances(tab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(balances) != 1 {
-		t.Fatalf("expected 1 balance, got %d: %+v", len(balances), balances)
-	}
-	if balances[0].From.Label != "Bob" {
-		t.Errorf("expected From='Bob' (capitalized), got '%s'", balances[0].From.Label)
-	}
-	if balances[0].To.Label != "Alice" {
-		t.Errorf("expected To='Alice', got '%s'", balances[0].To.Label)
-	}
-	if balances[0].Amount != 70 {
-		t.Errorf("expected amount 70, got %f", balances[0].Amount)
-	}
-}
-
-func TestComputeNetBalances_ReconcilesFractionalCents(t *testing.T) {
+func TestComputeNetBalances(t *testing.T) {
 	payerID := uint(1)
-	tab := &models.Tab{
-		Members: []models.TabMember{
-			{ID: payerID, DisplayName: "Alice"},
-			{ID: 2, DisplayName: "Bob"},
-			{ID: 3, DisplayName: "Cara"},
-			{ID: 4, DisplayName: "Dana"},
+	// alias binds every spelling used in the original numerical examples to its member.
+	alias := map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Charlie": 3, "Cara": 3, "Dana": 4}
+	frozenEUR := func(total, usd float64, shares ...models.PersonShare) models.Bill {
+		return models.Bill{PaidByMemberID: &payerID, ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR", USDExchangeRate: 1.25, Total: total, USDTotal: usd, PersonShares: shares}
+	}
+	for _, tc := range []struct {
+		name     string
+		members  []models.TabMember
+		bills    []models.Bill
+		bindings map[string]uint
+		want     map[string]float64 // "From→To" labels to amount
+	}{
+		{
+			// Alice pays a $100 bill; Charlie is an unbound bill-local guest.
+			name:     "single_bill",
+			members:  []models.TabMember{{ID: 1, DisplayName: "Alice"}, {ID: 2, DisplayName: "Bob"}},
+			bills:    []models.Bill{{ID: 1, Total: 100, PaidByMemberID: ptrUint(1), PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 30}, {PersonName: "Bob", Total: 40}, {PersonName: "Charlie", Total: 30}}}},
+			bindings: map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Cara": 3, "Dana": 4},
+			want:     map[string]float64{"Bob→Alice": 40, "Charlie→Alice": 30},
 		},
-		Bills: []models.Bill{{
-			PaidByMemberID:     &payerID,
-			ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR",
-			USDExchangeRate: 1.25,
-			Total:           0.80,
-			USDTotal:        1.00,
-			PersonShares: []models.PersonShare{
-				{PersonName: "Bob", Total: 0.80 / 3},
-				{PersonName: "Cara", Total: 0.80 / 3},
-				{PersonName: "Dana", Total: 0.80 / 3},
+		{
+			// Alice pays $100 dinner, Bob pays $60 drinks: Bob nets to zero.
+			name:    "multiple_bills",
+			members: []models.TabMember{{ID: 1, DisplayName: "Alice"}, {ID: 2, DisplayName: "Bob"}, {ID: 3, DisplayName: "Charlie"}},
+			bills: []models.Bill{
+				{ID: 1, Total: 100, PaidByMemberID: ptrUint(1), PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 30}, {PersonName: "Bob", Total: 40}, {PersonName: "Charlie", Total: 30}}},
+				{ID: 2, Total: 60, PaidByMemberID: ptrUint(2), PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 20}, {PersonName: "Bob", Total: 20}, {PersonName: "Charlie", Total: 20}}},
 			},
-		}},
-	}
-
-	referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Charlie": 3, "Cara": 3, "Dana": 4})
-	balances, err := ReferenceNetBalances(tab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sum float64
-	amounts := map[string]float64{}
-	for _, balance := range balances {
-		if balance.To.Label != "Alice" {
-			t.Fatalf("expected Alice to receive each payment, got %#v", balance)
-		}
-		sum += balance.Amount
-		amounts[balance.From.Label] = balance.Amount
-	}
-	if sum != 1.00 {
-		t.Fatalf("expected net balances to reconcile to 1.00, got %.2f", sum)
-	}
-	if amounts["Bob"] != 0.34 || amounts["Cara"] != 0.33 || amounts["Dana"] != 0.33 {
-		t.Fatalf("expected deterministic cent allocation, got %#v", amounts)
-	}
-}
-
-func TestComputeNetBalances_DoesNotScalePartialAssignmentsToFullBill(t *testing.T) {
-	payerID := uint(1)
-	tab := &models.Tab{
-		Members: []models.TabMember{
-			{ID: payerID, DisplayName: "Alice"},
-			{ID: 2, DisplayName: "Bob"},
+			bindings: alias,
+			want:     map[string]float64{"Charlie→Alice": 50},
 		},
-		Bills: []models.Bill{{
-			PaidByMemberID:     &payerID,
-			ExchangeRateSource: "frozen-fixture", ExchangeRateDate: "2026-11-03", CurrencyCode: "EUR",
-			USDExchangeRate: 1.25,
-			Total:           80,
-			USDTotal:        100,
-			PersonShares:    []models.PersonShare{{PersonName: "Bob", Total: 8}},
-		}},
-	}
-
-	referenceMoneyFixture(t, tab, map[string]uint{"Alice": 1, "alice": 1, "Bob": 2, "bob": 2, "Charlie": 3, "Cara": 3, "Dana": 4})
-	balances, err := ReferenceNetBalances(tab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(balances) != 1 || balances[0].From.Label != "Bob" || balances[0].To.Label != "Alice" || balances[0].Amount != 10 {
-		t.Fatalf("expected only the assigned USD 10 to be owed, got %#v", balances)
+		{
+			name:     "all_even",
+			members:  []models.TabMember{{ID: 1, DisplayName: "Alice"}},
+			bills:    []models.Bill{{ID: 1, Total: 50, PaidByMemberID: ptrUint(1), PersonShares: []models.PersonShare{{PersonName: "Alice", Total: 50}}}},
+			bindings: alias,
+			want:     map[string]float64{},
+		},
+		{
+			// Lower-case share labels resolve to the members' capitalized names.
+			name:     "case_insensitive",
+			members:  []models.TabMember{{ID: 1, DisplayName: "Alice"}, {ID: 2, DisplayName: "Bob"}},
+			bills:    []models.Bill{{ID: 1, Total: 100, PaidByMemberID: ptrUint(1), PersonShares: []models.PersonShare{{PersonName: "alice", Total: 30}, {PersonName: "bob", Total: 70}}}},
+			bindings: alias,
+			want:     map[string]float64{"Bob→Alice": 70},
+		},
+		{
+			// Three thirds of EUR 0.80 reconcile to the frozen USD 1.00 with deterministic cents.
+			name:     "reconciles_fractional_cents",
+			members:  []models.TabMember{{ID: 1, DisplayName: "Alice"}, {ID: 2, DisplayName: "Bob"}, {ID: 3, DisplayName: "Cara"}, {ID: 4, DisplayName: "Dana"}},
+			bills:    []models.Bill{frozenEUR(0.80, 1.00, models.PersonShare{PersonName: "Bob", Total: 0.80 / 3}, models.PersonShare{PersonName: "Cara", Total: 0.80 / 3}, models.PersonShare{PersonName: "Dana", Total: 0.80 / 3})},
+			bindings: alias,
+			want:     map[string]float64{"Bob→Alice": 0.34, "Cara→Alice": 0.33, "Dana→Alice": 0.33},
+		},
+		{
+			// Only the assigned USD 10 is owed, never the whole bill.
+			name:     "does_not_scale_partial_assignments_to_full_bill",
+			members:  []models.TabMember{{ID: 1, DisplayName: "Alice"}, {ID: 2, DisplayName: "Bob"}},
+			bills:    []models.Bill{frozenEUR(80, 100, models.PersonShare{PersonName: "Bob", Total: 8})},
+			bindings: alias,
+			want:     map[string]float64{"Bob→Alice": 10},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tab := &models.Tab{ID: 1, Members: tc.members, Bills: tc.bills}
+			referenceMoneyFixture(t, tab, tc.bindings)
+			balances, err := ReferenceNetBalances(tab)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]float64{}
+			for _, b := range balances {
+				got[b.From.Label+"→"+b.To.Label] = b.Amount
+			}
+			if len(balances) != len(tc.want) || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("balances=%+v want=%v", balances, tc.want)
+			}
+		})
 	}
 }
 
@@ -890,7 +601,7 @@ func TestIdentity0003UnboundGuestsAndMissingPayers(t *testing.T) {
 			repo := newMockRepo()
 			repo.tabs[1] = trip
 			raw, err := NewTabService(repo).GetTab(1)
-			if err != nil || raw.NetBalanceStatus != "identity_review_required" || raw.TotalAmount != 10 || len(raw.Bills) != 1 {
+			if err != nil || raw.TotalStatus != "available" || raw.NetBalanceStatus != "identity_review_required" || raw.ReferenceBalances != nil || raw.TotalAmount != 10 || len(raw.Bills) != 1 {
 				t.Fatal("safe authorized raw receipt was lost")
 			}
 		})

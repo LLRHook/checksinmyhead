@@ -5,12 +5,19 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 )
 
-func TestParseResponseText_CleanJSON(t *testing.T) {
-	input := `{
+func TestParseResponseText(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	for _, tc := range []struct {
+		name  string
+		input string
+		want  *ParsedReceipt // nil means the text must be rejected
+	}{
+		{"clean_json", `{
 		"vendor": "Walmart",
 		"items": [
 			{"name": "Milk", "price": 3.99, "quantity": 1},
@@ -19,105 +26,39 @@ func TestParseResponseText_CleanJSON(t *testing.T) {
 		"subtotal": 8.97,
 		"tax": 0.72,
 		"total": 9.69
-	}`
-
-	receipt, err := parseResponseText(input)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if receipt.Vendor != "Walmart" {
-		t.Errorf("vendor = %q, want %q", receipt.Vendor, "Walmart")
-	}
-	if len(receipt.Items) != 2 {
-		t.Fatalf("items count = %d, want 2", len(receipt.Items))
-	}
-	if receipt.Items[0].Name != "Milk" {
-		t.Errorf("items[0].name = %q, want %q", receipt.Items[0].Name, "Milk")
-	}
-	if receipt.Items[0].Price != 3.99 {
-		t.Errorf("items[0].price = %f, want 3.99", receipt.Items[0].Price)
-	}
-	if receipt.Items[1].Quantity != 2 {
-		t.Errorf("items[1].quantity = %d, want 2", receipt.Items[1].Quantity)
-	}
-	if receipt.Subtotal == nil || *receipt.Subtotal != 8.97 {
-		t.Errorf("subtotal = %v, want 8.97", receipt.Subtotal)
-	}
-	if receipt.Tax == nil || *receipt.Tax != 0.72 {
-		t.Errorf("tax = %v, want 0.72", receipt.Tax)
-	}
-	if receipt.Total == nil || *receipt.Total != 9.69 {
-		t.Errorf("total = %v, want 9.69", receipt.Total)
-	}
-	if receipt.Tip != nil {
-		t.Errorf("tip = %v, want nil", receipt.Tip)
-	}
-}
-
-func TestParseResponseText_MarkdownFences(t *testing.T) {
-	input := "```json\n{\"vendor\": \"Target\", \"items\": [{\"name\": \"Socks\", \"price\": 5.99}], \"total\": 6.47}\n```"
-
-	receipt, err := parseResponseText(input)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if receipt.Vendor != "Target" {
-		t.Errorf("vendor = %q, want %q", receipt.Vendor, "Target")
-	}
-	if len(receipt.Items) != 1 {
-		t.Fatalf("items count = %d, want 1", len(receipt.Items))
-	}
-	if receipt.Items[0].Name != "Socks" {
-		t.Errorf("items[0].name = %q, want %q", receipt.Items[0].Name, "Socks")
-	}
-}
-
-func TestParseResponseText_EmptyItems(t *testing.T) {
-	input := `{"vendor": "Unknown", "total": 5.00}`
-
-	receipt, err := parseResponseText(input)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if receipt.Items == nil {
-		t.Fatal("items should be empty slice, not nil")
-	}
-	if len(receipt.Items) != 0 {
-		t.Errorf("items count = %d, want 0", len(receipt.Items))
-	}
-}
-
-func TestParseResponseText_InvalidJSON(t *testing.T) {
-	input := "This is not JSON at all"
-
-	_, err := parseResponseText(input)
-	if err == nil {
-		t.Fatal("expected error for invalid JSON")
-	}
-}
-
-func TestParseResponseText_NegativePrice(t *testing.T) {
-	input := `{
+	}`, &ParsedReceipt{Vendor: "Walmart", Items: []ParsedItem{{Name: "Milk", Price: 3.99, Quantity: 1}, {Name: "Bread", Price: 2.49, Quantity: 2}}, Subtotal: f(8.97), Tax: f(0.72), Total: f(9.69)}},
+		{"markdown_fences", "```json\n{\"vendor\": \"Target\", \"items\": [{\"name\": \"Socks\", \"price\": 5.99}], \"total\": 6.47}\n```",
+			&ParsedReceipt{Vendor: "Target", Items: []ParsedItem{{Name: "Socks", Price: 5.99}}, Total: f(6.47)}},
+		// Absent items decode as an empty slice, never nil.
+		{"empty_items", `{"vendor": "Unknown", "total": 5.00}`, &ParsedReceipt{Vendor: "Unknown", Items: []ParsedItem{}, Total: f(5)}},
+		{"invalid_json", "This is not JSON at all", nil},
+		{"negative_price", `{"items": [{"name": "Coffee", "price": 4.50}, {"name": "Discount", "price": -1.00}], "total": 3.50}`,
+			&ParsedReceipt{Items: []ParsedItem{{Name: "Coffee", Price: 4.5}, {Name: "Discount", Price: -1}}, Total: f(3.5)}},
+		{"restaurant_receipt", `{
+		"vendor": "Olive Garden",
 		"items": [
-			{"name": "Coffee", "price": 4.50},
-			{"name": "Discount", "price": -1.00}
+			{"name": "Chicken Alfredo", "price": 18.99},
+			{"name": "House Salad", "price": 8.49},
+			{"name": "Iced Tea", "price": 3.29}
 		],
-		"total": 3.50
-	}`
-
-	receipt, err := parseResponseText(input)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if len(receipt.Items) != 2 {
-		t.Fatalf("items count = %d, want 2", len(receipt.Items))
-	}
-	if receipt.Items[1].Price != -1.00 {
-		t.Errorf("items[1].price = %f, want -1.00", receipt.Items[1].Price)
+		"subtotal": 30.77,
+		"tax": 2.46,
+		"tip": 6.15,
+		"total": 39.38
+	}`, &ParsedReceipt{Vendor: "Olive Garden", Items: []ParsedItem{{Name: "Chicken Alfredo", Price: 18.99}, {Name: "House Salad", Price: 8.49}, {Name: "Iced Tea", Price: 3.29}}, Subtotal: f(30.77), Tax: f(2.46), Tip: f(6.15), Total: f(39.38)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			receipt, err := parseResponseText(tc.input)
+			if tc.want == nil {
+				if err == nil {
+					t.Fatalf("expected an error, got %+v", receipt)
+				}
+				return
+			}
+			if err != nil || !reflect.DeepEqual(receipt, tc.want) {
+				t.Fatalf("got %+v err=%v want %+v", receipt, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -213,32 +154,5 @@ func TestReceiptOutputSchemaHasExpectedReceiptFields(t *testing.T) {
 		if _, exists := properties[field]; !exists {
 			t.Errorf("schema is missing %q", field)
 		}
-	}
-}
-
-func TestParseResponseText_RestaurantReceipt(t *testing.T) {
-	input := `{
-		"vendor": "Olive Garden",
-		"items": [
-			{"name": "Chicken Alfredo", "price": 18.99},
-			{"name": "House Salad", "price": 8.49},
-			{"name": "Iced Tea", "price": 3.29}
-		],
-		"subtotal": 30.77,
-		"tax": 2.46,
-		"tip": 6.15,
-		"total": 39.38
-	}`
-
-	receipt, err := parseResponseText(input)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if len(receipt.Items) != 3 {
-		t.Fatalf("items count = %d, want 3", len(receipt.Items))
-	}
-	if receipt.Tip == nil || *receipt.Tip != 6.15 {
-		t.Errorf("tip = %v, want 6.15", receipt.Tip)
 	}
 }
