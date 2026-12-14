@@ -19,23 +19,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/settings/widgets/hsv_color_wheel_painter.dart';
-import 'package:checks_frontend/screens/settings/utils/animation_utils.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/utils/color_utils.dart';
 
-/// Bottom sheet color picker with an HSV color wheel.
-///
-/// Layout (top to bottom):
-/// 1. Drag handle
-/// 2. Title: "Custom Color"
-/// 3. Hue ring + SV square (with bouncy entrance animation)
-/// 4. Live preview bar with hex value
-/// 5. Collapsible hex input
-/// 6. Full-width "Apply" button
 class ColorPickerSheet extends StatefulWidget {
-  /// The initial color to display in the picker.
   final Color? initialColor;
 
-  /// Called when the user taps Apply with the selected color.
   final ValueChanged<Color> onColorSelected;
 
   const ColorPickerSheet({
@@ -58,16 +46,13 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
   late TextEditingController _hexController;
   bool _isUpdatingFromWheel = false;
 
-  // Drag state tracking for smooth interaction
   bool _isDraggingRing = false;
   double _lastHapticHue = -1;
 
-  // Entrance animation
   late AnimationController _entranceController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
 
-  // Wheel layout constants
   static const double _wheelSize = 240;
   static const double _ringWidth = 24;
   static const double _svGap = 12; // gap between inner ring and SV square
@@ -80,7 +65,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
   void initState() {
     super.initState();
 
-    // Convert initial color to HSV
     final hsv = widget.initialColor != null
         ? HSVColor.fromColor(widget.initialColor!)
         : HSVColor.fromAHSV(1, 180, 0.8, 0.8);
@@ -90,7 +74,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
 
     _hexController = TextEditingController(text: _currentHexString);
 
-    // Set up entrance animation
     _entranceController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -159,7 +142,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Drag handle
             Center(
               child: ExcludeSemantics(
                 child: Container(
@@ -174,7 +156,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
               ),
             ),
 
-            // Title
             const Padding(
               padding: EdgeInsets.only(bottom: 20),
               child: Text(
@@ -186,7 +167,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
               ),
             ),
 
-            // Color wheel with entrance animation
             FadeTransition(
               opacity: _fadeAnimation,
               child: ScaleTransition(
@@ -197,7 +177,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      // Hue ring (full size, gesture on ring area)
                       GestureDetector(
                         onPanStart: (d) => _onRingStart(d.localPosition),
                         onPanUpdate: (d) => _onRingUpdate(d.localPosition),
@@ -235,7 +214,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
 
             const SizedBox(height: 20),
 
-            // Live preview bar
             AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               height: 48,
@@ -258,7 +236,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
 
             const SizedBox(height: 12),
 
-            // Collapsible hex input toggle
             GestureDetector(
               onTap: () => setState(() => _showHexInput = !_showHexInput),
               child: Padding(
@@ -274,7 +251,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
               ),
             ),
 
-            // Animated hex input field
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeInOut,
@@ -368,7 +344,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
     return angle.clamp(0, 360).toDouble();
   }
 
-  /// Checks if a local position is within the hue ring area (with tolerance).
   bool _isInRing(Offset localPosition) {
     final center = Offset(_wheelSize / 2, _wheelSize / 2);
     final dx = localPosition.dx - center.dx;
@@ -377,7 +352,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
     return distance >= _innerRadius - 10 && distance <= _outerRadius + 10;
   }
 
-  /// Sets the hue from position and optionally fires haptic feedback.
   void _applyHue(Offset localPosition) {
     final newHue = _hueFromPosition(localPosition);
     _isUpdatingFromWheel = true;
@@ -394,13 +368,11 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
     }
   }
 
-  /// Handles tap on the hue ring.
   void _onRingTap(Offset localPosition) {
     if (!_isInRing(localPosition)) return;
     _applyHue(localPosition);
   }
 
-  /// Handles pan start on the hue ring — locks drag if within ring area.
   void _onRingStart(Offset localPosition) {
     if (!_isInRing(localPosition)) return;
     _isDraggingRing = true;
@@ -414,7 +386,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
     _applyHue(localPosition);
   }
 
-  /// Handles pan/tap gestures on the SV square.
   void _onSVPan(Offset localPosition) {
     _isUpdatingFromWheel = true;
     setState(() {
@@ -427,9 +398,6 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
   }
 }
 
-/// Shows the color picker as a modal bottom sheet.
-///
-/// Returns the selected [Color] via the [onColorSelected] callback.
 Future<void> showColorPickerSheet({
   required BuildContext context,
   Color? initialColor,
@@ -448,4 +416,15 @@ Future<void> showColorPickerSheet({
       );
     },
   );
+}
+
+class BouncyEntranceCurve extends Curve {
+  @override
+  double transformInternal(double t) {
+    // easeOutBack: overshoots slightly then settles at 1.0
+    // Maps 0.0 → 0.0 and 1.0 → 1.0 as required by Flutter
+    const s = 1.70158;
+    final p = 1.0 - t;
+    return 1.0 - p * p * ((s + 1) * p - s);
+  }
 }

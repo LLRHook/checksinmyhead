@@ -22,7 +22,6 @@ import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_model.dart';
 
-/// Consolidated data model for bill summary
 class BillSummaryData {
   final List<Person> participants;
   final Map<Person, double> personShares;
@@ -40,7 +39,6 @@ class BillSummaryData {
   final String exchangeRateDate;
   final String exchangeRateSource;
 
-  // Payment method fields
   final List<Map<String, String>> paymentMethods;
 
   BillSummaryData({
@@ -62,42 +60,32 @@ class BillSummaryData {
     this.exchangeRateSource = 'native-usd',
   });
 
-  double get usdTotal => (total * usdExchangeRate * 100).roundToDouble() / 100;
-
-  /// Creates a copy with updated fields
   BillSummaryData copyWith({
-    List<Person>? participants,
-    Map<Person, double>? personShares,
     List<BillItem>? items,
     double? subtotal,
     double? tax,
     double? tipAmount,
     double? total,
-    Person? birthdayPerson,
-    double? tipPercentage,
-    bool? isCustomTipAmount,
     String? billName,
     List<Map<String, String>>? paymentMethods,
-    String? currencyCode,
   }) {
     return BillSummaryData(
-      participants: participants ?? this.participants,
-      personShares: personShares ?? this.personShares,
+      participants: participants,
+      personShares: personShares,
       items: items ?? this.items,
       subtotal: subtotal ?? this.subtotal,
       tax: tax ?? this.tax,
       tipAmount: tipAmount ?? this.tipAmount,
       total: total ?? this.total,
-      birthdayPerson: birthdayPerson ?? this.birthdayPerson,
-      tipPercentage: tipPercentage ?? this.tipPercentage,
-      isCustomTipAmount: isCustomTipAmount ?? this.isCustomTipAmount,
+      birthdayPerson: birthdayPerson,
+      tipPercentage: tipPercentage,
+      isCustomTipAmount: isCustomTipAmount,
       billName: billName ?? this.billName,
       paymentMethods: paymentMethods ?? this.paymentMethods,
-      currencyCode: currencyCode ?? this.currencyCode,
+      currencyCode: currencyCode,
     );
   }
 
-  /// Creates a BillSummaryData from a RecentBillModel
   factory BillSummaryData.fromRecentBill(RecentBillModel bill) {
     final participants = bill.participants;
     final personShares = bill.generatePersonShares();
@@ -132,7 +120,6 @@ class BillSummaryData {
     );
   }
 
-  /// Returns participants sorted by total amount (highest to lowest)
   List<Person> get sortedParticipants {
     final sorted = List<Person>.from(participants);
     sorted.sort((a, b) {

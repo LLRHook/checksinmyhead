@@ -17,6 +17,7 @@
 
 import 'package:checks_frontend/screens/quick_split/item_assignment/dialogs/custom_split_dialog.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
+import 'package:checks_frontend/config/dialogUtils/dialog_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -25,34 +26,25 @@ import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/tab.dart';
 import 'tutorial/tutorial_manager.dart';
 
-// Widgets
 import 'widgets/unassigned_amount_banner.dart';
 import 'widgets/assignment_app_bar.dart';
 import 'widgets/assignment_bottom_bar.dart';
 import 'widgets/item_card.dart'; // Import the enhanced version
 
-// Bill summary screen
 import 'package:checks_frontend/screens/quick_split/bill_summary/bill_summary_screen.dart';
 
-// Provider and utils
 import 'providers/assignment_provider.dart';
 import 'utils/assignment_utils.dart';
 import 'models/assignment_result.dart';
 
-// Screen that allows users to assign bill items to participants
-// Shows a list of items with options to split them among people
 class ItemAssignmentScreen extends StatefulWidget {
-  // List of people sharing the bill
   final List<Person> participants;
-  // List of items on the bill to be assigned
   final List<BillItem> items;
-  // Bill amounts
   final double subtotal;
   final double tax;
   final double tipAmount;
   final double total;
   final double tipPercentage;
-  // Whether tip was entered as a custom amount rather than percentage
   final bool isCustomTipAmount;
   final Person? initialBirthdayPerson;
   final String? scannedVendor;
@@ -81,10 +73,8 @@ class ItemAssignmentScreen extends StatefulWidget {
 
 class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     with SingleTickerProviderStateMixin {
-  // Animation controller for UI elements
   late AnimationController _animationController;
 
-  // Tutorial manager
   late TutorialManager _tutorialManager;
   bool _tutorialManagerInitialized = false;
 
@@ -97,11 +87,9 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
     _animationController.forward();
 
-    // Initialize tutorial manager asynchronously
     _initTutorialManager();
   }
 
-  // Initializes the tutorial manager and triggers UI update when ready
   Future<void> _initTutorialManager() async {
     _tutorialManager = await TutorialManager.create();
     if (mounted) {
@@ -117,7 +105,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
   void dispose() {
     _animationController.dispose();
 
-    // Dispose tutorial manager if initialized
     if (_tutorialManagerInitialized) {
       _tutorialManager.dispose();
     }
@@ -125,104 +112,31 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     super.dispose();
   }
 
-  // Validates assignment completeness and navigates to summary or shows error
   void _checkAssignmentComplete(
     BuildContext context,
     AssignmentProvider provider,
   ) {
-    // Get theme info
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-aware colors for dialog
-    final dialogBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final dialogBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final errorIconBgColor = colorScheme.error.withValues(
-      alpha: brightness == Brightness.dark ? 0.2 : 0.1,
+      alpha: isDark ? 0.2 : 0.1,
     );
 
-    // Check if everything is assigned
     if (provider.unassignedAmount > 0.01) {
-      // Provide haptic feedback for error
-      HapticFeedback.vibrate();
-
-      // Show modern validation error banner
-      showModalBottomSheet(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        isDismissible: true,
+      AppDialogs.showValidationSheet(
+        context,
+        title: 'Items Not Fully Assigned',
+        message:
+            "There's still ${CurrencyFormatter.formatCurrency(provider.unassignedAmount, currencyCode: widget.currencyCode)} unassigned. Please assign all items before continuing.",
         backgroundColor: dialogBgColor,
-        builder: (context) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: errorIconBgColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.error_outline,
-                    color: colorScheme.error,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Items Not Fully Assigned',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  "There's still ${CurrencyFormatter.formatCurrency(provider.unassignedAmount, currencyCode: widget.currencyCode)} unassigned. Please assign all items before continuing.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          HapticFeedback.mediumImpact();
-                        },
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: const Text(
-                          'OK, GOT IT',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+        iconBackgroundColor: errorIconBgColor,
       );
       return;
     }
 
-    // Navigate to summary screen with animation
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder:
@@ -258,14 +172,11 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
   }
 
-  // Convenience method for the continue button
   void _continueToSummary(AssignmentProvider provider) {
-    // Provide haptic feedback for continue button tap
     HapticFeedback.mediumImpact();
     _checkAssignmentComplete(context, provider);
   }
 
-  // Shows dialog for custom splitting of an item
   void _showCustomSplitDialog(
     BillItem item,
     List<Person> preselectedPeople,
@@ -356,44 +267,40 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
   }
 
-  // Bill information panel showing assignment progress
   Widget _buildBillInfoPanel(AssignmentProvider provider) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Calculate how much of the bill has been assigned
     final assignedAmount = widget.subtotal - provider.unassignedAmount;
     final assignedPercentage =
         widget.subtotal > 0
             ? (assignedAmount / widget.subtotal * 100).clamp(0.0, 100.0)
             : 0.0;
 
-    // Theme-aware colors - using transparent background in dark mode for seamless look
-    final panelBgColor =
-        brightness == Brightness.dark ? Colors.transparent : Colors.white;
+    final panelBgColor = isDark ? Colors.transparent : Colors.white;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors
                 .transparent // No shadow in dark mode for seamless look
             : Colors.black.withValues(alpha: .05);
 
     final labelColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .7)
             : Colors.grey.shade600;
 
     final valueColor = colorScheme.onSurface;
 
     final successColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors
                 .green
                 .shade400 // Lighter green for dark mode
             : Colors.green.shade700;
 
     final trackBgColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.grey.shade900.withValues(alpha: .4)
             : Colors.grey.shade200;
 
@@ -412,11 +319,9 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top row with bill info
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Bill amount column
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -449,7 +354,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
                 ],
               ),
 
-              // Assigned amount column
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -491,7 +395,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
           ExcludeSemantics(
             child: Stack(
               children: [
-                // Background track
                 Container(
                   height: 6,
                   decoration: BoxDecoration(
@@ -523,7 +426,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
             ),
           ),
 
-          // Percentage text
           Align(
             alignment: Alignment.centerRight,
             child: Padding(
@@ -550,7 +452,6 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
     );
   }
 
-  // Builds the scrollable list of bill items
   Widget _buildItemsListView(AssignmentProvider provider) {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -558,13 +459,11 @@ class _ItemAssignmentScreenState extends State<ItemAssignmentScreen>
       itemBuilder: (context, index) {
         final item = widget.items[index];
 
-        // Calculate percentage of item assigned
         final assignedPercentage = item.assignments.values.fold(
           0.0,
           (sum, value) => sum + value,
         );
 
-        // Get all people assigned to this item
         final assignedPeople = AssignmentUtils.getAssignedPeopleForItem(item);
 
         return ItemCard(

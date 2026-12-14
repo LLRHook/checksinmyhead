@@ -17,27 +17,7 @@
 
 import 'package:flutter/material.dart';
 
-/// AppInputDecoration - Utility class for consistent text input styling
-///
-/// Provides a factory method to create standardized InputDecoration objects
-/// with theme-aware styling that adapts to light and dark modes.
-///
-/// Purpose:
-///   Creates consistent, theme-aware text field decorations across the app
-///
-/// Inputs:
-///   - context: BuildContext for accessing theme data
-///   - labelText: The label text displayed above the input
-///   - prefixText: Optional text to display at the start of the input
-///   - hintText: Optional placeholder text shown when the field is empty
-///   - prefixIcon: Optional icon to display at the start of the input
-///
-/// Output:
-///   Returns an InputDecoration configured with appropriate styling for the current theme
 class AppInputDecoration {
-  /// Creates a standardized InputDecoration with theme-aware styling
-  ///
-  /// Automatically adapts colors and appearance based on the current theme (light/dark)
   static InputDecoration buildInputDecoration({
     required BuildContext context,
     required String labelText,
@@ -46,22 +26,14 @@ class AppInputDecoration {
     IconData? prefixIcon,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Semi-transparent label color for better contrast while remaining subtle
     final labelColor = colorScheme.onSurface.withValues(alpha: .7);
 
-    // Background fill color - darker in dark mode, light gray in light mode
     final fillColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.grey.shade50;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.grey.shade50;
 
-    // Border color - uses theme outline in dark mode, light gray in light mode
-    final borderColor =
-        brightness == Brightness.dark
-            ? colorScheme.outline
-            : Colors.grey.shade200;
+    final borderColor = isDark ? colorScheme.outline : Colors.grey.shade200;
 
     return InputDecoration(
       labelText: labelText,

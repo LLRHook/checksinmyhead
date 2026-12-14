@@ -24,15 +24,10 @@ import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/services/api_service.dart';
 import 'package:flutter/material.dart';
 
-/// BottomBar - Fixed navigation bar at bottom of bill screens
-///
-/// Displays "Share" and "Done" buttons for completing bill actions.
-/// Uses a consolidated BillSummaryData object for all bill information.
 class BottomBar extends StatelessWidget {
   final VoidCallback onShareTap;
   final Function onDoneTap;
   final BillSummaryData data;
-  final bool lazyMode;
   final AppTab? tab;
 
   const BottomBar({
@@ -40,32 +35,26 @@ class BottomBar extends StatelessWidget {
     required this.onShareTap,
     required this.onDoneTap,
     required this.data,
-    this.lazyMode = false,
     this.tab,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-aware colors
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: 0.2)
             : Colors.black.withValues(alpha: 0.05);
 
-    // In dark mode, use dark text on bright buttons for better contrast
     final buttonTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: 0.9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 
     final outlineButtonColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: 0.8)
             : colorScheme.primary;
 
@@ -82,69 +71,48 @@ class BottomBar extends StatelessWidget {
         ],
       ),
       child: SafeArea(
-        child:
-            lazyMode
-                ? FilledButton.icon(
-                  onPressed: () {
-                    onDoneTap();
-                  },
-                  icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: const Text('Create Link'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorScheme.primary,
-                    foregroundColor: buttonTextColor,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onShareTap,
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: const Text('Share'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: outlineButtonColor,
+                  side: BorderSide(color: outlineButtonColor),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                )
-                : Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onShareTap,
-                        icon: const Icon(Icons.ios_share, size: 18),
-                        label: const Text('Share'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: outlineButtonColor,
-                          side: BorderSide(color: outlineButtonColor),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          onDoneTap();
-                        },
-                        icon: const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text('Done'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: buttonTextColor,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () {
+                  onDoneTap();
+                },
+                icon: const Icon(Icons.check_circle_outline, size: 18),
+                label: const Text('Done'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: buttonTextColor,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Utility class to handle the "Done" button actions
-///
-/// Provides a method to save bill data, show confirmation,
-/// and navigate back to the starting screen.
 class DoneButtonHandler {
   static bool _isSaving = false;
 

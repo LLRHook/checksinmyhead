@@ -47,7 +47,6 @@ class ShareUtils {
     );
   }
 
-  /// Generates formatted text for bill summary with person-based lookups
   static Future<String> generateShareText({
     required List<Person> participants,
     required Map<Person, double> personShares,
@@ -186,17 +185,14 @@ class ShareUtils {
     return text.toString();
   }
 
-  /// Shares the bill summary text using the system share sheet
   static void shareBillSummary({required String summary}) {
     SharePlus.instance.share(
       ShareParams(text: summary, subject: 'Bill Summary'),
     );
-    // Provide tactile feedback to confirm the action
     HapticFeedback.selectionClick();
   }
 }
 
-/// Bottom sheet widget for configuring share options
 class ShareOptionsSheet extends StatefulWidget {
   final ShareOptions initialOptions;
   final Function(ShareOptions) onOptionsChanged;
@@ -209,7 +205,6 @@ class ShareOptionsSheet extends StatefulWidget {
     required this.onShareTap,
   });
 
-  /// Shows this sheet as a modal bottom sheet
   static Future<void> show({
     required BuildContext context,
     required ShareOptions initialOptions,
@@ -241,7 +236,6 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
   @override
   void initState() {
     super.initState();
-    // Create a copy to avoid modifying the original
     _options = ShareOptions(
       showAllItems: widget.initialOptions.showAllItems,
       showPersonItems: widget.initialOptions.showPersonItems,
@@ -252,29 +246,19 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Calculate theme-aware colors for better appearance in both light/dark modes
-    final sheetBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final sheetBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final containerBgColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.grey.shade50;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.grey.shade50;
 
-    final dividerColor =
-        brightness == Brightness.dark
-            ? Colors.grey.shade800
-            : Colors.grey.shade200;
+    final dividerColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
 
     final titleColor = colorScheme.onSurface;
 
-    // Dark text on bright button in dark mode for better contrast
     final buttonTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: 0.9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white;
 
     return Container(
       color: sheetBgColor,
@@ -422,7 +406,6 @@ class _ShareOptionsSheetState extends State<ShareOptionsSheet> {
   }
 }
 
-/// Model class for share customization options
 class ShareOptions {
   bool showAllItems;
   bool showPersonItems;

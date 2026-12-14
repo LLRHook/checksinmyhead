@@ -420,7 +420,6 @@ class AppDatabase extends _$AppDatabase {
 
   static const int maxRecentBills = 30;
 
-  // Stores a new bill in history
   Future<int> saveBill({
     int? billId,
     required List<Person> participants,
@@ -643,14 +642,6 @@ class AppDatabase extends _$AppDatabase {
     )).write(RecentBillsCompanion(billName: Value(newName)));
   }
 
-  Future<RecentBill?> getMostRecentBill() async {
-    final query =
-        select(recentBills)
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
-          ..limit(1);
-    return query.getSingleOrNull();
-  }
-
   Future<void> updateBillShareUrl(int id, String shareUrl) async {
     await (update(recentBills)..where(
       (t) => t.id.equals(id),
@@ -661,15 +652,6 @@ class AppDatabase extends _$AppDatabase {
     final query = select(recentBills)..where((b) => b.id.equals(id));
 
     return query.getSingleOrNull();
-  }
-
-  /// Gets all bills that don't have a share URL yet
-  ///
-  /// These are bills that were saved locally but whose backend upload
-  /// failed (e.g. due to being offline or a timeout).
-  Future<List<RecentBill>> getBillsWithoutShareUrl() async {
-    final query = select(recentBills)..where((b) => b.shareUrl.isNull());
-    return query.get();
   }
 
   Future<List<Tab>> getAllTabs() async {
@@ -762,12 +744,6 @@ class AppDatabase extends _$AppDatabase {
     await (update(peopleGroups)..where(
       (g) => g.id.equals(groupId),
     )).write(PeopleGroupsCompanion(name: Value(newName)));
-  }
-
-  Future<void> updateGroupMembers(int groupId, List<int> personIds) async {
-    await (delete(peopleGroupMembers)
-      ..where((m) => m.groupId.equals(groupId))).go();
-    await _addGroupMembers(groupId, personIds);
   }
 
   Future<void> deleteGroup(int groupId) async {

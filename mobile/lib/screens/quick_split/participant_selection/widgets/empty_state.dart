@@ -17,8 +17,6 @@
 
 import 'package:flutter/material.dart';
 
-/// A visually appealing empty state widget displaying when no participants are added
-/// Features a gradient circle with people icon and instructional text
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key});
 

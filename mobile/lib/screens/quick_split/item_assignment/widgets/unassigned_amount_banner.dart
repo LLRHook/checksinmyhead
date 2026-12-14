@@ -19,29 +19,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-/// UnassignedAmountBanner
-///
-/// A notification banner that displays the amount of money that hasn't been
-/// assigned to participants and provides a call-to-action to split it evenly.
-///
-/// This widget adapts to the current theme (light/dark mode) with appropriate
-/// color adjustments for optimal visibility and consistent styling.
-///
-/// The banner includes:
-/// - Warning icon to draw attention
-/// - Amount not assigned with currency formatting
-/// - Explanatory text encouraging user action
-/// - Visual indicator (hand icon) suggesting the banner is tappable
-///
-/// When tapped, the banner triggers haptic feedback and executes the provided
-/// onSplitEvenly callback.
-///
-/// Inputs:
-/// - unassignedAmount: The dollar amount that hasn't been assigned to participants
-/// - onSplitEvenly: Callback function to execute when banner is tapped
-///
-/// Side effects:
-/// - Triggers medium haptic feedback on tap for better user experience
 class UnassignedAmountBanner extends StatelessWidget {
   final double unassignedAmount;
   final String currencyCode;
@@ -56,33 +33,26 @@ class UnassignedAmountBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for consistent appearance in both light and dark modes
     final backgroundColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFF442700).withValues(
               alpha: .4,
             ) // Dark orange background with opacity for dark mode
             : Colors.orange.shade50; // Light orange background for light mode
 
     final borderColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.orange.shade700.withValues(alpha: .4)
             : Colors.orange.shade200;
 
-    final iconColor =
-        brightness == Brightness.dark
-            ? Colors.orange.shade300
-            : Colors.orange.shade700;
+    final iconColor = isDark ? Colors.orange.shade300 : Colors.orange.shade700;
 
-    final titleColor =
-        brightness == Brightness.dark
-            ? Colors.orange.shade200
-            : Colors.orange.shade900;
+    final titleColor = isDark ? Colors.orange.shade200 : Colors.orange.shade900;
 
     final subtitleColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.orange.shade300.withValues(alpha: .7)
             : Colors.orange.shade800;
 
@@ -108,16 +78,13 @@ class UnassignedAmountBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                // Warning icon to draw attention to the unassigned amount
                 Icon(Icons.warning_amber_rounded, color: iconColor, size: 24),
                 const SizedBox(width: 12),
 
-                // Text content with amount and action suggestion
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Format currency with 2 decimal places for consistency
                       Text(
                         '${CurrencyFormatter.formatCurrency(unassignedAmount, currencyCode: currencyCode)} not assigned',
                         style: TextStyle(

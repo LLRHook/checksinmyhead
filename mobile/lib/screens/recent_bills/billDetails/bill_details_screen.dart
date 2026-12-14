@@ -28,23 +28,7 @@ import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.
 import 'utils/bill_calculations.dart';
 import 'utils/recent_bills_share_utils.dart';
 
-/// BillDetailsScreen
-///
-/// A detailed view screen that displays comprehensive information about a saved bill.
-/// This screen provides a polished UI with animations for viewing bill details,
-/// participant breakdowns, and sharing options.
-///
-/// Features:
-/// - Animated header with bill date and total amount
-/// - Bill summary information (subtotal, tax, tip, etc.)
-/// - Participant breakdown showing who owes what
-/// - Share functionality with customizable sharing options
-/// - Theme-aware styling that adapts to light/dark mode
-///
-/// The screen carefully manages loading states, animations, and preserves
-/// user preferences for sharing options between sessions.
 class BillDetailsScreen extends StatefulWidget {
-  /// The bill model containing all bill data to display
   final RecentBillModel bill;
   final bool showBillTotalsInUSD;
 
@@ -59,7 +43,6 @@ class BillDetailsScreen extends StatefulWidget {
 }
 
 class _BillDetailsScreenState extends State<BillDetailsScreen> {
-  // Local copy of the bill to track updates
   late RecentBillModel _bill;
 
   double get _displayedTotal =>
@@ -71,24 +54,17 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
           ? 'USD'
           : _bill.currencyCode;
 
-  // Track if the bill name was updated
   bool _wasNameUpdated = false;
 
-  // Instance of RecentBillsManager for managing bill data
   final _billsManager = RecentBillsManager();
 
   @override
   void initState() {
     super.initState();
 
-    // Initialize local bill copy
     _bill = widget.bill;
   }
 
-  /// Shows the bottom sheet for editing bill name
-  ///
-  /// This method displays a modal bottom sheet allowing the user to
-  /// edit the bill name and save changes to the database.
   Future<bool> _showBillNameEditSheet(
     String currentName,
     Function(String) onNameUpdated,
@@ -98,12 +74,9 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
       initialName: currentName,
     );
 
-    // Check if name was changed and not empty
     if (newName.isNotEmpty && newName != currentName) {
-      // Provide haptic feedback for successful update
       HapticFeedback.lightImpact();
 
-      // Call the callback to update the name
       onNameUpdated(newName);
       return true;
     }
@@ -117,7 +90,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
     super.dispose();
   }
 
-  /// Shows the enhanced share sheet with link options (if URL exists) and text receipt
   void _promptShareOptions() {
     if (_bill.identityNeedsReview) {
       RecentBillShareUtils.shareBill(_bill);
@@ -133,21 +105,17 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Get theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for consistent appearance in both modes
-    final scaffoldBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50];
+    final scaffoldBgColor = isDark ? colorScheme.surface : Colors.grey[50];
 
     final appBarIconColor = colorScheme.onSurface;
 
     final titleColor = colorScheme.onSurface;
 
-    // Header shadow - more visible in dark mode for better depth perception
     final headerShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .4)
             : colorScheme.primary.withValues(alpha: .2);
 
@@ -160,10 +128,8 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Custom app bar with back button and title
             _buildAppBar(context, appBarIconColor, titleColor, scaffoldBgColor),
 
-            // Main scrollable content area
             Expanded(
               child: ListView(
                 physics:
@@ -199,17 +165,13 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                       padding: EdgeInsets.all(16),
                       child: Text('Recorded history; ownership needs review.'),
                     ),
-                  // Animated premium header with bill date and total
                   _buildPremiumHeader(context, headerShadowColor, (
                     newName,
                   ) async {
-                    // Update bill name in database
                     await _billsManager.updateBillName(_bill.id, newName);
 
-                    // Update local state
                     if (mounted) {
                       setState(() {
-                        // Create a new bill model with updated name
                         _bill = RecentBillModel(
                           id: _bill.id,
                           receiptParticipants: _bill.receiptParticipants,
@@ -246,7 +208,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                     }
                   }),
 
-                  // Main content section with cards
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       16,
@@ -256,7 +217,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                     ), // Extra bottom padding for FAB
                     child: Column(
                       children: [
-                        // Combined Bill Details card with fade-in and slide-up animation
                         TweenAnimationBuilder<double>(
                           tween: Tween<double>(begin: 0.0, end: 1.0),
                           duration: const Duration(milliseconds: 300),
@@ -273,21 +233,16 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                               ),
                             );
                           },
-                          child: CombinedBillDetailsCard(
-                            bill: _bill,
-                            calculations: billCalculations,
-                          ),
+                          child: CombinedBillDetailsCard(bill: _bill),
                         ),
 
                         const SizedBox(height: 16),
 
-                        // Participants card with staggered animation (starts after bill summary)
                         TweenAnimationBuilder<double>(
                           tween: Tween<double>(begin: 0.0, end: 1.0),
                           duration: const Duration(milliseconds: 500),
                           curve: Curves.easeOutCubic,
                           builder: (context, value, child) {
-                            // Delay the start for staggered effect
                             final delayedValue =
                                 (value - 0.3).clamp(0.0, 1.0) * 1.4;
                             return Opacity(
@@ -313,46 +268,35 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
           ],
         ),
       ),
-      // Bottom Action Bar with slide-up animation
       bottomNavigationBar: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0.0, end: 1.0),
         duration: const Duration(milliseconds: 600),
         curve: Curves.easeOutCubic,
         builder: (context, value, child) {
-          // Even more delayed start for staggered sequence
           final delayedValue = (value - 0.3).clamp(0.0, 1.0) * 1.4;
           return Transform.translate(
             offset: Offset(0, 20 * (1 - delayedValue)), // Slide up effect
             child: Opacity(opacity: delayedValue, child: child),
           );
         },
-        // Use a custom bottom bar with share functionality
         child: _buildCustomBottomBar(context),
       ),
     );
   }
 
-  /// Builds the custom bottom bar with share button
-  ///
-  /// This method creates a theme-aware bottom bar that contains
-  /// the share button, which opens the share options sheet.
   Widget _buildCustomBottomBar(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-aware colors for the bottom bar
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
-    // Subtle shadow - less intense in dark mode
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .03);
 
-    // Outline button colors - slightly transparent in dark mode for softer appearance
     final outlineColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .8)
             : colorScheme.primary;
 
@@ -371,7 +315,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
       child: SafeArea(
         child: Row(
           children: [
-            // Share button spanning the full width
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _promptShareOptions, // Opens the options sheet
@@ -393,10 +336,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
     );
   }
 
-  /// Builds the custom app bar with back button and title
-  ///
-  /// This method creates an app bar with animated elements and
-  /// haptic feedback for better user experience.
   Widget _buildAppBar(
     BuildContext context,
     Color iconColor,
@@ -407,7 +346,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
       padding: const EdgeInsets.fromLTRB(4, 8, 8, 0),
       child: Row(
         children: [
-          // Back button with scale animation and haptic feedback
           TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0.0, end: 1.0),
             duration: const Duration(milliseconds: 300),
@@ -426,10 +364,8 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
                   onTap: () {
-                    // Add haptic feedback for better tactile response
                     HapticFeedback.selectionClick();
                     if (mounted) {
-                      // Return whether the bill name was updated
                       Navigator.pop(context, _wasNameUpdated);
                     }
                   },
@@ -447,7 +383,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
           ),
 
           const Spacer(), // Push title to center
-          // Title with fade-in and slide-up animation
           TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0.0, end: 1.0),
             duration: const Duration(milliseconds: 400),
@@ -480,28 +415,22 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
     );
   }
 
-  /// Builds the premium header with gradient background and animations
-  ///
-  /// This method creates an eye-catching header that displays the bill name, date,
-  /// and total amount with various animations for a premium feel.
   Widget _buildPremiumHeader(
     BuildContext context,
     Color shadowColor,
     Function(String) onNameUpdated,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Gradient colors - subtle difference in dark mode for better visibility
     final gradientStartColor = colorScheme.primary;
     final gradientEndColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(
               alpha: 0.9,
             ) // Less contrast in dark mode
             : colorScheme.primary.withValues(alpha: .85);
 
-    // Wrap the header in an animated container with scale and fade effects
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 600),
@@ -516,7 +445,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
         margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         decoration: BoxDecoration(
-          // Diagonal gradient for visual interest
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -536,7 +464,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Bill name and date with shimmer effect
             ShimmerEffect(
               child: Semantics(
                 label:
@@ -549,11 +476,9 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                   },
                   child: Column(
                     children: [
-                      // Combined name and date section
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Name display or prompt
                           Flexible(
                             child: Text(
                               _bill.billName,
@@ -577,7 +502,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                         ],
                       ),
 
-                      // Date display always shown below the name
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Row(
@@ -609,7 +533,6 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
             ),
             const SizedBox(height: 12),
 
-            // Total amount with bounce scale animation for emphasis
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.8, end: 1.0),
               duration: const Duration(milliseconds: 800),
@@ -641,15 +564,7 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
   }
 }
 
-/// ShimmerEffect
-///
-/// A widget that applies a subtle pulsing opacity animation to its child,
-/// creating a premium "shimmer" effect that draws attention.
-///
-/// This effect is used for enhancing UI elements that should stand out,
-/// such as dates, prices, or other important information.
 class ShimmerEffect extends StatefulWidget {
-  /// The widget to which the shimmer effect will be applied
   final Widget child;
 
   const ShimmerEffect({super.key, required this.child});
@@ -660,7 +575,6 @@ class ShimmerEffect extends StatefulWidget {
 
 class _ShimmerEffectState extends State<ShimmerEffect>
     with SingleTickerProviderStateMixin {
-  // Animation controller for the shimmer effect
   late AnimationController _controller;
   late Animation<double> _animation;
 
@@ -668,13 +582,11 @@ class _ShimmerEffectState extends State<ShimmerEffect>
   void initState() {
     super.initState();
 
-    // Create controller with slow pulsing speed (1.5 seconds)
     _controller = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     )..repeat(reverse: true); // Auto-repeat with reverse for smooth pulsing
 
-    // Create animation that subtly changes opacity from 80% to 100%
     _animation = Tween<double>(
       begin: 0.8,
       end: 1.0,
@@ -683,14 +595,12 @@ class _ShimmerEffectState extends State<ShimmerEffect>
 
   @override
   void dispose() {
-    // Properly dispose of the animation controller to prevent memory leaks
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Apply the animated opacity to the child widget
     return AnimatedBuilder(
       animation: _animation,
       builder: (context, child) {
@@ -700,39 +610,30 @@ class _ShimmerEffectState extends State<ShimmerEffect>
   }
 }
 
-/// CombinedBillDetailsCard
-///
-/// A single card that combines bill items and breakdown sections
 class CombinedBillDetailsCard extends StatelessWidget {
   final RecentBillModel bill;
-  final BillCalculations calculations;
 
-  const CombinedBillDetailsCard({
-    super.key,
-    required this.bill,
-    required this.calculations,
-  });
+  const CombinedBillDetailsCard({super.key, required this.bill});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final cardBorderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : Colors.grey.shade200;
 
     final dividerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .2)
             : Colors.grey.shade200;
 
     final tipBadgeBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(alpha: .2)
             : colorScheme.primary.withValues(alpha: .1);
 
@@ -748,7 +649,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Items Section
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
@@ -823,10 +723,8 @@ class CombinedBillDetailsCard extends StatelessWidget {
             ),
           ),
 
-          // Divider between sections
           Divider(height: 1, color: dividerColor),
 
-          // Breakdown Section
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
@@ -862,7 +760,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // Subtotal row
                       _buildDetailRow(
                         context,
                         'Subtotal',
@@ -871,7 +768,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
 
-                      // Tax row
                       _buildDetailRow(
                         context,
                         'Tax',
@@ -879,7 +775,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                         textColor: textColor,
                       ),
 
-                      // Tip row - only shown if tip amount is greater than zero
                       if (bill.tipAmount > 0) ...[
                         const SizedBox(height: 12),
                         Semantics(
@@ -891,7 +786,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                               Text('Tip', style: TextStyle(color: textColor)),
                               Row(
                                 children: [
-                                  // Tip amount in currency format
                                   Text(
                                     CurrencyFormatter.formatCurrency(
                                       bill.tipAmount,
@@ -903,7 +797,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  // Tip percentage badge
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 6,
@@ -980,7 +873,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
     BuildContext context,
     String label,
     double value, {
-    bool isTotal = false,
     Color? textColor,
   }) {
     return Semantics(
@@ -992,8 +884,8 @@ class CombinedBillDetailsCard extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
-              fontSize: isTotal ? 16 : 14,
+              fontWeight: FontWeight.normal,
+              fontSize: 14,
               color: textColor,
             ),
           ),
@@ -1003,8 +895,8 @@ class CombinedBillDetailsCard extends StatelessWidget {
               currencyCode: bill.currencyCode,
             ),
             style: TextStyle(
-              fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
-              fontSize: isTotal ? 18 : 14,
+              fontWeight: FontWeight.w500,
+              fontSize: 14,
               color: textColor,
             ),
           ),
@@ -1014,9 +906,6 @@ class CombinedBillDetailsCard extends StatelessWidget {
   }
 }
 
-/// SortedParticipantsCard
-///
-/// A wrapper around ParticipantsCard that sorts participants by amount owed in descending order
 class SortedParticipantsCard extends StatelessWidget {
   final RecentBillModel bill;
   final BillCalculations calculations;
@@ -1032,10 +921,8 @@ class SortedParticipantsCard extends StatelessWidget {
     if (bill.identityNeedsReview) {
       return RecordedParticipationHistory(bill: bill);
     }
-    // Get pre-calculated person totals from the BillCalculations utility
     final personTotals = calculations.calculatePersonTotals();
 
-    // Check if bill has custom item assignments or uses equal splitting
     final hasRealAssignments = calculations.hasRealAssignments();
     final equalShare = calculations.calculateEqualShare();
 

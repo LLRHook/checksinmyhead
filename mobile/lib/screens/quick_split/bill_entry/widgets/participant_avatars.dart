@@ -19,21 +19,6 @@ import 'package:checks_frontend/screens/quick_split/item_assignment/utils/color_
 import 'package:flutter/material.dart';
 import 'package:checks_frontend/models/person.dart';
 
-/// ParticipantAvatars - Horizontal scrollable display of bill participants
-///
-/// Displays a row of circular avatars with names representing the people
-/// participating in the bill split. Each avatar uses the person's assigned color
-/// and first letter of their name.
-///
-/// Features:
-/// - Horizontally scrollable container for any number of participants
-/// - Color-coded avatars with shadow effects for depth
-/// - Automatically handles name truncation for longer names
-/// - Adapts colors for both light and dark themes
-/// - Uses contrast calculations to ensure text readability on colored backgrounds
-///
-/// Inputs:
-///   - participants: List of Person objects to display
 class ParticipantAvatars extends StatelessWidget {
   final List<Person> participants;
 
@@ -43,19 +28,15 @@ class ParticipantAvatars extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Container background adapts to theme - more opaque in dark mode
     final containerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.surfaceContainerHighest
             : colorScheme.surfaceContainerHighest.withValues(alpha: .3);
 
-    // Name text color - solid in dark mode, variant in light mode
     final nameColor =
-        brightness == Brightness.dark
-            ? colorScheme.onSurface
-            : colorScheme.onSurfaceVariant;
+        isDark ? colorScheme.onSurface : colorScheme.onSurfaceVariant;
 
     return Container(
       height: 80,
@@ -74,7 +55,6 @@ class ParticipantAvatars extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Avatar with shadow for depth
                 Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -94,7 +74,6 @@ class ParticipantAvatars extends StatelessWidget {
                           ? '?'
                           : person.name[0].toUpperCase()),
                       style: TextStyle(
-                        // Using ColorUtils to ensure readable text on any background color
                         color: ColorUtils.getContrastiveTextColor(person.color),
                         fontWeight: FontWeight.bold,
                       ),
@@ -102,7 +81,6 @@ class ParticipantAvatars extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                // Fixed width container for name with ellipsis for overflow
                 SizedBox(
                   width: 45,
                   child: Text(

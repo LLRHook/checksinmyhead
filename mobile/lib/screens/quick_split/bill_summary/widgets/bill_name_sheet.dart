@@ -18,39 +18,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// BillNameSheet - Modal sheet for naming a bill before saving
-///
-/// This sheet provides an interface for naming bills
 class BillNameSheet {
-  /// Shows a bottom sheet for naming a bill
-  ///
-  /// Parameters:
-  /// - context: The build context
-  /// - initialName: Pre-filled name if available
-  ///
-  /// Returns:
-  /// - String: The name entered by the user, or empty string if cancelled
   static Future<String> show({
     required BuildContext context,
     String initialName = '',
   }) async {
-    // Provide medium haptic feedback when sheet appears
     HapticFeedback.mediumImpact();
 
     final controller = TextEditingController(text: initialName);
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-aware colors
     final backgroundColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.white;
 
     final iconColor = colorScheme.primary;
 
     final inputBorderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: 0.5)
             : Colors.grey.shade300;
 
@@ -64,7 +49,6 @@ class BillNameSheet {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
-            // Track if name is valid
             bool isNameValid = controller.text.trim().isNotEmpty;
 
             controller.addListener(() {
@@ -99,7 +83,6 @@ class BillNameSheet {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Drag handle
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.only(top: 12, bottom: 8),
@@ -114,7 +97,6 @@ class BillNameSheet {
                       ),
                     ),
 
-                    // Header
                     Padding(
                       padding: const EdgeInsets.only(top: 12, bottom: 16),
                       child: Row(
@@ -149,7 +131,6 @@ class BillNameSheet {
                       ),
                     ),
 
-                    // Input field
                     TextField(
                       controller: controller,
                       autofocus: true,
@@ -172,7 +153,7 @@ class BillNameSheet {
                         ),
                         filled: true,
                         fillColor:
-                            brightness == Brightness.dark
+                            isDark
                                 ? colorScheme.surfaceContainerHigh
                                 : Colors.grey.shade50,
                         prefixIcon: Icon(
@@ -217,7 +198,6 @@ class BillNameSheet {
                       },
                     ),
 
-                    // Action buttons
                     Padding(
                       padding: const EdgeInsets.only(top: 16, bottom: 24),
                       child: Row(
@@ -237,7 +217,7 @@ class BillNameSheet {
                                 ),
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor:
-                                    brightness == Brightness.dark
+                                    isDark
                                         ? Colors.black.withValues(alpha: 0.9)
                                         : Colors.white,
                                 shape: RoundedRectangleBorder(
@@ -258,7 +238,6 @@ class BillNameSheet {
                       ),
                     ),
 
-                    // Add extra space at bottom for devices with notches
                     SizedBox(height: MediaQuery.of(context).padding.bottom),
                   ],
                 ),

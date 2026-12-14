@@ -20,17 +20,6 @@ import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_fo
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// BillSummarySection - Displays a summary card of the bill's financial details
-///
-/// Shows a cleanly formatted breakdown of the bill including subtotal, tax,
-/// tip (with percentage or custom indication), and total. Uses theme-aware
-/// styling to maintain visual consistency in both light and dark modes.
-///
-/// The component:
-/// - Automatically updates when bill data changes (via Provider)
-/// - Adapts colors and styling based on the current theme
-/// - Formats currency values consistently
-/// - Shows appropriate tip information based on whether percentage or custom tip is used
 class BillSummarySection extends StatelessWidget {
   const BillSummarySection({super.key});
 
@@ -38,20 +27,16 @@ class BillSummarySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final billData = Provider.of<BillData>(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Border color adapts to theme - more visible in dark mode
     final borderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : Colors.grey.shade200;
 
     return Card(
       elevation: 0,
-      color:
-          brightness == Brightness.dark
-              ? colorScheme.surfaceContainerHighest
-              : Colors.white,
+      color: isDark ? colorScheme.surfaceContainerHighest : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor, width: 1),
@@ -60,7 +45,6 @@ class BillSummarySection extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            // Header with title and icon
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -79,7 +63,6 @@ class BillSummarySection extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Bill breakdown rows
             _buildBreakdownRow(
               context,
               'Subtotal',
@@ -94,7 +77,6 @@ class BillSummarySection extends StatelessWidget {
               currencyCode: billData.currencyCode,
             ),
 
-            // Only show tip row if amount is greater than zero
             if (billData.tipAmount > 0) ...[
               const SizedBox(height: 8),
               _buildBreakdownRow(
@@ -107,7 +89,6 @@ class BillSummarySection extends StatelessWidget {
               ),
             ],
 
-            // Total row with visual separator
             const SizedBox(height: 12),
             Divider(
               height: 1,
@@ -129,10 +110,6 @@ class BillSummarySection extends StatelessWidget {
     );
   }
 
-  /// Creates a consistent row layout for each bill component
-  ///
-  /// Displays a label on the left and the monetary value on the right
-  /// with optional formatting for the total row and tip percentage.
   Widget _buildBreakdownRow(
     BuildContext context,
     String label,
@@ -152,7 +129,6 @@ class BillSummarySection extends StatelessWidget {
           '$label: ${CurrencyFormatter.formatCurrency(value, currencyCode: currencyCode)}${showPercentage && tipPercentage != null ? ', ${tipPercentage.toInt()} percent' : ''}',
       child: Row(
         children: [
-          // Label text (left-aligned)
           ExcludeSemantics(
             child: Text(
               label,
@@ -164,10 +140,8 @@ class BillSummarySection extends StatelessWidget {
             ),
           ),
 
-          // Flexible space to push amount to right edge
           const Spacer(),
 
-          // Amount value (right-aligned) with optional percentage
           ExcludeSemantics(
             child: Text(
               '${CurrencyFormatter.formatCurrency(value, currencyCode: currencyCode)}${showPercentage && tipPercentage != null ? ' (${tipPercentage.toInt()}%)' : ''}',
@@ -184,10 +158,6 @@ class BillSummarySection extends StatelessWidget {
     );
   }
 
-  /// Determines appropriate tip label based on tip mode
-  ///
-  /// Returns "Tip (Custom)" for manually entered amounts,
-  /// or just "Tip" for percentage-based amounts
   String _getTipLabel(BillData billData) {
     if (billData.useCustomTipAmount) {
       return 'Tip (Custom)';

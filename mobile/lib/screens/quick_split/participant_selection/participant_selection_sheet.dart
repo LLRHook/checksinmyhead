@@ -20,14 +20,12 @@ import 'package:checks_frontend/screens/settings/services/preferences_service.da
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:checks_frontend/database/database_provider.dart';
 import 'package:checks_frontend/models/person.dart';
 
-// Models and Providers
-import 'models/recent_people_manager.dart';
 import 'models/group_manager.dart';
 import 'providers/participants_provider.dart';
 
-// Widgets
 import 'widgets/add_person_field.dart';
 import 'widgets/recent_people_section.dart';
 import 'widgets/current_participants_section.dart';
@@ -35,8 +33,6 @@ import 'widgets/empty_state.dart';
 import 'widgets/continue_button.dart';
 import 'widgets/groups_section.dart';
 
-/// A bottom sheet allowing users to select or add participants for bill splitting
-/// Provides recent people selection, new person addition, and navigation to bill entry
 class ParticipantSelectionSheet extends StatefulWidget {
   const ParticipantSelectionSheet({super.key});
 
@@ -71,14 +67,12 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     super.dispose();
   }
 
-  /// Loads recently used people from database
   Future<void> _loadRecentPeople() async {
     final recentPeople = await RecentPeopleManager.loadRecentPeople();
     if (!mounted) return;
     setState(() => _recentPeople = recentPeople);
   }
 
-  /// Loads saved and suggested groups from database
   Future<void> _loadGroups() async {
     final saved = await GroupManager.loadSavedGroups();
     final suggested = await GroupManager.loadSuggestedGroups();
@@ -89,7 +83,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     });
   }
 
-  /// Auto-adds the user as a participant if the preference is enabled
   Future<void> _autoAddSelf(ParticipantsProvider provider) async {
     final prefsService = PreferencesService();
     final autoAdd = await prefsService.getAutoAddSelf();
@@ -108,7 +101,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     provider.addPerson(name, color: saved?.color);
   }
 
-  /// Adds all members of a group as participants
   void _onGroupTapped(
     PeopleGroupWithMembers group,
     ParticipantsProvider provider,
@@ -119,37 +111,31 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     setState(() => _selectedTab = 0); // Switch back to Recents
   }
 
-  /// Saves a suggested group with a user-provided name
   Future<void> _onGroupSaved(int groupId, String name) async {
     await GroupManager.saveSuggestedGroup(groupId, name);
     await _loadGroups();
   }
 
-  /// Deletes a group
   Future<void> _onGroupDeleted(int groupId) async {
     await GroupManager.deleteGroup(groupId);
     await _loadGroups();
   }
 
-  /// Renames a group
   Future<void> _onGroupRenamed(int groupId, String newName) async {
     await GroupManager.renameGroup(groupId, newName);
     await _loadGroups();
   }
 
-  /// Creates a new group
   Future<void> _onCreateGroup(String name, List<Person> members) async {
     await GroupManager.createGroup(name, members);
     await _loadGroups();
   }
 
-  /// Persists participants to recents for future use
   Future<void> _saveParticipantsToRecent(List<Person> participants) async {
     await RecentPeopleManager.saveRecentPeople(participants);
     GroupManager.refreshSuggestions(); // fire-and-forget
   }
 
-  /// Handles continuation to bill entry screen if participants are selected
   void _continueToBillEntry(BuildContext context, List<Person> participants) {
     if (participants.isEmpty) {
       _showRequiredParticipantsMessage(context);
@@ -161,7 +147,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     Navigator.pop(context, participants);
   }
 
-  /// Shows error message when attempting to continue without participants
   void _showRequiredParticipantsMessage(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -257,7 +242,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Creates the sheet title and close button header
   Widget _buildSheetHeader(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -278,7 +262,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
               textAlign: TextAlign.center,
             ),
           ),
-          // Close button
           Container(
             width: 32,
             height: 32,
@@ -310,7 +293,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Builds the segmented control toggle between Recents and Groups
   Widget _buildSegmentedControl() {
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -338,7 +320,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Builds a single segment button within the segmented control
   Widget _buildSegmentButton({
     required String label,
     required int index,
@@ -382,7 +363,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Creates the scrollable middle content area
   Widget _buildScrollableContent(BuildContext context) {
     return Expanded(
       child: SingleChildScrollView(
@@ -433,7 +413,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     );
   }
 
-  /// Creates the continue button at the bottom of the sheet
   Widget _buildContinueButton(BuildContext context) {
     return Consumer<ParticipantsProvider>(
       builder:
@@ -445,7 +424,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
   }
 }
 
-/// Shows the participant selection sheet and handles navigation to bill entry
 Future<void> showParticipantSelectionSheet(BuildContext context) async {
   final participants = await showModalBottomSheet<List<Person>>(
     context: context,
@@ -465,5 +443,25 @@ Future<void> showParticipantSelectionSheet(BuildContext context) async {
         builder: (context) => BillEntryScreen(participants: participants),
       ),
     );
+  }
+}
+
+class RecentPeopleManager {
+  static const int _maxRecentPeople = 12;
+
+  static Future<List<Person>> loadRecentPeople() async {
+    try {
+      return await DatabaseProvider.db.getRecentPeople(limit: _maxRecentPeople);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static Future<void> saveRecentPeople(List<Person> currentParticipants) async {
+    try {
+      await DatabaseProvider.db.addPeopleToRecent(currentParticipants);
+    } catch (e) {
+      debugPrint('Error saving recent people: $e');
+    }
   }
 }

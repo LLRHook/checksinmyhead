@@ -19,30 +19,6 @@ import 'package:flutter/material.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/widgets/participant_avatar.dart';
 
-/// ParticipantSelector
-///
-/// A reusable widget that displays a horizontal list of participant avatars with
-/// selection, assignment, and birthday person functionality.
-///
-/// This component allows users to:
-/// 1. Select individual or multiple participants
-/// 2. Toggle birthday status for special pricing calculations
-/// 3. View assignment status in non-multi-select mode
-///
-/// The component adapts its appearance based on the current theme (light/dark mode)
-/// and maintains a consistent height to prevent layout jumps.
-///
-/// Inputs:
-/// - participants: List of all available people to display
-/// - assignedPeople: People who are currently assigned to an item
-/// - selectedPeople: Currently selected people (controlled by parent)
-/// - birthdayPerson: Person marked as having a birthday (for special calculations)
-/// - onPersonTap: Callback when a person avatar is tapped
-/// - onBirthdayToggle: Callback when long-pressing to toggle birthday status
-/// - isMultiSelectMode: Whether multiple selection is enabled
-///
-/// Side effects: None - this is a stateless UI component that triggers
-/// callbacks provided by the parent widget
 class ParticipantSelector extends StatelessWidget {
   final List<Person> participants;
   final List<Person> assignedPeople;
@@ -70,16 +46,13 @@ class ParticipantSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Premium color scheme
     final primaryBlueColor =
-        brightness == Brightness.dark
-            ? const Color(0xFF60A5FA)
-            : const Color(0xFF3B82F6);
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6);
 
     final subtleTextColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: 0.7)
             : colorScheme.onSurface.withValues(alpha: 0.6);
 
@@ -89,7 +62,6 @@ class ParticipantSelector extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header area with fixed height - always present, content conditionally shown
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -105,7 +77,6 @@ class ParticipantSelector extends StatelessWidget {
                       ? Row(
                         key: const ValueKey('multiselect-header'),
                         children: [
-                          // Animated icon
                           TweenAnimationBuilder<double>(
                             duration: const Duration(milliseconds: 300),
                             tween: Tween(begin: 0.0, end: 1.0),
@@ -131,7 +102,6 @@ class ParticipantSelector extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          // Animated counter badge
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 150),
                             transitionBuilder: (
@@ -169,7 +139,6 @@ class ParticipantSelector extends StatelessWidget {
           ),
 
           const SizedBox(height: 2), // Minimal spacing for premium feel
-          // Avatar list with consistent height and premium padding
           Container(
             height: 96, // Slightly reduced height
             padding: const EdgeInsets.only(

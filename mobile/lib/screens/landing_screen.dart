@@ -24,19 +24,6 @@ import 'package:checks_frontend/screens/tabs/tabs_screen.dart';
 import 'quick_split/bill_entry/bill_entry_screen.dart';
 import 'quick_split/participant_selection/participant_selection_sheet.dart';
 
-// Purpose: Serves as the main entry point/home screen for the Billington bill-splitting app.
-// This screen provides navigation to core app features with an animated interface.
-//
-// Features:
-// - Quick Split: Opens participant selection for bill splitting
-// - Tabs: Organize bills by trip or event
-// - Recent Bills: Shows history of previous bill splits
-// - Settings: Access to app configuration options
-//
-// Animations:
-// - Uses fade-in animations for a smooth user experience
-//
-
 class LandingScreen extends StatefulWidget {
   final VoidCallback? onStartupReady;
 
@@ -48,28 +35,23 @@ class LandingScreen extends StatefulWidget {
 
 class _LandingScreenState extends State<LandingScreen>
     with SingleTickerProviderStateMixin {
-  // Animation controller to handle all animations on the landing screen
   late AnimationController _animationController;
 
-  // Animation for fading in the content
   late Animation<double> _fadeInAnimation;
 
   @override
   void initState() {
     super.initState();
 
-    // Initialize animation controller with 700ms duration
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 700),
       vsync: this, // The SingleTickerProviderStateMixin provides vsync
     );
 
-    // Create a fade-in animation that eases out
     _fadeInAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
     );
 
-    // Start the animation immediately when screen loads
     _animationController.forward();
 
     // Silently retry uploading bills missing share URLs
@@ -81,18 +63,15 @@ class _LandingScreenState extends State<LandingScreen>
 
   @override
   void dispose() {
-    // Clean up animation controller to prevent memory leaks
     _animationController.dispose();
     super.dispose();
   }
 
-  /// Opens the bottom sheet for selecting participants in a bill split
   void _showQuickSplitSheet() {
     HapticFeedback.mediumImpact();
     showParticipantSelectionSheet(context);
   }
 
-  /// Opens the lazy split flow without participant setup.
   void _showLazySplitFlow() {
     HapticFeedback.mediumImpact();
     Navigator.push(
@@ -105,7 +84,6 @@ class _LandingScreenState extends State<LandingScreen>
     );
   }
 
-  /// Navigates to the tabs screen
   void _navigateToTabs() {
     HapticFeedback.selectionClick();
     Navigator.push(
@@ -114,7 +92,6 @@ class _LandingScreenState extends State<LandingScreen>
     );
   }
 
-  /// Navigates to the screen showing history of recent bills
   void _navigateToRecentBills() {
     HapticFeedback.selectionClick();
     Navigator.push(
@@ -123,7 +100,6 @@ class _LandingScreenState extends State<LandingScreen>
     );
   }
 
-  /// Navigates to the app settings screen
   void _navigateToSettings() {
     HapticFeedback.selectionClick();
     Navigator.push(
@@ -134,10 +110,8 @@ class _LandingScreenState extends State<LandingScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Get the app's color scheme for consistent styling
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Get screen dimensions to create responsive layout
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
@@ -147,7 +121,6 @@ class _LandingScreenState extends State<LandingScreen>
         elevation: 0,
         automaticallyImplyLeading: false,
         actions: [
-          // Settings button in top-right corner
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
@@ -171,7 +144,6 @@ class _LandingScreenState extends State<LandingScreen>
                   hasScrollBody: false,
                   child: Column(
                     children: [
-                      // Logo — prominent brand moment at top
                       SizedBox(height: size.height * 0.04),
                       Semantics(
                         label: 'Billington app logo',
@@ -185,7 +157,6 @@ class _LandingScreenState extends State<LandingScreen>
 
                       const Spacer(),
 
-                      // Hero: Quick Split button — dramatic primary action
                       ElevatedButton(
                         onPressed: _showQuickSplitSheet,
                         style: ElevatedButton.styleFrom(
@@ -233,7 +204,6 @@ class _LandingScreenState extends State<LandingScreen>
 
                       const SizedBox(height: 20),
 
-                      // Lazy mode shortcut
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton(
@@ -288,7 +258,6 @@ class _LandingScreenState extends State<LandingScreen>
 
                       const SizedBox(height: 16),
 
-                      // Secondary row: Tabs and Recent Bills in glass container
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.08),
@@ -297,7 +266,6 @@ class _LandingScreenState extends State<LandingScreen>
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
-                            // Tabs button
                             Expanded(
                               child: TextButton(
                                 onPressed: _navigateToTabs,
@@ -330,7 +298,6 @@ class _LandingScreenState extends State<LandingScreen>
                               ),
                             ),
 
-                            // Recent Bills button
                             Expanded(
                               child: TextButton(
                                 onPressed: _navigateToRecentBills,

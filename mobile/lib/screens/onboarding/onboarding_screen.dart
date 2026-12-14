@@ -99,7 +99,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               const SizedBox(height: 48),
 
-              // Logo
               Semantics(
                 label: 'Billington app logo',
                 image: true,
@@ -112,7 +111,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               const SizedBox(height: 24),
 
-              // Welcome text
               const Text(
                 'Welcome to Billington',
                 style: TextStyle(
@@ -129,7 +127,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               const SizedBox(height: 40),
 
-              // Step 1: Display name
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.15),
@@ -203,7 +200,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               const SizedBox(height: 16),
 
-              // Step 2: Payment methods
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.15),
@@ -248,7 +244,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ),
 
-                    // Show selected methods as chips
                     if (_selectedPayments.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(
@@ -278,7 +273,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               const SizedBox(height: 32),
 
-              // Get Started CTA
               FilledButton(
                 onPressed: _completeOnboarding,
                 style: FilledButton.styleFrom(

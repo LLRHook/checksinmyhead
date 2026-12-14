@@ -18,28 +18,21 @@
 import 'package:checks_frontend/config/dialogUtils/dialog_utils.dart';
 import 'package:flutter/material.dart';
 
-/// A widget that displays a payment method with edit and delete options
 class PaymentMethodItem extends StatelessWidget {
-  /// The name of the payment method (e.g., "Venmo")
   final String methodName;
 
-  /// The user identifier for this method (e.g., "@username")
   final String identifier;
 
   /// Optional ink supplied by the Settings panel's effective surface.
   /// Other callers retain the existing white text treatment.
   final Color? foregroundColor;
 
-  /// Callback when the edit button is pressed
   final VoidCallback onEdit;
 
-  /// Callback when the delete button is pressed
   final VoidCallback onDelete;
 
-  /// Callback when the item is tapped
   final VoidCallback onTap;
 
-  /// Creates a payment method item
   const PaymentMethodItem({
     super.key,
     required this.methodName,
@@ -72,7 +65,6 @@ class PaymentMethodItem extends StatelessWidget {
           isDestructive: true,
         );
       },
-      // Handle actual deletion when confirmed
       onDismissed: (direction) {
         onDelete();
       },
@@ -103,7 +95,6 @@ class PaymentMethodItem extends StatelessWidget {
     );
   }
 
-  /// Shows the options menu for this payment method
   void _showOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -112,7 +103,6 @@ class PaymentMethodItem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Edit option
               ListTile(
                 leading: const Icon(Icons.edit),
                 title: const Text('Edit'),
@@ -121,7 +111,6 @@ class PaymentMethodItem extends StatelessWidget {
                   onEdit();
                 },
               ),
-              // Delete option
               ListTile(
                 leading: const Icon(Icons.delete, color: Colors.redAccent),
                 title: const Text(

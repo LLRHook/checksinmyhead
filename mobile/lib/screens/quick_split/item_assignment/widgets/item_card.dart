@@ -24,53 +24,27 @@ import 'package:flutter/services.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 
-/// An interactive card widget that displays a bill item and allows users to assign
-/// it to one or more participants in different ways.
-///
-/// This widget provides a rich UI for bill item assignment with features including:
-/// - Visual indication of assignment status (unassigned, partially assigned, fully assigned)
-/// - Single-tap assignment to individual people
-/// - Multi-select mode for assigning to multiple people simultaneously
-/// - Split-evenly functionality for quick fair divisions
-/// - Custom split option for precise percentage assignments
-/// - Special handling for birthday people who are exempt from payment
-/// - Animations and haptic feedback for an engaging user experience
-/// - Adaptive theming for both light and dark modes
-///
-/// The card has both collapsed and expanded states, with the expanded state
-/// revealing participant selection and action buttons.
 class ItemCard extends StatefulWidget {
-  /// The bill item being displayed and assigned
   final BillItem item;
 
-  /// Current percentage of the item that has been assigned (0-100)
   final double assignedPercentage;
 
-  /// List of all available participants in the bill
   final List<Person> participants;
 
-  /// List of people currently assigned to this item
   final List<Person> assignedPeople;
 
-  /// Icon to display for this item
   final IconData universalItemIcon;
 
-  /// Callback when assignments are updated with new percentages
   final Function(BillItem, Map<Person, double>) onAssign;
 
-  /// Callback to split item evenly among specified people
   final Function(BillItem, List<Person>) onSplitEvenly;
 
-  /// Callback to show custom split UI for precise percentage assignment
   final Function(BillItem, List<Person>) onShowCustomSplit;
 
-  /// Person who is celebrating their birthday (exempt from payment)
   final Person? birthdayPerson;
 
-  /// Callback to toggle birthday status for a person
   final Function(Person) onBirthdayToggle;
 
-  /// Function to calculate what percentage of the total bill a person is responsible for
   final double Function(Person) getPersonBillPercentage;
   final String currencyCode;
 
@@ -96,48 +70,32 @@ class ItemCard extends StatefulWidget {
 
 class _ItemCardState extends State<ItemCard>
     with SingleTickerProviderStateMixin {
-  /// Whether the card is in expanded state showing participant selector
   bool _isExpanded = false;
 
-  /// Whether multi-select mode is active for selecting multiple participants
   bool _multiSelectMode = false;
 
-  /// Set of people selected in multi-select mode
   final Set<Person> _selectedPeople = {};
 
-  /// Store original assignments to restore if multi-select is cancelled
   Map<Person, double>? _savedAssignmentsBeforeMultiSelect;
 
-  // Animation controllers and animations
-  /// Controller for all animations
   late AnimationController _animController;
 
-  /// Animation for the expand/collapse effect
   late Animation<double> _expandAnimation;
 
-  /// Animation for rotating the expand/collapse arrow
   late Animation<double> _rotateAnimation;
 
-  /// Animation for fading in the expanded content
   late Animation<double> _fadeAnimation;
 
-  /// Whether to show highlight effect when item is newly assigned
   bool _showHighlight = false;
 
-  // Color constants - theme-aware versions are calculated in build method
-  /// Default slate gray for neutral elements
   static const Color slateGray = Color(0xFF64748B);
 
-  /// Lighter slate gray for secondary text
   static const Color lightSlateGray = Color(0xFF94A3B8);
 
-  /// Primary blue for partially assigned items
   static const Color primaryBlue = Color(0xFF3B82F6);
 
-  /// Success green for fully assigned items
   static const Color successGreen = Color(0xFF10B981);
 
-  /// Warning orange for unassigned items
   static const Color warningOrange = Color(0xFFF59E0B);
 
   /// Assignee avatar geometry: radius 12 plus a 1.5 border per side. Neighbours
@@ -149,19 +107,16 @@ class _ItemCardState extends State<ItemCard>
   @override
   void initState() {
     super.initState();
-    // Initialize animation controller with moderate duration
     _animController = AnimationController(
       duration: const Duration(milliseconds: 350),
       vsync: this,
     );
 
-    // Create expand animation with easing for natural motion
     _expandAnimation = CurvedAnimation(
       parent: _animController,
       curve: Curves.easeOutCubic,
     );
 
-    // Create rotation animation for the dropdown arrow (180 degrees)
     _rotateAnimation = Tween<double>(
       begin: 0.0,
       end: 0.5, // Half a turn (180 degrees)
@@ -169,7 +124,6 @@ class _ItemCardState extends State<ItemCard>
       CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
     );
 
-    // Create fade animation with delay for sequential appearance
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _animController,
@@ -180,31 +134,24 @@ class _ItemCardState extends State<ItemCard>
 
   @override
   void dispose() {
-    // Clean up animation controller to prevent memory leaks
     _animController.dispose();
     super.dispose();
   }
 
-  /// Detect assignment changes to trigger highlight animation
   @override
   void didUpdateWidget(ItemCard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // If assignment changed from unassigned to assigned, show highlight animation
     if (oldWidget.assignedPercentage == 0 && widget.assignedPercentage > 0) {
       _playHighlightAnimation();
     }
   }
 
-  /// Play a brief highlight effect when an item is newly assigned
-  ///
-  /// Creates a momentary glow effect around the card to provide visual feedback
   void _playHighlightAnimation() {
     setState(() {
       _showHighlight = true;
     });
 
-    // Remove highlight after a short delay
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) {
         setState(() {
@@ -214,40 +161,29 @@ class _ItemCardState extends State<ItemCard>
     });
   }
 
-  /// Toggle between expanded and collapsed states with animation
   void _toggleExpand() {
     setState(() {
       _isExpanded = !_isExpanded;
 
-      // Run the appropriate animation based on new state
       if (_isExpanded) {
         _animController.forward();
       } else {
         _animController.reverse();
       }
     });
-    // Provide tactile feedback
     HapticFeedback.selectionClick();
   }
 
-  /// Handle taps on a person in either normal or multi-select mode
-  ///
-  /// In normal mode: Toggle 100% assignment to the person
-  /// In multi-select mode: Add/remove person from selection
   void _handlePersonTap(Person person) {
-    // Skip if this is the birthday person (who doesn't pay)
     if (widget.birthdayPerson == person) return;
 
     if (_multiSelectMode) {
-      // In multi-select mode, toggle selection status
       _togglePersonSelection(person);
     } else {
-      // In normal mode, assign 100% or remove assignment
       _handleSinglePersonAssignment(person);
     }
   }
 
-  /// Add or remove a person from the selection in multi-select mode
   void _togglePersonSelection(Person person) {
     setState(() {
       if (_selectedPeople.contains(person)) {
@@ -256,32 +192,23 @@ class _ItemCardState extends State<ItemCard>
         _selectedPeople.add(person);
       }
     });
-    // Provide tactile feedback
     HapticFeedback.selectionClick();
   }
 
-  /// Handle assignment when a single person is tapped in normal mode
-  ///
-  /// If person is already assigned: Remove their assignment and redistribute
-  /// If person is not assigned: Assign 100% to them
   void _handleSinglePersonAssignment(Person person) {
     final isCurrentlyAssigned = widget.assignedPeople.contains(person);
 
     if (isCurrentlyAssigned) {
-      // Remove this person's assignment
       Map<Person, double> newAssignments = {};
 
-      // Copy current assignments excluding the person to remove
       for (var p in widget.participants) {
         final currentValue = widget.item.assignments[p] ?? 0.0;
         newAssignments[p] = p == person ? 0.0 : currentValue;
       }
 
-      // Find people who are still assigned after removal
       final remainingPeople =
           widget.assignedPeople.where((p) => p != person).toList();
 
-      // If there are still people assigned, redistribute percentages proportionally
       if (remainingPeople.isNotEmpty) {
         double totalRemaining = 0.0;
         for (var p in remainingPeople) {
@@ -289,53 +216,42 @@ class _ItemCardState extends State<ItemCard>
         }
 
         if (totalRemaining > 0) {
-          // Calculate scaling factor to ensure total remains 100%
           double scaleFactor = 100.0 / totalRemaining;
 
-          // Rescale remaining people's percentages
           for (var p in remainingPeople) {
             newAssignments[p] = (newAssignments[p] ?? 0.0) * scaleFactor;
           }
         }
       }
 
-      // Update assignments through callback
       widget.onAssign(widget.item, newAssignments);
       HapticFeedback.mediumImpact();
       _showSuccessToast("Removed ${person.name}");
     } else {
-      // Assign 100% to this person, 0% to everyone else
       Map<Person, double> newAssignments = {};
       for (var p in widget.participants) {
         newAssignments[p] = p == person ? 100.0 : 0.0;
       }
 
-      // Update assignments through callback
       widget.onAssign(widget.item, newAssignments);
 
-      // Provide visual and tactile feedback
       _playHighlightAnimation();
       HapticFeedback.mediumImpact();
       _showSuccessToast("Assigned to ${person.name}");
     }
   }
 
-  /// Activate multi-select mode for selecting multiple participants
-  ///
-  /// Saves current assignments for potential restoration and clears current assignments
   void _enterMultiSelectMode() {
     setState(() {
       _multiSelectMode = true;
       _selectedPeople.clear();
 
-      // Save current assignments before clearing
       _savedAssignmentsBeforeMultiSelect = {};
       for (var person in widget.participants) {
         _savedAssignmentsBeforeMultiSelect![person] =
             widget.item.assignments[person] ?? 0.0;
       }
 
-      // Clear all assignments temporarily
       Map<Person, double> clearAssignments = {};
       for (var p in widget.participants) {
         clearAssignments[p] = 0.0;
@@ -345,9 +261,6 @@ class _ItemCardState extends State<ItemCard>
     HapticFeedback.mediumImpact();
   }
 
-  /// Exit multi-select mode without applying changes
-  ///
-  /// Restores original assignments if no selections were made
   void _cancelMultiSelectMode() {
     _restoreOriginalAssignments();
     setState(() {
@@ -357,31 +270,23 @@ class _ItemCardState extends State<ItemCard>
     HapticFeedback.mediumImpact();
   }
 
-  /// Restore assignments to their state before entering multi-select mode
   void _restoreOriginalAssignments() {
     if (_savedAssignmentsBeforeMultiSelect != null) {
-      // Restore the original assignments through callback
       widget.onAssign(widget.item, _savedAssignmentsBeforeMultiSelect!);
       _savedAssignmentsBeforeMultiSelect = null; // Clear the saved state
     }
   }
 
-  /// Open custom split dialog for precise percentage assignment
-  ///
-  /// Shows error if no people are selected in multi-select mode
   void _showCustomSplitWithSelectedPeople() {
     if (_selectedPeople.isEmpty) {
-      // Show error message if no people are selected
       if (mounted) {
         final brightness = Theme.of(context).brightness;
 
-        // Theme-aware snackbar background
         final snackBarBgColor =
             brightness == Brightness.dark
                 ? Colors.grey.shade800
                 : Colors.grey.shade700;
 
-        // Display floating snackbar with selection instruction
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -404,14 +309,12 @@ class _ItemCardState extends State<ItemCard>
       return;
     }
 
-    // Convert selected people to a list
     final selectedPeopleList = _selectedPeople.toList();
 
     // Store these variables locally before changing state
     final item = widget.item;
     final onShowCustomSplit = widget.onShowCustomSplit;
 
-    // Exit multi-select mode but keep the card expanded
     setState(() {
       _multiSelectMode = false;
       _selectedPeople.clear();
@@ -421,39 +324,28 @@ class _ItemCardState extends State<ItemCard>
     // Using the stored variables to ensure they're not accessed after state change
     onShowCustomSplit(item, selectedPeopleList);
 
-    // Clear saved assignments since we've applied new ones
     _savedAssignmentsBeforeMultiSelect = null;
   }
 
-  /// Split the item evenly among all participants
-  ///
-  /// Assigns the item equally to everyone in the participants list
   void _splitEvenlyAll() {
     widget.onSplitEvenly(widget.item, widget.participants);
     _playHighlightAnimation();
     _showSuccessToast('Split evenly among all');
   }
 
-  /// Display a success toast message at the top of the screen
-  ///
-  /// Shows a temporary notification with the specified message
   void _showSuccessToast(String message) {
-    // Check if the widget is still mounted before showing the toast
     if (!mounted) return;
 
     final scaffold = ScaffoldMessenger.of(context);
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware success color
     final successToastColor =
         brightness == Brightness.dark
             ? const Color(0xFF34D399) // Lighter green for dark mode
             : const Color(0xFF047857); // Dark enough for white text
 
-    // First hide any current SnackBar
     scaffold.hideCurrentSnackBar();
 
-    // Get the top padding value to account for status bar height
     final topPadding = MediaQuery.of(context).padding.top;
 
     scaffold.showSnackBar(
@@ -483,7 +375,6 @@ class _ItemCardState extends State<ItemCard>
         backgroundColor: successToastColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        // Position the toast about 1/6 of the way down from the top of the screen
         margin: EdgeInsets.only(
           top: topPadding + 60, // Move it down further from the top
           left: 16,
@@ -495,22 +386,16 @@ class _ItemCardState extends State<ItemCard>
     );
   }
 
-  /// Calculate a dominant color with enhanced visibility for dark mode
-  ///
-  /// Applies special handling for purple hues which are difficult to see in dark mode
+  /// Purple hues are hard to see in dark mode, so they get extra lightening.
   Color getDominantColorForTheme(
     List<Person> assignedPeople,
     Brightness brightness,
   ) {
-    // Get base color from assigned people
     Color baseColor = ColorUtils.getDominantColor(assignedPeople);
 
-    // For dark mode, lighten colors for better visibility
     if (brightness == Brightness.dark) {
-      // Check if it's a purple or blue-purple color
       bool isPurplish = ColorUtils.isPurplish(baseColor);
 
-      // Apply extra lightening for purplish colors in dark mode
       if (isPurplish) {
         return ColorUtils.getLightenedColor(
           baseColor,
@@ -529,13 +414,10 @@ class _ItemCardState extends State<ItemCard>
 
   @override
   Widget build(BuildContext context) {
-    // Get theme info for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
 
-    // Calculate theme-aware color variables
-    // These adapt all UI elements to current theme brightness
     final Color themeSlateGray =
         brightness == Brightness.dark
             ? Color(0xFFA1A1AA) // Lighter slate for dark mode
@@ -561,7 +443,6 @@ class _ItemCardState extends State<ItemCard>
             ? Color(0xFFFCD34D) // Lighter orange for dark mode
             : warningOrange;
 
-    // Get the dominant color for the card with enhanced dark mode handling
     Color dominantColor = getDominantColorForTheme(
       widget.assignedPeople,
       brightness,
@@ -569,7 +450,6 @@ class _ItemCardState extends State<ItemCard>
     bool isAssigned = widget.assignedPercentage > 0;
     bool isFullyAssigned = widget.assignedPercentage >= 99.5;
 
-    // Background color for card - enhanced for dark mode
     final containerBgColor =
         brightness == Brightness.dark
             ? (isAssigned
@@ -581,7 +461,6 @@ class _ItemCardState extends State<ItemCard>
                 ? ColorUtils.getLightenedColor(dominantColor, 0.92)
                 : Colors.white);
 
-    // Border color for card - more visible in dark mode
     final containerBorderColor =
         brightness == Brightness.dark
             ? (isAssigned
@@ -593,7 +472,6 @@ class _ItemCardState extends State<ItemCard>
                 ? ColorUtils.getLightenedColor(dominantColor, 0.7)
                 : Colors.grey.shade200);
 
-    // Shadow color - subtler in light mode, more pronounced in dark
     final shadowColor =
         brightness == Brightness.dark
             ? (isAssigned
@@ -603,13 +481,11 @@ class _ItemCardState extends State<ItemCard>
                 ? dominantColor.withValues(alpha: .1)
                 : Colors.black.withValues(alpha: .03));
 
-    // Highlight shadow color - uses accentWarm for consistent brand glow
     final highlightShadowColor =
         brightness == Brightness.dark
             ? AppTheme.accentWarm.withValues(alpha: .7)
             : AppTheme.accentWarm.withValues(alpha: .3);
 
-    // Icon background color - brighter in dark mode for visibility
     final iconBgColor =
         brightness == Brightness.dark
             ? (isAssigned
@@ -621,7 +497,6 @@ class _ItemCardState extends State<ItemCard>
                 ? ColorUtils.getLightenedColor(dominantColor, 0.85)
                 : Colors.grey.shade100);
 
-    // Title and price text colors - enhanced for readability
     final titleColor =
         brightness == Brightness.dark
             ? (isAssigned
@@ -642,7 +517,6 @@ class _ItemCardState extends State<ItemCard>
                 : colorScheme.onSurface.withValues(alpha: .7))
             : (isAssigned ? colorScheme.onSurfaceVariant : themeSlateGray);
 
-    // Divider color - more visible in dark mode
     final dividerColor =
         brightness == Brightness.dark
             ? (isAssigned
@@ -671,7 +545,6 @@ class _ItemCardState extends State<ItemCard>
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
-          // Extra glow effect when item is newly assigned
           if (_showHighlight)
             BoxShadow(
               color: highlightShadowColor,
@@ -684,7 +557,6 @@ class _ItemCardState extends State<ItemCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card header - always visible part with item details
           Semantics(
             label:
                 '${widget.item.name}, ${CurrencyFormatter.formatCurrency(widget.item.price, currencyCode: widget.currencyCode)}, ${isFullyAssigned
@@ -702,10 +574,8 @@ class _ItemCardState extends State<ItemCard>
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
                   children: [
-                    // Item icon with assignment status indicator
                     Stack(
                       children: [
-                        // Icon background - adapts to assignment state
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
                           padding: const EdgeInsets.all(10),
@@ -760,7 +630,6 @@ class _ItemCardState extends State<ItemCard>
 
                     const SizedBox(width: 14),
 
-                    // Item name and price
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -787,11 +656,9 @@ class _ItemCardState extends State<ItemCard>
                       ),
                     ),
 
-                    // Assignment status section at right side
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        // Status text badge (Unassigned/Assigned/Percentage)
                         _buildAssignmentStatus(
                           isAssigned,
                           isFullyAssigned,
@@ -805,7 +672,6 @@ class _ItemCardState extends State<ItemCard>
 
                         const SizedBox(height: 4),
 
-                        // Either show assignee avatars or expand indicator
                         if (isAssigned && !_isExpanded)
                           _buildAssigneeAvatars(
                             Color.alphaBlend(
@@ -836,7 +702,6 @@ class _ItemCardState extends State<ItemCard>
             ),
           ),
 
-          // Expandable section with participant selector and action buttons
           SizeTransition(
             sizeFactor: _expandAnimation,
             child: FadeTransition(
@@ -852,11 +717,9 @@ class _ItemCardState extends State<ItemCard>
                     ),
                   ),
 
-                  // Participant selector with action buttons - tighter padding
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Use the participant selector component
                       ParticipantSelector(
                         surfaceColor: Color.alphaBlend(
                           containerBgColor,
@@ -872,7 +735,6 @@ class _ItemCardState extends State<ItemCard>
                         assignments: widget.item.assignments,
                       ),
 
-                      // Action buttons with adjusted spacing and padding
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                         child: _buildActionButtons(dominantColor, brightness),
@@ -956,10 +818,6 @@ class _ItemCardState extends State<ItemCard>
     );
   }
 
-  /// Build the avatar stack showing assigned people
-  ///
-  /// Shows circular avatars with initials, overlapping slightly
-  /// Shows up to 4 people; past that, 3 avatars plus a +N indicator
   Widget _buildAssigneeAvatars(Color surfaceColor) {
     if (widget.assignedPeople.isEmpty) return const SizedBox.shrink();
 
@@ -971,12 +829,10 @@ class _ItemCardState extends State<ItemCard>
             : widget.assignedPeople;
     final slotCount = hasOverflow ? 4 : displayPeople.length;
 
-    // Calculate a fixed width for the container based on number of avatars
-    // Add extra padding to ensure borders aren't cut off in dark mode
+    // Extra padding keeps avatar borders from being cut off in dark mode.
     final containerWidth =
         (slotCount - 1) * _assigneeStep + _assigneeDiameter + 6.0;
 
-    // Theme-aware colors for avatar styling
     final brightness = Theme.of(context).brightness;
     final borderColor =
         brightness == Brightness.dark
@@ -999,10 +855,9 @@ class _ItemCardState extends State<ItemCard>
       child: Stack(
         alignment: Alignment.centerRight,
         children: [
-          // Generate overlapping avatars for each person to display
           for (int i = 0; i < displayPeople.length; i++)
             Positioned(
-              // Add extra padding on right to ensure borders don't get cut off
+              // Extra right padding keeps borders from being cut off.
               right: i * _assigneeStep + 3.0,
               child: Container(
                 decoration: BoxDecoration(
@@ -1043,10 +898,9 @@ class _ItemCardState extends State<ItemCard>
               ),
             ),
 
-          // If there are more than 4 people, show +N indicator
           if (hasOverflow)
             Positioned(
-              // Add extra padding on right to ensure borders don't get cut off
+              // Extra right padding keeps borders from being cut off.
               right: 3 * _assigneeStep + 3.0,
               child: Container(
                 decoration: BoxDecoration(
@@ -1079,14 +933,7 @@ class _ItemCardState extends State<ItemCard>
     );
   }
 
-  /// Build action buttons for the expanded section
-  ///
-  /// Shows different buttons based on the current state:
-  /// - Split Evenly: Always visible
-  /// - Multi-Split/Split It!: Context-dependent based on mode
-  /// - Done/Cancel: For closing the expanded view
   Widget _buildActionButtons(Color dominantColor, Brightness brightness) {
-    // Theme-aware gradient colors for buttons
     final indigoGradient =
         brightness == Brightness.dark
             ? [
@@ -1131,7 +978,6 @@ class _ItemCardState extends State<ItemCard>
               Colors.grey.shade400,
             ];
 
-    // For dominant color gradient, apply extra lightening in dark mode
     Color gradientStart, gradientEnd;
     if (brightness == Brightness.dark) {
       bool isPurplish = ColorUtils.isPurplish(dominantColor);
@@ -1149,7 +995,6 @@ class _ItemCardState extends State<ItemCard>
 
     final dominantGradient = [gradientStart, gradientEnd];
 
-    // Theme-aware colors for the cancel/done button
     final cancelButtonBgColor =
         brightness == Brightness.dark
             ? Colors.grey.shade800
@@ -1160,7 +1005,6 @@ class _ItemCardState extends State<ItemCard>
             ? Colors.grey.shade300
             : Colors.grey.shade700;
 
-    // Button text color - for dark mode, use darker text on bright backgrounds for better contrast
     final buttonTextColor =
         brightness == Brightness.dark
             ? Colors.black.withValues(
@@ -1168,7 +1012,6 @@ class _ItemCardState extends State<ItemCard>
             ) // Dark text for better contrast in dark mode
             : Colors.white;
 
-    // Disabled button text color
     final disabledTextColor =
         brightness == Brightness.dark
             ? Colors
@@ -1176,15 +1019,12 @@ class _ItemCardState extends State<ItemCard>
                 .shade400 // Dimmed text for dark mode
             : Colors.grey.shade600; // Dimmed text for light mode
 
-    // Check if button should be enabled in multi-select mode
     final bool isSplitItEnabled = _selectedPeople.isNotEmpty;
 
     return Column(
       children: [
-        // Main action buttons row with two buttons side by side
         Row(
           children: [
-            // Split evenly button (always present)
             Expanded(
               child: _buildModernButton(
                 label: 'Split Evenly',
@@ -1202,7 +1042,6 @@ class _ItemCardState extends State<ItemCard>
 
             const SizedBox(width: 10),
 
-            // Multi-split/Split It! button (context dependent)
             Expanded(
               child:
                   _multiSelectMode
@@ -1243,7 +1082,6 @@ class _ItemCardState extends State<ItemCard>
           ],
         ),
 
-        // Done/Cancel button at the bottom
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Semantics(
@@ -1254,7 +1092,6 @@ class _ItemCardState extends State<ItemCard>
             button: true,
             child: GestureDetector(
               onTap: () {
-                // If in multi-select mode, cancel it
                 if (_multiSelectMode) {
                   _cancelMultiSelectMode();
                 } else {
@@ -1290,10 +1127,6 @@ class _ItemCardState extends State<ItemCard>
     );
   }
 
-  /// Build a modern-styled gradient button with icon and label
-  ///
-  /// Creates an attractive button with rounded corners, gradient background,
-  /// and slight elevation for a three-dimensional effect
   Widget _buildModernButton({
     required String label,
     required IconData icon,

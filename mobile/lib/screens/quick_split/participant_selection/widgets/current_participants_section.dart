@@ -23,7 +23,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:checks_frontend/models/person.dart';
 
-/// Displays and manages the list of current participants with animated removal effects
 class CurrentParticipantsSection extends StatefulWidget {
   final AnimationController animationController;
 
@@ -39,7 +38,6 @@ class CurrentParticipantsSection extends StatefulWidget {
 
 class _CurrentParticipantsSectionState
     extends State<CurrentParticipantsSection> {
-  /// Shows a confirmation dialog and clears all participants if confirmed
   void _confirmClearAll(BuildContext context, ParticipantsProvider provider) {
     HapticFeedback.mediumImpact();
 
@@ -57,17 +55,14 @@ class _CurrentParticipantsSectionState
     });
   }
 
-  /// Animates the removal of a person before actually removing them from the list
   void _removePerson(int index, BuildContext context, Person person) {
     final provider = Provider.of<ParticipantsProvider>(context, listen: false);
 
-    // Create fade animation and register it with the provider
     final fadeAnimation = widget.animationController.drive(
       Tween<double>(begin: 1.0, end: 0.0),
     );
     provider.registerAnimation(person.clientRef, fadeAnimation);
 
-    // Reset and run the animation, then remove the person when complete
     widget.animationController.reset();
     widget.animationController.forward().then((_) {
       provider.removePerson(index);
@@ -105,7 +100,6 @@ class _CurrentParticipantsSectionState
     );
   }
 
-  /// Creates the section header with title and optional clear button
   Widget _buildSectionHeader(
     BuildContext context,
     Color labelColor,
@@ -143,7 +137,6 @@ class _CurrentParticipantsSectionState
     );
   }
 
-  /// Builds the animated list of participants
   Widget _buildParticipantsList(
     List<Person> participants,
     ParticipantsProvider participantsProvider,
@@ -165,7 +158,6 @@ class _CurrentParticipantsSectionState
     );
   }
 
-  /// Creates an animated list item with slide, fade and size transitions
   Widget _buildAnimatedListItem(
     Person person,
     Animation<double>? animation,
@@ -201,7 +193,6 @@ class _CurrentParticipantsSectionState
   }
 }
 
-/// A themed list item for participants with color-coding and removal option
 class _ParticipantListItem extends StatelessWidget {
   final Person person;
   final VoidCallback onRemove;
@@ -218,12 +209,10 @@ class _ParticipantListItem extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
 
-    // Apply theme-aware styling
     final backgroundOpacity = isDark ? 0.15 : 0.08;
     final borderOpacity = isDark ? 0.3 : 0.2;
     final backgroundColor = person.color.withValues(alpha: backgroundOpacity);
 
-    // Calculate dynamic text color based on theme and person color
     final textColor =
         isDark
             ? ColorUtils.getLightenedColor(
@@ -260,7 +249,6 @@ class _ParticipantListItem extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.w600,
             color: textColor,
-            // Add shadow in dark mode for better visibility
             shadows:
                 isDark
                     ? [

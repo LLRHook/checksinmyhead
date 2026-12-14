@@ -21,8 +21,6 @@ import 'package:checks_frontend/services/receipt_validation.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/models/person.dart';
 
-/// Manages the participant list for bill splitting with animations and deduplication.
-/// Implements ChangeNotifier pattern for reactive UI updates.
 class ParticipantsProvider extends ChangeNotifier {
   final List<Person> _participants = [];
   final Map<String, Animation<double>> _listItemAnimations = {};
@@ -31,14 +29,11 @@ class ParticipantsProvider extends ChangeNotifier {
   late final List<Color> _shuffledColors =
       ColorUtils.getParticipantColors()..shuffle();
 
-  // Simple getters
   String? get validationError => _validationError;
   List<Person> get participants => _participants;
   Map<String, Animation<double>> get listItemAnimations => _listItemAnimations;
   bool get hasParticipants => _participants.isNotEmpty;
 
-  /// Adds a new person with automatic color assignment and duplicate prevention.
-  /// Returns true if the person was added, false if rejected (invalid name or duplicate).
   bool addPerson(String name, {Color? color}) {
     final trimmedName = name.trim();
     if (!_validateName(trimmedName)) return false;
@@ -56,8 +51,6 @@ class ParticipantsProvider extends ChangeNotifier {
     return true;
   }
 
-  /// Adds an existing Person object if not already in the list
-  /// Returns true if person was added, false otherwise
   bool addRecentPerson(Person person) {
     if (!_validateName(person.name)) return false;
 
@@ -87,7 +80,6 @@ class ParticipantsProvider extends ChangeNotifier {
     return true;
   }
 
-  /// Safely removes a person at specified index with haptic feedback
   void removePerson(int index) {
     if (index < 0 || index >= _participants.length) return;
 
@@ -108,7 +100,6 @@ class ParticipantsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resets provider state entirely
   void clearAll() {
     _validationError = null;
     _participants.clear();
@@ -116,14 +107,11 @@ class ParticipantsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tracks animations for smooth list item removal effects
-  /// Animation key is person name for identification
   void registerAnimation(String personName, Animation<double> animation) {
     _listItemAnimations[personName] = animation;
     notifyListeners();
   }
 
-  /// Removes completed animations to prevent memory leaks
   void unregisterAnimation(String personName) {
     _listItemAnimations.remove(personName);
     notifyListeners();

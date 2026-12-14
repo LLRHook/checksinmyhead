@@ -23,18 +23,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-/// TipOptionsSection - Controls for configuring tip amount
-///
-/// Provides two modes for setting the tip:
-/// 1. Percentage-based (with slider and quick selection buttons)
-/// 2. Custom amount (with direct currency input)
-///
-/// Features:
-/// - Animated toggle between percentage and custom modes
-/// - Interactive slider with visual feedback for selecting tip percentage
-/// - Quick-select percentage buttons for common tip values
-/// - Theme-aware styling that adapts to light and dark modes
-/// - Haptic feedback for improved user experience
 class TipOptionsSection extends StatelessWidget {
   const TipOptionsSection({super.key});
 
@@ -42,11 +30,10 @@ class TipOptionsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final billData = Provider.of<BillData>(context);
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Slightly different background color for toggle based on theme
     final toggleBgColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.surfaceContainerHighest
             : colorScheme.surfaceContainerHighest.withValues(alpha: .5);
 
@@ -54,11 +41,9 @@ class TipOptionsSection extends StatelessWidget {
       title: 'Tip Options',
       icon: Icons.volunteer_activism,
       children: [
-        // Align the mode toggle to the right
         Row(
           children: [
             const Spacer(),
-            // Segmented control for switching between percentage and custom modes
             Container(
               height: 36,
               decoration: BoxDecoration(
@@ -92,7 +77,6 @@ class TipOptionsSection extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // Show either custom amount field or percentage controls based on selected mode
         if (billData.useCustomTipAmount)
           TextFormField(
             controller: billData.customTipController,
@@ -114,15 +98,12 @@ class TipOptionsSection extends StatelessWidget {
             ),
           ),
 
-        // Percentage-based tip controls
         if (!billData.useCustomTipAmount) ...[
-          // Interactive slider with current percentage display
           _TipPercentageSlider(
             tipPercentage: billData.tipPercentage,
             color: colorScheme.primary,
             onChanged: (value) {
               billData.setTipPercentage(value);
-              // Provide subtle haptic feedback at 5% intervals
               if (value.toInt() % 5 == 0) {
                 HapticFeedback.selectionClick();
               }
@@ -131,7 +112,6 @@ class TipOptionsSection extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // Quick-select buttons for common percentages
           _QuickTipPercentageButtons(
             tipPercentage: billData.tipPercentage,
             onPercentageSelected: (percentage) {
@@ -147,10 +127,6 @@ class TipOptionsSection extends StatelessWidget {
   }
 }
 
-/// Toggle option button for switching between percentage and custom tip modes
-///
-/// Part of a segmented control that highlights the currently selected mode
-/// and provides a visual transition when switching modes.
 class _ToggleOption extends StatelessWidget {
   final String title;
   final bool isSelected;
@@ -165,17 +141,13 @@ class _ToggleOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Use dark text on bright backgrounds for better contrast in dark mode
     final selectedTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: .9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: .9) : Colors.white;
 
-    // Dimmed text for unselected state
     final unselectedTextColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .7)
             : colorScheme.onSurfaceVariant;
 
@@ -207,10 +179,6 @@ class _ToggleOption extends StatelessWidget {
   }
 }
 
-/// Interactive slider for selecting tip percentage
-///
-/// Displays the current percentage value and provides a customized
-/// slider with theme-appropriate styling for adjusting the value.
 class _TipPercentageSlider extends StatelessWidget {
   final double tipPercentage;
   final Color color;
@@ -224,17 +192,12 @@ class _TipPercentageSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Softer background for the container based on theme
     final containerBgColor =
-        brightness == Brightness.dark
-            ? color.withValues(alpha: .15)
-            : color.withValues(alpha: .1);
+        isDark ? color.withValues(alpha: .15) : color.withValues(alpha: .1);
 
-    // Slightly adjust text color for dark mode
-    final percentageTextColor =
-        brightness == Brightness.dark ? color.withValues(alpha: .9) : color;
+    final percentageTextColor = isDark ? color.withValues(alpha: .9) : color;
 
     return Container(
       height: 50,
@@ -245,7 +208,6 @@ class _TipPercentageSlider extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          // Display current percentage value
           Text(
             '${tipPercentage.toInt()}%',
             style: TextStyle(
@@ -255,13 +217,10 @@ class _TipPercentageSlider extends StatelessWidget {
             ),
           ),
           Expanded(
-            // Customized slider with theme-appropriate styling
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 activeTrackColor: color,
-                inactiveTrackColor: color.withValues(
-                  alpha: brightness == Brightness.dark ? 0.3 : 0.2,
-                ),
+                inactiveTrackColor: color.withValues(alpha: isDark ? 0.3 : 0.2),
                 thumbColor: color,
                 overlayColor: color.withValues(alpha: .2),
                 trackHeight: 4,
@@ -280,7 +239,6 @@ class _TipPercentageSlider extends StatelessWidget {
                 semanticFormatterCallback:
                     (value) => '${value.toInt()} percent tip',
                 onChanged: (value) {
-                  // Round to nearest integer to ensure precise selection
                   onChanged(value.roundToDouble());
                 },
               ),
@@ -292,10 +250,6 @@ class _TipPercentageSlider extends StatelessWidget {
   }
 }
 
-/// Quick-select buttons for common tip percentages
-///
-/// Displays a row of buttons for commonly used tip percentages
-/// with visual highlighting for the currently selected value.
 class _QuickTipPercentageButtons extends StatelessWidget {
   final double tipPercentage;
   final ValueChanged<double> onPercentageSelected;
@@ -308,30 +262,22 @@ class _QuickTipPercentageButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-aware colors for selected and unselected states
     final selectedTextColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: .9)
-            : Colors.white;
+        isDark ? Colors.black.withValues(alpha: .9) : Colors.white;
 
     final unselectedTextColor =
-        brightness == Brightness.dark
-            ? colorScheme.onSurface
-            : colorScheme.onSurface;
+        isDark ? colorScheme.onSurface : colorScheme.onSurface;
 
     final unselectedBgColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : colorScheme.surface;
+        isDark ? colorScheme.surfaceContainerHighest : colorScheme.surface;
 
     final borderColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .3)
             : colorScheme.outline.withValues(alpha: .5);
 
-    // Common tip percentages to display as quick-select options
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -357,16 +303,12 @@ class _QuickTipPercentageButtons extends StatelessWidget {
                       color: isSelected ? colorScheme.primary : borderColor,
                       width: 1.5,
                     ),
-                    // Add subtle elevation shadow only to selected button
                     boxShadow:
                         isSelected
                             ? [
                               BoxShadow(
                                 color: colorScheme.primary.withValues(
-                                  alpha:
-                                      brightness == Brightness.dark
-                                          ? 0.15
-                                          : 0.2,
+                                  alpha: isDark ? 0.15 : 0.2,
                                 ),
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),

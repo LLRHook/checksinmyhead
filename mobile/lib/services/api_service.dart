@@ -189,11 +189,7 @@ class ApiService {
     final response = await _client
         .patch(
           Uri.parse('$baseUrl/api/bills/$billId/shares/$shareId'),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Billington-Identity-Version': '2',
-            'Authorization': 'Bearer $token',
-          },
+          headers: identityHeaders(token),
           body: jsonEncode({'paid': paid}),
         )
         .timeout(_timeout);
@@ -504,7 +500,6 @@ class ApiService {
     int identityVersion,
   ) {
     return items.map((item) {
-      // Map person assignments using person names
       final assignments = <Map<String, dynamic>>[];
 
       item.assignments.forEach((person, percentage) {
@@ -547,13 +542,12 @@ class ApiService {
     String name,
     String description, {
     String? creatorDisplayName,
-    String displayCurrency = 'USD',
   }) async {
     return _withStandardErrors(() async {
       final body = <String, dynamic>{
         'name': name,
         'description': description,
-        'display_currency': displayCurrency,
+        'display_currency': 'USD',
       };
       if (creatorDisplayName != null && creatorDisplayName.isNotEmpty) {
         body['creator_display_name'] = creatorDisplayName;
@@ -594,18 +588,10 @@ class ApiService {
     String currencyCode, {
     String? memberToken,
   }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $accessToken',
-      'X-Billington-Identity-Version': '2',
-    };
-    if (memberToken != null) {
-      headers['X-Member-Token'] = memberToken;
-    }
     final response = await _client
         .patch(
           Uri.parse('$baseUrl/api/tabs/$tabId'),
-          headers: headers,
+          headers: identityHeaders(accessToken, memberToken),
           body: jsonEncode({'display_currency': currencyCode}),
         )
         .timeout(_timeout);
@@ -627,15 +613,7 @@ class ApiService {
     String? memberToken,
   }) async {
     await _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-        'X-Billington-Identity-Version': '2',
-      };
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
-
+      final headers = identityHeaders(accessToken, memberToken);
       if (expectedRevision == null) {
         headers.remove('X-Billington-Identity-Version');
       }
@@ -668,15 +646,10 @@ class ApiService {
     String? memberToken,
   }) async {
     return _withStandardErrors(() async {
-      final headers = identityHeaders(accessToken);
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
-
       final response = await _client
           .post(
             Uri.parse('$baseUrl/api/tabs/$tabId/finalize'),
-            headers: headers,
+            headers: identityHeaders(accessToken, memberToken),
           )
           .timeout(_timeout);
 
@@ -701,14 +674,12 @@ class ApiService {
   /// Header2 history preserves review/unavailable separately from an empty array.
   Future<SettlementHistoryResponse> getSettlementHistory(
     int tabId,
-    String token, {
-    String? memberToken,
-  }) async {
+    String token,
+  ) async {
     final body = await identityRequest(
       'GET',
       '/api/tabs/$tabId/settlements',
       token,
-      memberToken: memberToken,
     );
     final rows = body['settlements'];
     if (rows is! List ||
@@ -738,7 +709,6 @@ class ApiService {
     );
   }
 
-  /// Toggles the paid status of a settlement
   Future<void> updateSettlement(
     int tabId,
     int settlementId,
@@ -747,18 +717,10 @@ class ApiService {
     String? memberToken,
   }) async {
     await _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-        'X-Billington-Identity-Version': '2',
-      };
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
       final response = await _client
           .patch(
             Uri.parse('$baseUrl/api/tabs/$tabId/settlements/$settlementId'),
-            headers: headers,
+            headers: identityHeaders(accessToken, memberToken),
             body: jsonEncode({'paid': paid}),
           )
           .timeout(_timeout);
@@ -771,26 +733,16 @@ class ApiService {
     });
   }
 
-  /// Joins a tab as a new member
   Future<TabJoinResponse> joinTab(
     int tabId,
     String accessToken,
-    String displayName, {
-    String? memberToken,
-  }) async {
+    String displayName,
+  ) async {
     return _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-        'X-Billington-Identity-Version': '2',
-      };
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
       final response = await _client
           .post(
             Uri.parse('$baseUrl/api/tabs/$tabId/join'),
-            headers: headers,
+            headers: identityHeaders(accessToken),
             body: jsonEncode({'display_name': displayName}),
           )
           .timeout(_timeout);
@@ -845,7 +797,6 @@ class ApiService {
     });
   }
 
-  /// Gets members of a tab
   Future<List<TabMemberResponse>> getTabMembers(
     int tabId,
     String accessToken,
@@ -1031,7 +982,6 @@ class ApiService {
     );
   }
 
-  /// Builds the person_shares JSON structure
   List<Map<String, dynamic>> _buildPersonSharesJson(
     Map<Person, double> personShares,
     List<BillItem> items,
@@ -1043,7 +993,6 @@ class ApiService {
     final personSharesList = <Map<String, dynamic>>[];
 
     personShares.forEach((person, totalAmount) {
-      // Calculate this person's share of items
       final personItems = <Map<String, dynamic>>[];
       double subtotalForPerson = 0;
 
@@ -1061,7 +1010,6 @@ class ApiService {
         }
       }
 
-      // Calculate proportional tax and tip
       final denominator = total - tax - tipAmount;
       final proportion =
           denominator > 0 ? subtotalForPerson / denominator : 0.0;
@@ -1083,7 +1031,6 @@ class ApiService {
   }
 }
 
-/// Response object from tab creation
 class TabCreateResponse {
   final int tabId;
   final String accessToken;
@@ -1100,7 +1047,6 @@ class TabCreateResponse {
   });
 }
 
-/// Response object from joining a tab
 class TabJoinResponse {
   final int memberId;
   final String memberToken;
@@ -1115,7 +1061,6 @@ class TabJoinResponse {
   });
 }
 
-/// Response object for tab members
 class TabMemberResponse {
   final int id;
   final String displayName;
@@ -1139,7 +1084,6 @@ class TabMemberResponse {
   }
 }
 
-/// Response object from bill upload
 class BillUploadResponse {
   final int billId;
   final String accessToken;
@@ -1226,7 +1170,6 @@ class BillUploadResponse {
   }
 }
 
-/// Response object for tab settlements
 class SettlementResponse {
   final int id;
   final int tabId;

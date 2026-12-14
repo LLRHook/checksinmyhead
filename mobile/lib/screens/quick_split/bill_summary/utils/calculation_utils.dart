@@ -19,11 +19,6 @@ import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/utils/assignment_utils.dart';
 
-/// CalculationUtils - Utility for calculating individual bill payments
-///
-/// Calculates each person's portion of a bill (subtotal, tax, tip, total)
-/// based on either itemized assignments or proportional shares.
-///
 class CalculationUtils {
   static Map<String, double> calculatePersonAmounts({
     required Person person,
@@ -36,12 +31,10 @@ class CalculationUtils {
     double personSubtotal = 0.0;
 
     if (items.isNotEmpty) {
-      // Itemized approach: Sum costs of items assigned to this person
       for (var item in items) {
         personSubtotal += item.amountForPerson(person);
       }
     } else {
-      // Proportional approach based on person's share
       final personTotal = personShares[person] ?? 0.0;
       final totalWithoutExtras = subtotal;
       final extras = tax + tipAmount;
@@ -54,7 +47,6 @@ class CalculationUtils {
       personSubtotal = proportion * totalWithoutExtras;
     }
 
-    // Calculate tax and tip proportionally to subtotal
     final proportion = subtotal > 0 ? personSubtotal / subtotal : 0.0;
     final personTax = tax * proportion;
     final personTip = tipAmount * proportion;
@@ -81,7 +73,6 @@ class CalculationUtils {
     required double tipAmount,
     required double total,
   }) {
-    // First, calculate raw amounts for each person
     final rawAmounts = <Person, Map<String, double>>{};
     final rawTotals = <Person, double>{};
 
@@ -98,13 +89,11 @@ class CalculationUtils {
       rawTotals[person] = amounts['total']!;
     }
 
-    // Apply largest-remainder correction on the totals
     final correctedTotals = AssignmentUtils.applyLargestRemainder(
       rawTotals,
       total,
     );
 
-    // Merge corrected totals back into per-person maps
     final result = <Person, Map<String, double>>{};
     for (final person in participants) {
       final raw = rawAmounts[person]!;

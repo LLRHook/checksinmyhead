@@ -20,7 +20,6 @@ class ValidationUtils {
   /// Validates a phone number for Zelle and Apple Pay
   /// Returns true if the number is valid, false otherwise
   static bool isValidPhoneNumber(String value) {
-    // Remove any non-digit characters (spaces, dashes, parentheses)
     final digitsOnly = value.replaceAll(RegExp(r'[^\d]'), '');
 
     // US phone numbers should be 10 digits (ignoring country code)
@@ -37,7 +36,6 @@ class ValidationUtils {
   /// Validates an email address
   /// Returns true if the email is valid, false otherwise
   static bool isValidEmail(String value) {
-    // Simple email validation regex
     final emailRegex = RegExp(
       r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
     );
@@ -52,7 +50,6 @@ class ValidationUtils {
       return false;
     }
 
-    // Remove the @ and check if there's at least one character
     final username = value.substring(1);
     return username.isNotEmpty;
   }
@@ -65,7 +62,6 @@ class ValidationUtils {
       return false;
     }
 
-    // Remove the $ and check if there's at least one character
     final cashtag = value.substring(1);
     return cashtag.isNotEmpty;
   }

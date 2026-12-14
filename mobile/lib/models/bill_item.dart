@@ -50,7 +50,6 @@ class BillItem {
     required this.assignments,
   });
 
-  // Get the amount owed by a specific person
   double amountForPerson(Person person) {
     return price * (assignments[person] ?? 0) / 100;
   }

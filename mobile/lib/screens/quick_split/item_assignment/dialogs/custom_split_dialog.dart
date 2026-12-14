@@ -40,17 +40,6 @@ import 'package:flutter/services.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 
-/// Shows a dialog for custom splitting of bill items among participants.
-///
-/// @param context The build context for showing the dialog
-/// @param item The bill item to be split
-/// @param participants All possible participants who can share the bill
-/// @param onAssign Callback function when assignments are confirmed, receives updated item and assignments
-/// @param preselectedPeople Optional list of pre-selected people for the split (defaults to all participants)
-/// @param birthdayPerson Optional special person who gets visual highlighting (e.g., for birthday discounts)
-///
-/// The dialog allows percentage-based allocation of the bill item cost and validates
-/// that the total equals 100% before allowing submission.
 void showCustomSplitDialog({
   required BuildContext context,
   required BillItem item,
@@ -60,23 +49,19 @@ void showCustomSplitDialog({
   Person? birthdayPerson,
   String currencyCode = 'USD',
 }) {
-  // Initialize working assignments map that will track percentage allocations
   Map<Person, double> workingAssignments = {};
 
-  // Determine which participants to show in the dialog - either preselected or all
   List<Person> relevantParticipants =
       preselectedPeople != null && preselectedPeople.isNotEmpty
           ? preselectedPeople
           : participants;
 
-  // Initially distribute the bill evenly among relevant participants
   double evenShare = 100.0 / relevantParticipants.length;
   for (var person in participants) {
     workingAssignments[person] =
         relevantParticipants.contains(person) ? evenShare : 0.0;
   }
 
-  // Initial total should be 100%
   double totalPercentage = 100.0;
 
   showDialog(
@@ -85,16 +70,13 @@ void showCustomSplitDialog({
         (context) => StatefulBuilder(
           // StatefulBuilder allows the dialog to manage its own state
           builder: (context, setStateDialog) {
-            // Get predominant color based on participant colors for theming
             Color dominantColor = ColorUtils.getDominantColor(
               relevantParticipants,
             );
 
-            // Get the current theme information
             final colorScheme = Theme.of(context).colorScheme;
             final brightness = Theme.of(context).brightness;
 
-            // Define theme-aware colors for different UI elements
             final dialogBgColor =
                 brightness == Brightness.dark
                     ? colorScheme.surface
@@ -145,7 +127,6 @@ void showCustomSplitDialog({
                 vertical: 24,
               ),
               child: ConstrainedBox(
-                // Constrain dialog size for better appearance on different screen sizes
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(context).size.height * 0.8,
                   maxWidth: math.min(
@@ -156,7 +137,6 @@ void showCustomSplitDialog({
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Header section: Shows item details and percentage status
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -168,7 +148,6 @@ void showCustomSplitDialog({
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Item name and price display
                           Row(
                             children: [
                               const SizedBox(width: 10),
@@ -211,10 +190,8 @@ void showCustomSplitDialog({
 
                           const SizedBox(height: 12),
 
-                          // Total percentage indicator with status color
                           Row(
                             children: [
-                              // Visual indicator that changes color based on total percentage
                               Semantics(
                                 label:
                                     'Total: ${totalPercentage.toStringAsFixed(0)} percent${(totalPercentage - 100.0).abs() < 0.01 ? ', ready to apply' : ', must equal 100 percent'}',
@@ -264,11 +241,9 @@ void showCustomSplitDialog({
 
                               const Spacer(),
 
-                              // "Even" button to reset to even distribution
                               TextButton(
                                 onPressed: () {
                                   setStateDialog(() {
-                                    // Reset to even distribution among relevant participants
                                     double evenShare =
                                         100.0 / relevantParticipants.length;
                                     for (var person in participants) {
@@ -305,7 +280,6 @@ void showCustomSplitDialog({
                             ],
                           ),
 
-                          // Visual progress bar showing percentage completion
                           Padding(
                             padding: const EdgeInsets.only(top: 10),
                             child: ClipRRect(
@@ -329,7 +303,6 @@ void showCustomSplitDialog({
                       ),
                     ),
 
-                    // Scrollable list of participants with their sliders
                     Flexible(
                       child: ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -337,7 +310,6 @@ void showCustomSplitDialog({
                         itemCount: relevantParticipants.length,
                         itemBuilder: (context, index) {
                           final person = relevantParticipants[index];
-                          // Special color for birthday person
                           final isBirthdayPerson = birthdayPerson == person;
                           final personColor =
                               isBirthdayPerson
@@ -359,9 +331,7 @@ void showCustomSplitDialog({
                             currencyCode: currencyCode,
                             onChanged: (value) {
                               setStateDialog(() {
-                                // Update this person's percentage
                                 workingAssignments[person] = value;
-                                // Recalculate the total
                                 totalPercentage = workingAssignments.values
                                     .fold(0, (sum, value) => sum + value);
                               });
@@ -372,7 +342,6 @@ void showCustomSplitDialog({
                       ),
                     ),
 
-                    // Bottom action buttons
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       decoration: BoxDecoration(
@@ -388,7 +357,6 @@ void showCustomSplitDialog({
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          // Cancel button
                           OutlinedButton(
                             onPressed: () => Navigator.pop(context),
                             style: OutlinedButton.styleFrom(
@@ -407,17 +375,14 @@ void showCustomSplitDialog({
 
                           const SizedBox(width: 12),
 
-                          // Apply button - only enabled when total is 100%
                           Expanded(
                             child: ElevatedButton(
                               onPressed:
                                   (totalPercentage - 100.0).abs() < 0.01
                                       ? () {
-                                        // Close dialog and call the assignment callback
                                         Navigator.pop(context);
                                         onAssign(item, workingAssignments);
 
-                                        // Show success confirmation with theme-aware styling
                                         final successColor =
                                             brightness == Brightness.dark
                                                 ? const Color(
@@ -427,16 +392,13 @@ void showCustomSplitDialog({
                                                   0xFF047857,
                                                 ); // Dark enough for white text
 
-                                        // Account for status bar height when positioning
                                         final topPadding =
                                             MediaQuery.of(context).padding.top;
 
-                                        // Hide any existing SnackBar first
                                         ScaffoldMessenger.of(
                                           context,
                                         ).hideCurrentSnackBar();
 
-                                        // Show success toast
                                         ScaffoldMessenger.of(
                                           context,
                                         ).showSnackBar(
@@ -477,7 +439,6 @@ void showCustomSplitDialog({
                                               borderRadius:
                                                   BorderRadius.circular(12),
                                             ),
-                                            // Position toast at a user-friendly location
                                             margin: EdgeInsets.only(
                                               top:
                                                   topPadding +
@@ -553,18 +514,6 @@ void showCustomSplitDialog({
   );
 }
 
-/// Builds a slider UI for a single person's percentage allocation.
-///
-/// @param person The person this slider controls
-/// @param percentage Current percentage allocation (0-100)
-/// @param price Total price of the item being split
-/// @param personColor Theme color associated with this person
-/// @param isBirthdayPerson Whether this person has birthday status
-/// @param brightness Current theme brightness
-/// @param onChanged Callback when percentage changes
-///
-/// @return A Widget containing the person's details, a slider for adjustment,
-///         increment/decrement buttons, and preset percentage buttons
 Widget _buildPersonSlider({
   required Person person,
   required String occurrenceLabel,
@@ -579,7 +528,6 @@ Widget _buildPersonSlider({
   final isActive = percentage > 0;
   final individualAmount = (price * percentage / 100);
 
-  // Theme-aware colors for UI elements
   final containerBgColor =
       brightness == Brightness.dark
           ? Color(0xFF1E1E1E) // Dark background for dark mode
@@ -642,7 +590,6 @@ Widget _buildPersonSlider({
       color: containerBgColor,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(
-        // Highlight active selections with thicker border
         color:
             isActive ? personColor.withValues(alpha: .3) : inactiveBorderColor,
         width: isActive ? 1.5 : 1,
@@ -651,10 +598,8 @@ Widget _buildPersonSlider({
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Person info section with avatar, name, amount and percentage
         Row(
           children: [
-            // Avatar with first letter or cake icon for birthday
             Container(
               width: 36,
               height: 36,
@@ -689,7 +634,6 @@ Widget _buildPersonSlider({
 
             const SizedBox(width: 10),
 
-            // Person name and their individual amount
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -721,7 +665,6 @@ Widget _buildPersonSlider({
               ),
             ),
 
-            // Current percentage badge
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -743,15 +686,12 @@ Widget _buildPersonSlider({
 
         const SizedBox(height: 12),
 
-        // Interactive adjustment controls
         Row(
           children: [
-            // Decrease button (1% increments)
             IconButton(
               onPressed:
                   percentage > 0
                       ? () {
-                        // Decrement by 1% but don't go below 0
                         onChanged(percentage - 1 < 0 ? 0 : percentage - 1);
                       }
                       : null, // Disabled when already at 0%
@@ -763,7 +703,6 @@ Widget _buildPersonSlider({
               splashRadius: 20,
             ),
 
-            // Percentage slider with custom theme
             Expanded(
               child: SliderTheme(
                 data: SliderThemeData(
@@ -814,12 +753,10 @@ Widget _buildPersonSlider({
               ),
             ),
 
-            // Increase button (1% increments)
             IconButton(
               onPressed:
                   percentage < 100
                       ? () {
-                        // Increment by 1% but don't exceed 100
                         onChanged(percentage + 1 > 100 ? 100 : percentage + 1);
                       }
                       : null, // Disabled when already at 100%
@@ -833,16 +770,13 @@ Widget _buildPersonSlider({
           ],
         ),
 
-        // Quick preset percentage buttons
         const SizedBox(height: 8),
 
-        // Horizontally scrollable preset buttons (0%, 25%, 50%, 75%, 100%)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children:
                 [0, 25, 50, 75, 100].map((presetValue) {
-                  // Highlight the currently selected preset
                   final isSelected = (percentage - presetValue).abs() < 0.1;
 
                   return Padding(
@@ -915,16 +849,7 @@ Widget _buildPersonSlider({
   );
 }
 
-/// Determines the appropriate status color based on total percentage and theme.
-///
-/// @param percentage The current total percentage (0-100)
-/// @param brightness The current theme brightness
-/// @return A Color representing the status:
-///   - Green: Total is exactly 100% (valid)
-///   - Blue: Total is between 0% and 100% (in progress)
-///   - Orange: Total is 0% (warning/empty)
 Color _getStatusColor(double percentage, Brightness brightness) {
-  // Define theme-aware colors for different statuses
   final successGreen =
       brightness == Brightness.dark
           ? const Color(0xFF34D399) // Lighter green for dark mode
@@ -940,7 +865,6 @@ Color _getStatusColor(double percentage, Brightness brightness) {
           ? const Color(0xFFFCD34D) // Lighter orange for dark mode
           : const Color(0xFFF97316); // Original orange for light mode
 
-  // Return color based on percentage
   if ((percentage - 100.0).abs() < 0.01) {
     return successGreen; // Ready to submit
   } else if (percentage > 0) {

@@ -1010,10 +1010,8 @@ class RecentBillsManager extends ChangeNotifier {
 
   Future<void> updateBillName(int id, String newName) async {
     try {
-      // Request update from the database provider
       await _db.updateBillName(id, newName);
 
-      // Refresh the bills list to update listeners
       await getRecentBills();
       notifyListeners();
     } catch (_) {

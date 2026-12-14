@@ -6,6 +6,7 @@ import 'package:checks_frontend/screens/lazy_bill_claim_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/screens/tabs/tab_manager.dart';
+import 'package:checks_frontend/screens/tabs/tab_widgets.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_model.dart';
 import 'package:checks_frontend/screens/recent_bills/billDetails/bill_details_screen.dart';
@@ -270,7 +271,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
   Future<void> _finalizeTab() async {
     if (!_canFinalize || _currentTab.id == null) return;
 
-    // Show settlement preview / confirmation
     final personTotals = _calculatePersonTotals();
     final confirmed = await showFinalizeConfirmSheet(context, personTotals);
 
@@ -656,11 +656,10 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor:
-          brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50],
+      backgroundColor: isDark ? colorScheme.surface : Colors.grey[50],
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -885,7 +884,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildEmptyState() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
@@ -898,7 +897,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: colorScheme.primary.withValues(
-                  alpha: brightness == Brightness.dark ? 0.15 : 0.08,
+                  alpha: isDark ? 0.15 : 0.08,
                 ),
                 shape: BoxShape.circle,
               ),
@@ -976,7 +975,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildTotalCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final total = _calculateTotal();
 
     return Semantics(
@@ -997,9 +996,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.primary.withValues(
-                alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-              ),
+              color: colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.3),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -1023,9 +1020,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               _formatCurrency(total),
               style: TextStyle(
                 color:
-                    brightness == Brightness.dark
-                        ? Colors.black.withValues(alpha: 0.9)
-                        : Colors.white,
+                    isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white,
                 fontSize: 36,
                 fontWeight: FontWeight.bold,
                 letterSpacing: -1,
@@ -1042,7 +1037,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                 '${_tabBills.length} bill${_tabBills.length == 1 ? '' : 's'}',
                 style: TextStyle(
                   color:
-                      brightness == Brightness.dark
+                      isDark
                           ? Colors.black.withValues(alpha: 0.8)
                           : Colors.white,
                   fontSize: 14,
@@ -1058,9 +1053,8 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildMembersCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -1071,7 +1065,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         boxShadow: [
           BoxShadow(
             color:
-                brightness == Brightness.dark
+                isDark
                     ? Colors.black.withValues(alpha: 0.2)
                     : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
@@ -1146,7 +1140,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                         color: colorScheme.onSurface,
                       ),
                       backgroundColor:
-                          brightness == Brightness.dark
+                          isDark
                               ? colorScheme.surfaceContainerHighest
                               : Colors.grey.shade50,
                       side: BorderSide.none,
@@ -1164,9 +1158,8 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildSettlementsCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
     final paidCount = _settlements.where((s) => s.paid).length;
 
     return Container(
@@ -1177,7 +1170,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         boxShadow: [
           BoxShadow(
             color:
-                brightness == Brightness.dark
+                isDark
                     ? Colors.black.withValues(alpha: 0.2)
                     : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
@@ -1352,15 +1345,14 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildPersonTotalsCard() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final personTotals = _calculatePersonTotals();
     final stacked = _useStackedAmounts;
     final sortedEntries =
         personTotals.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
 
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -1370,7 +1362,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         boxShadow: [
           BoxShadow(
             color:
-                brightness == Brightness.dark
+                isDark
                     ? Colors.black.withValues(alpha: 0.2)
                     : Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
@@ -1485,7 +1477,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   List<Widget> _buildBillCards() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final canRemove =
         !_currentTab.isSynced &&
         !_currentTab.isRemote &&
@@ -1514,32 +1506,20 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         key: Key('bill_${bill.id}'),
         direction:
             canRemove ? DismissDirection.endToStart : DismissDirection.none,
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 24),
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.red.shade400, Colors.red.shade600],
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Icon(
-            Icons.remove_circle_outline,
-            color: Colors.white,
-            size: 28,
-          ),
+        background: const RemoveSwipeBackground(
+          margin: EdgeInsets.fromLTRB(20, 0, 20, 12),
         ),
         confirmDismiss: (_) async {
           if (!canRemove) return false;
           HapticFeedback.mediumImpact();
 
-          final confirmed = await showModalBottomSheet<bool>(
-            context: context,
-            backgroundColor: Colors.transparent,
-            isScrollControlled: true,
-            useSafeArea: true,
-            builder: (context) => _RemoveBillSheet(billName: bill.billName),
+          final confirmed = await confirmRemoval(
+            context,
+            accent: Colors.orange,
+            title: 'Remove from this local tab?',
+            message:
+                'Remove "${bill.billName}" from this local tab\'s list? The saved receipt stays in your history. Shared online content and other people\'s access are not deleted.',
+            confirmLabel: 'Remove from local tab',
           );
 
           if (confirmed == true && mounted) await _removeBill(bill.id);
@@ -1549,15 +1529,12 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         child: Container(
           margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           decoration: BoxDecoration(
-            color:
-                brightness == Brightness.dark
-                    ? colorScheme.surface
-                    : Colors.white,
+            color: isDark ? colorScheme.surface : Colors.white,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
                 color:
-                    brightness == Brightness.dark
+                    isDark
                         ? Colors.black.withValues(alpha: 0.2)
                         : Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
@@ -1659,88 +1636,35 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Widget _buildFAB() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Show finalize button when ready
     if (_canFinalize) {
-      return Container(
-        height: 56,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.green.withValues(
-                alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-              ),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: FloatingActionButton.extended(
-          onPressed: _isFinalizing ? null : _finalizeTab,
-          elevation: 0,
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
-          icon:
-              _isFinalizing
-                  ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                  : const Icon(Icons.check_circle_outline, size: 22),
-          label: Text(
-            _isFinalizing ? 'Finalizing...' : 'Finalize',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-        ),
+      return TabActionButton(
+        color: Colors.green,
+        foregroundColor: Colors.white,
+        icon:
+            _isFinalizing
+                ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+                : const Icon(Icons.check_circle_outline, size: 22),
+        label: _isFinalizing ? 'Finalizing...' : 'Finalize',
+        onPressed: _isFinalizing ? null : _finalizeTab,
       );
     }
 
-    return Container(
-      height: 56,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.primary.withValues(
-              alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-            ),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: FloatingActionButton.extended(
-        onPressed: _addReceiptToTab,
-        elevation: 0,
-        backgroundColor: colorScheme.primary,
-        foregroundColor:
-            brightness == Brightness.dark
-                ? Colors.black.withValues(alpha: 0.9)
-                : Colors.white,
-        icon: const Icon(Icons.add, size: 22),
-        label: const Text(
-          'Add Receipt',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
+    return TabActionButton(
+      color: colorScheme.primary,
+      foregroundColor:
+          isDark ? Colors.black.withValues(alpha: 0.9) : Colors.white,
+      icon: const Icon(Icons.add, size: 22),
+      label: 'Add Receipt',
+      onPressed: _addReceiptToTab,
     );
   }
 }
@@ -1758,7 +1682,6 @@ Future<bool?> showFinalizeConfirmSheet(
   builder: (context) => _FinalizeConfirmSheet(personTotals: personTotals),
 );
 
-// Finalize confirmation sheet
 class _FinalizeConfirmSheet extends StatefulWidget {
   final Map<String, double> personTotals;
 
@@ -1788,7 +1711,7 @@ class _FinalizeConfirmSheetState extends State<_FinalizeConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final sortedEntries =
         widget.personTotals.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
@@ -1803,8 +1726,7 @@ class _FinalizeConfirmSheetState extends State<_FinalizeConfirmSheet> {
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
+        color: isDark ? colorScheme.surface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Padding(
@@ -1861,7 +1783,7 @@ class _FinalizeConfirmSheetState extends State<_FinalizeConfirmSheet> {
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color:
-                                brightness == Brightness.dark
+                                isDark
                                     ? colorScheme.surfaceContainerHighest
                                     : Colors.grey.shade50,
                             borderRadius: BorderRadius.circular(16),
@@ -2095,114 +2017,6 @@ class _BillSelectorSheetState extends State<_BillSelectorSheet> {
                                 _selectedBillIds.toList(),
                               ),
                       child: Text('Add ${_selectedBillIds.length}'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// Remove Bill Confirmation Sheet
-class _RemoveBillSheet extends StatelessWidget {
-  final String billName;
-
-  const _RemoveBillSheet({required this.billName});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-
-    return SingleChildScrollView(
-      child: Container(
-        decoration: BoxDecoration(
-          color:
-              brightness == Brightness.dark
-                  ? colorScheme.surface
-                  : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.remove_circle_outline,
-                  color: Colors.orange,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Remove from this local tab?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Remove "$billName" from this local tab\'s list? The saved receipt stays in your history. Shared online content and other people\'s access are not deleted.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.pop(context, false);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        side: BorderSide(
-                          color: colorScheme.outline.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        Navigator.pop(context, true);
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text(
-                        'Remove from local tab',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
                     ),
                   ),
                 ],

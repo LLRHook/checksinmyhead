@@ -159,12 +159,11 @@ class _ScanReceiptButtonState extends State<ScanReceiptButton> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final bgColor = isDark ? colorScheme.surface : Colors.white;
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .05);
 
@@ -246,19 +245,17 @@ class _ScanReceiptButtonState extends State<ScanReceiptButton> {
   }
 }
 
-/// Bottom sheet for choosing between camera and gallery.
 class _ImageSourceSheet extends StatelessWidget {
   const _ImageSourceSheet();
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
+        color: isDark ? colorScheme.surface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(

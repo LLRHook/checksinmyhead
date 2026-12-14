@@ -18,16 +18,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// A widget that displays a step-by-step tutorial overlay with navigation
-// and progress indicators. Designed to guide users through app features.
 class TutorialOverlay extends StatefulWidget {
-  // List of tutorial steps to display in sequence
   final List<TutorialStep> steps;
 
-  // Callback function when tutorial is completed or dismissed
   final VoidCallback onComplete;
 
-  // Whether to show the close button in the top-right corner
   final bool showCloseButton;
 
   const TutorialOverlay({
@@ -42,13 +37,10 @@ class TutorialOverlay extends StatefulWidget {
 }
 
 class _TutorialOverlayState extends State<TutorialOverlay> {
-  // Current step index being displayed
   int _currentStep = 0;
 
-  // Controller for page transitions between steps
   late PageController _pageController;
 
-  // Progress value between 0.0 and 1.0
   double _progressValue = 0.0;
 
   @override
@@ -64,16 +56,13 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
     super.dispose();
   }
 
-  // Updates the progress indicator based on current step
   void _updateProgress() {
     setState(() {
       _progressValue = (_currentStep + 1) / widget.steps.length;
     });
   }
 
-  // Advances to the next tutorial step or completes if on last step
   void _nextStep() {
-    // Add haptic feedback for a premium feel
     HapticFeedback.lightImpact();
 
     if (_currentStep < widget.steps.length - 1) {
@@ -90,9 +79,7 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
     }
   }
 
-  // Returns to the previous tutorial step if not on first step
   void _previousStep() {
-    // Add haptic feedback for a premium feel
     HapticFeedback.lightImpact();
 
     if (_currentStep > 0) {
@@ -107,7 +94,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
     }
   }
 
-  // Closes the tutorial and calls the onComplete callback
   void _close() {
     HapticFeedback.mediumImpact();
     widget.onComplete();
@@ -118,7 +104,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Theme-aware colors
     final dialogBgColor =
         brightness == Brightness.dark ? colorScheme.surface : Colors.white;
 
@@ -144,7 +129,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
       type: MaterialType.transparency,
       child: Stack(
         children: [
-          // Semi-transparent background
           GestureDetector(
             onTap: widget.showCloseButton ? _close : null,
             child: Container(
@@ -154,7 +138,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
             ),
           ),
 
-          // Tutorial content
           Center(
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 32),
@@ -175,10 +158,8 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top bar with close button and progress
                   Row(
                     children: [
-                      // Progress text
                       Text(
                         'Step ${_currentStep + 1} of ${widget.steps.length}',
                         style: TextStyle(
@@ -190,7 +171,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
 
                       const Spacer(),
 
-                      // Percentage indicator
                       Text(
                         '${(_progressValue * 100).toInt()}%',
                         style: TextStyle(
@@ -202,7 +182,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
 
                       const SizedBox(width: 10),
 
-                      // Close button
                       if (widget.showCloseButton)
                         Material(
                           color: Colors.transparent,
@@ -222,7 +201,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
                     ],
                   ),
 
-                  // Progress bar that animates smoothly
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(
                       begin: (_currentStep) / widget.steps.length,
@@ -250,7 +228,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
                         ),
                   ),
 
-                  // Content pages that slide
                   SizedBox(
                     height: 220, // Fixed height to prevent layout shifts
                     child: PageView.builder(
@@ -273,11 +250,9 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
 
                   const SizedBox(height: 20),
 
-                  // Navigation buttons with modern styling
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Back button
                       if (_currentStep > 0)
                         OutlinedButton(
                           onPressed: _previousStep,
@@ -306,7 +281,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
                       else
                         const SizedBox.shrink(),
 
-                      // Next/Done button
                       ElevatedButton(
                         onPressed: _nextStep,
                         style: ElevatedButton.styleFrom(
@@ -359,13 +333,11 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
     );
   }
 
-  // Builds the content widget for an individual tutorial step
   Widget _buildStepContent(
     TutorialStep step,
     ColorScheme colorScheme,
     Brightness brightness,
   ) {
-    // Theme-aware colors
     final titleColor = colorScheme.onSurface;
     final descriptionColor =
         brightness == Brightness.dark
@@ -380,7 +352,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title with icon in a modern style
           Row(
             children: [
               Container(
@@ -409,7 +380,6 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
 
           const SizedBox(height: 20),
 
-          // Step content with modern typography
           Text(
             step.description,
             style: TextStyle(
@@ -419,66 +389,43 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
               color: descriptionColor,
             ),
           ),
-
-          // Image if provided
-          if (step.image != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset(step.image!, height: 120, fit: BoxFit.cover),
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-// A data class representing a single step in a tutorial sequence
 class TutorialStep {
-  // The title displayed at the top of the step
   final String title;
 
-  // Detailed description explaining the feature
   final String description;
 
-  // Icon displayed next to the title
   final IconData icon;
-
-  // Optional image path for visual illustrations
-  final String? image;
 
   const TutorialStep({
     required this.title,
     required this.description,
     required this.icon,
-    this.image,
   });
 }
 
-// Helper function to show the tutorial overlay with a fade-in animation
-// Makes it easy to display tutorials from anywhere in the app
 void showTutorialOverlay(
   BuildContext context, {
   required List<TutorialStep> steps,
-  bool barrierDismissible = true,
 }) {
-  // Simplified entrance animation
   showGeneralDialog(
     context: context,
-    barrierDismissible: barrierDismissible,
+    barrierDismissible: true,
     barrierLabel: 'Tutorial',
     transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (context, animation, secondaryAnimation) {
       return TutorialOverlay(
         steps: steps,
         onComplete: () => Navigator.of(context).pop(),
-        showCloseButton: barrierDismissible,
+        showCloseButton: true,
       );
     },
     transitionBuilder: (context, animation, secondaryAnimation, child) {
-      // Just a simple fade for the entrance
       return FadeTransition(opacity: animation, child: child);
     },
   );

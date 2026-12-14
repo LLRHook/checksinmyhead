@@ -25,22 +25,6 @@ import 'components/loading_bills_state.dart';
 import 'components/recent_bill_card.dart';
 import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
 
-/// RecentBillsScreen
-///
-/// A screen that displays a user's saved bill history, with functionality
-/// for viewing, refreshing, and managing saved bills.
-///
-/// Features:
-/// - Displays a list of recent bills in chronological order
-/// - Pull-to-refresh support for updating the bill list
-/// - Loading states with animated indicators
-/// - Empty state when no bills exist
-/// - Actions for deleting individual bills or all bills
-/// - Haptic feedback for improved user experience
-/// - Theme-aware styling that adapts to light/dark mode
-///
-/// This screen serves as the central hub for accessing bill history
-/// and provides entry points to detailed bill views.
 class RecentBillsScreen extends StatefulWidget {
   const RecentBillsScreen({super.key});
 
@@ -50,39 +34,31 @@ class RecentBillsScreen extends StatefulWidget {
 
 class _RecentBillsScreenState extends State<RecentBillsScreen>
     with SingleTickerProviderStateMixin {
-  /// Flag indicating whether bills are currently loading (only for manual refresh)
   bool _isLoading = false;
 
-  /// List of bill models retrieved from storage
   List<RecentBillModel> _bills = [];
 
-  /// Controls the rotation animation for the refresh button
   late AnimationController _refreshAnimationController;
 
-  /// Tracks if the refresh button was clicked to control animation state
   bool _isRefreshButtonClicked = false;
   bool _showBillTotalsInUSD = false;
 
-  /// Instance of RecentBillsManager for managing bill data
   final _billsManager = RecentBillsManager();
 
   @override
   void initState() {
     super.initState();
 
-    // Initialize the refresh button rotation animation controller
     _refreshAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 745),
     );
 
-    // Load bills from storage when the screen is first shown
     _loadBills();
   }
 
   @override
   void dispose() {
-    // Clean up animation controller to prevent memory leaks
     _refreshAnimationController.dispose();
     super.dispose();
   }
@@ -90,21 +66,12 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
   /// Loads bills from persistent storage
   ///
   /// Bills are stored locally in SQLite, so reads are near-instant.
-  /// Loading state is only shown during manual refresh actions.
-  Future<void> _loadBills({bool showLoading = false}) async {
+  Future<void> _loadBills() async {
     try {
-      if (showLoading) {
-        setState(() {
-          _isLoading = true;
-        });
-      }
-
-      // Fetch bills from local database via the manager
       final bills = await _billsManager.getRecentBills();
       final showBillTotalsInUSD =
           await PreferencesService().getShowBillTotalsInUSD();
 
-      // Update state if widget is still mounted
       if (mounted) {
         setState(() {
           _bills = bills;
@@ -113,59 +80,43 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
           _isRefreshButtonClicked = false;
         });
 
-        // Reset refresh animation
         _refreshAnimationController.stop();
         _refreshAnimationController.reset();
       }
     } catch (e) {
-      // Handle errors gracefully
       if (mounted) {
         setState(() {
           _isLoading = false;
           _isRefreshButtonClicked = false;
         });
 
-        // Stop refresh animation
         _refreshAnimationController.stop();
         _refreshAnimationController.reset();
 
-        // Show error message to user
         _showErrorSnackBar('Failed to load recent bills');
       }
     }
   }
 
-  /// Shows a confirmation dialog for deleting all bills
-  ///
-  /// This method displays a modal bottom sheet with information about
-  /// the consequences of deleting all bills, requiring explicit confirmation
-  /// to proceed with the deletion.
   void _showDeleteConfirmation() {
-    // Provide tactile feedback when opening modal
     HapticFeedback.mediumImpact();
 
-    // Get theme information for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors
     final backgroundColor =
-        brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white;
+        isDark ? colorScheme.surfaceContainerHighest : Colors.white;
 
-    // Warning colors - deeper red for dark mode, light red for light mode
     final warningColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFF6D0D12) // Deeper red for dark mode
             : Color(0xFFFDECEE); // Light red background for light mode
 
     final warningTextColor =
-        brightness == Brightness.dark
+        isDark
             ? Color(0xFFFF8282) // Lighter red text for dark mode
             : Color(0xFFB3261E); // Darker red text for light mode
 
-    // Show the modal bottom sheet with animated entry
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -177,7 +128,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
           curve: Curves.easeOutCubic,
           tween: Tween(begin: 1.0, end: 0.0),
           builder: (context, value, child) {
-            // Slide up animation
             return Transform.translate(
               offset: Offset(0, 50 * value),
               child: Opacity(opacity: 1 - value, child: child),
@@ -201,7 +151,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Drag handle at the top
                 ExcludeSemantics(
                   child: Container(
                     width: 36,
@@ -214,7 +163,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
                 ),
                 const SizedBox(height: 24),
 
-                // Warning icon in a colored circle
                 Container(
                   width: 64,
                   height: 64,
@@ -230,7 +178,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
                 ),
                 const SizedBox(height: 24),
 
-                // Title text
                 Text(
                   'Delete All Bills',
                   style: TextStyle(
@@ -242,7 +189,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
                 ),
                 const SizedBox(height: 12),
 
-                // Description text with bill count
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 36),
                   child: Text(
@@ -258,7 +204,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
                 ),
                 const SizedBox(height: 32),
 
-                // Action buttons with modern styling
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
@@ -266,7 +211,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
                   ),
                   child: Row(
                     children: [
-                      // Cancel button (outline style)
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () {
@@ -298,24 +242,19 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
 
                       const SizedBox(width: 16),
 
-                      // Delete button (filled style with error color)
                       Expanded(
                         child: FilledButton(
                           onPressed: () {
-                            // Close modal
                             Navigator.of(context).pop();
 
-                            // Strong haptic feedback for destructive action
                             HapticFeedback.heavyImpact();
 
-                            // Show loading state
                             if (mounted) {
                               setState(() {
                                 _isLoading = true;
                               });
                             }
 
-                            // Delete all bills and reload the view
                             _billsManager.clearAllBills().then((_) {
                               _loadBills();
                             });
@@ -342,7 +281,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
                   ),
                 ),
 
-                // Extra padding to account for bottom safe area on devices with notches
                 SizedBox(height: MediaQuery.of(context).padding.bottom),
               ],
             ),
@@ -352,27 +290,17 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
     );
   }
 
-  /// Shows an error message as a snackbar
-  ///
-  /// This method displays a themed error message with an icon
-  /// and provides haptic feedback to alert the user.
-  ///
-  /// Parameters:
-  /// - message: The error message to display
   void _showErrorSnackBar(String message) {
-    // Provide strong haptic feedback for errors
     HapticFeedback.vibrate();
 
-    // Apply theme-aware styling
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final snackBarBgColor =
-        brightness == Brightness.dark
+        isDark
             ? const Color(0xFF3A0D0D) // Darker red for dark mode
             : Theme.of(context).colorScheme.error;
 
     final snackBarTextColor = Colors.white;
 
-    // Show the snackbar with error styling
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -394,22 +322,17 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Extract theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors
-    final scaffoldBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50];
+    final scaffoldBgColor = isDark ? colorScheme.surface : Colors.grey[50];
 
-    final appBarBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final appBarBgColor = isDark ? colorScheme.surface : Colors.white;
 
     final appBarIconColor = colorScheme.onSurface;
 
     final titleColor = colorScheme.onSurface;
 
-    // Header colors
     final headerTextColor = Colors.white;
     final headerSecondaryTextColor = Colors.white.withValues(alpha: .9);
     final headerIconBgColor = Colors.white.withValues(alpha: .2);
@@ -434,13 +357,11 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
           },
         ),
         actions: [
-          // Delete all button
           IconButton(
             icon: const Icon(Icons.delete_forever_outlined),
             tooltip: 'Delete all bills',
             color: colorScheme.error,
             onPressed: () {
-              // Only enable if not currently loading and bills exist
               if (!_isRefreshButtonClicked &&
                   !_isLoading &&
                   _bills.isNotEmpty) {
@@ -450,13 +371,11 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
             },
           ),
 
-          // Refresh button with rotation animation
           IconButton(
             tooltip: 'Refresh bills',
             icon: AnimatedBuilder(
               animation: _refreshAnimationController,
               builder: (context, child) {
-                // Only show rotation animation when refresh is in progress
                 if (_isRefreshButtonClicked) {
                   return Transform.rotate(
                     angle: _refreshAnimationController.value * 2.0 * 3.14159,
@@ -468,27 +387,22 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
               },
             ),
             onPressed: () {
-              // Only enable if not already refreshing
               if (!_isRefreshButtonClicked && !_isLoading) {
                 HapticFeedback.selectionClick(); // Tactile feedback
 
-                // Update state to show animation
                 setState(() {
                   _isRefreshButtonClicked = true;
                 });
 
-                // Start rotation animation
                 _refreshAnimationController.reset();
                 _refreshAnimationController.repeat();
 
-                // Reload bills
                 _loadBills();
               }
             },
           ),
         ],
       ),
-      // Main content with pull-to-refresh support
       body: RefreshIndicator(
         onRefresh: _loadBills,
         color: colorScheme.primary,
@@ -497,7 +411,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
               const AlwaysScrollableScrollPhysics(), // Enable overscroll for refresh
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           children: [
-            // Always show the header regardless of bill count
             _buildListHeader(
               headerTextColor,
               headerSecondaryTextColor,
@@ -505,7 +418,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
               colorScheme,
             ),
 
-            // Content area - show appropriate state based on loading and bill count
             if (_isLoading)
               const LoadingBillsState() // Loading placeholder
             else if (_bills.isEmpty)
@@ -518,27 +430,16 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
     );
   }
 
-  /// Builds the header with bill count and information
-  ///
-  /// This method creates a visually appealing header card that displays
-  /// the bill count and helpful information about bill storage limits.
-  ///
-  /// Parameters:
-  /// - headerTextColor: Color for primary text
-  /// - headerSecondaryTextColor: Color for secondary text
-  /// - headerIconBgColor: Background color for the icon container
-  /// - colorScheme: The current theme's color scheme
   Widget _buildListHeader(
     Color headerTextColor,
     Color headerSecondaryTextColor,
     Color headerIconBgColor,
     ColorScheme colorScheme,
   ) {
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Shadow color with different opacity based on theme
     final shadowColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.primary.withValues(
               alpha: 0.5,
             ) // More visible in dark mode
@@ -565,7 +466,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
         ),
         child: Row(
           children: [
-            // Bill count badge (or loading indicator)
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -589,7 +489,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
 
             const SizedBox(width: 12),
 
-            // Header text content
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -641,13 +540,6 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
     );
   }
 
-  /// Creates the animated loading dots indicator
-  ///
-  /// This method returns a widget with animated dots for the loading state,
-  /// providing visual feedback during data retrieval.
-  ///
-  /// Parameters:
-  /// - dotColor: The color for the animated dots
   Widget _buildAnimatedDots(Color dotColor) {
     return SizedBox(
       width: 24,
@@ -666,9 +558,7 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
   ///
   /// This dual-purpose approach allows for a smooth UX with quick updates.
   Future<void> _handleBillDeleted(int billId) async {
-    // If billId is -1, we're just doing a refresh, not a delete
     if (billId == -1) {
-      // Just reload the bills without showing loading state
       final bills = await _billsManager.getRecentBills();
       if (mounted) {
         setState(() {
@@ -678,10 +568,8 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
       return;
     }
 
-    // Otherwise, delete the bill from storage
     await _billsManager.deleteBill(billId);
 
-    // Update local state by removing the deleted bill
     if (mounted) {
       setState(() {
         _bills.removeWhere((bill) => bill.id == billId);
@@ -689,12 +577,7 @@ class _RecentBillsScreenState extends State<RecentBillsScreen>
     }
   }
 
-  /// Builds the list of bill cards
-  ///
-  /// This method sorts bills by date (newest first) and creates
-  /// a card for each bill with appropriate callbacks.
   Widget _buildBillsList() {
-    // Sort bills by date (newest first)
     final sortedBills = List<RecentBillModel>.from(_bills)
       ..sort((a, b) => b.date.compareTo(a.date));
 

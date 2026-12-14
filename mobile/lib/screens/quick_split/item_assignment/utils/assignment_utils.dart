@@ -30,13 +30,11 @@ class AssignmentUtils {
     return defaultColor;
   }
 
-  /// Whether [person] has a positive assignment for [item].
   static bool isPersonAssignedToItem(BillItem item, Person person) {
     return item.assignments.containsKey(person) &&
         item.assignments[person]! > 0;
   }
 
-  /// People with positive assignments for [item].
   static List<Person> getAssignedPeopleForItem(BillItem item) {
     return item.assignments.entries
         .where((entry) => entry.value > 0)
@@ -44,21 +42,18 @@ class AssignmentUtils {
         .toList();
   }
 
-  /// Splits an item's assignment equally among [assignedPeople].
   static Map<Person, double> balanceItemBetweenAssignees(
     List<Person> assignedPeople,
   ) {
     return _splitPercentages(assignedPeople);
   }
 
-  /// Fraction of the bill total owed by [person].
   static double getPersonBillPercentage(Person person, AssignmentData data) {
     final total = data.total > 0 ? data.total : 1.0;
     final share = data.personFinalShares[person] ?? 0.0;
     return (share / total).clamp(0.0, 1.0);
   }
 
-  /// Initializes totals and shares for a new bill.
   static AssignmentData calculateInitialAssignments(AssignmentData data) {
     Map<Person, double> personTotals = {};
     double unassignedAmount = 0.0;
@@ -99,7 +94,6 @@ class AssignmentUtils {
     );
   }
 
-  /// Calculates each participant's final amount, including tax and tip.
   static Map<Person, double> calculateFinalShares(AssignmentData data) {
     Map<Person, double> newShares = {};
 
@@ -173,7 +167,6 @@ class AssignmentUtils {
     return result;
   }
 
-  /// Updates an item's assignments and recalculates bill totals.
   static AssignmentData assignItem(
     AssignmentData data,
     BillItem item,
@@ -184,7 +177,6 @@ class AssignmentUtils {
     return _recalculateTotals(data);
   }
 
-  /// Splits 100% evenly among [people].
   static Map<Person, double> splitItemEvenly(List<Person> people) {
     return _splitPercentages(people);
   }
@@ -200,7 +192,6 @@ class AssignmentUtils {
     };
   }
 
-  /// Removes the birthday person's assignments and redistributes their share.
   static AssignmentData unassignItemsFromBirthdayPerson(
     AssignmentData data,
     Person birthdayPerson,
@@ -271,7 +262,6 @@ class AssignmentUtils {
   static int _payingPeopleCount(AssignmentData data) =>
       data.participants.length - (data.birthdayPerson == null ? 0 : 1);
 
-  /// Splits unassigned amounts across participants who owe money.
   static AssignmentData splitUnassignedAmountEvenly(AssignmentData data) {
     if (data.unassignedAmount <= 0) return data;
 

@@ -25,33 +25,14 @@ import 'package:checks_frontend/services/api_service.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-/// RecentBillCard
-///
-/// A card widget that displays a summary of a recent bill in the bill history list.
-/// This component serves as an entry point to view detailed bill information and
-/// provides quick actions for managing the bill.
-///
-/// Features:
-/// - Displays key bill information (date, participants, total amount)
-/// - Theme-aware styling that adapts to light/dark mode
-/// - Interactive elements with visual feedback (ripple effects, haptic feedback)
-/// - Quick actions for viewing details or deleting the bill
-/// - Confirmation dialog for delete operations
-///
-/// This component is designed to be used within a list of recent bills, providing
-/// a consistent and visually appealing way to browse bill history.
 class RecentBillCard extends StatefulWidget {
-  /// The bill model containing data to display
   final RecentBillModel bill;
   final bool showBillTotalsInUSD;
 
-  /// Callback function to notify parent when this bill is deleted
   final VoidCallback onDeleted;
 
-  /// Callback function to trigger a refresh of the bills list
   final VoidCallback onRefreshNeeded;
 
-  /// Optional callback to retry uploading a bill that has no share URL
   final Future<String?> Function()? onRetryUpload;
 
   const RecentBillCard({
@@ -68,10 +49,8 @@ class RecentBillCard extends StatefulWidget {
 }
 
 class _RecentBillCardState extends State<RecentBillCard> {
-  /// Whether a retry upload is currently in progress
   bool _isRetrying = false;
 
-  /// Handles the retry upload action for the "Get Link" button
   Future<void> _handleRetryUpload() async {
     if (_isRetrying || widget.onRetryUpload == null) return;
 
@@ -82,10 +61,8 @@ class _RecentBillCardState extends State<RecentBillCard> {
       final shareUrl = await widget.onRetryUpload!();
       if (mounted) {
         if (shareUrl != null) {
-          // Upload succeeded — refresh the parent list to show updated card
           widget.onRefreshNeeded();
         } else {
-          // Upload failed — show a brief error
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: const Text('Could not get link. Try again later.'),
@@ -114,15 +91,9 @@ class _RecentBillCardState extends State<RecentBillCard> {
     }
   }
 
-  /// Navigates to the bill details screen with haptic feedback
-  ///
-  /// This method provides tactile feedback and navigates to a detailed
-  /// view of the bill when the card is tapped.
   Future<void> _navigateToBillDetails(BuildContext context) async {
-    // Provide subtle haptic feedback for better user experience
     HapticFeedback.selectionClick();
 
-    // Navigate to the bill details screen and listen for name changes
     final wasUpdated = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -134,57 +105,43 @@ class _RecentBillCardState extends State<RecentBillCard> {
       ),
     );
 
-    // If bill name was updated, trigger a refresh instead of deletion
     if (wasUpdated == true) {
-      // Use the dedicated refresh callback
       widget.onRefreshNeeded();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Extract theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Define theme-aware colors for adaptive styling
-    // Card background - surface color in dark mode, white in light mode
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final cardBgColor = isDark ? colorScheme.surface : Colors.white;
 
-    // Card shadow - more pronounced in dark mode for better visibility
     final cardShadowColor =
-        brightness == Brightness.dark
+        isDark
             ? Colors.black.withValues(alpha: .2)
             : Colors.black.withValues(alpha: .04);
 
-    // Divider color - subtle in both modes
     final dividerColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.outline.withValues(alpha: .2)
             : Colors.grey.shade100;
 
-    // Date text color - full contrast for good readability
     final dateColor = colorScheme.onSurface;
 
-    // Participants text color - slightly reduced opacity for visual hierarchy
     final participantsTextColor =
-        brightness == Brightness.dark
+        isDark
             ? colorScheme.onSurface.withValues(alpha: .7)
             : colorScheme.onSurface.withValues(alpha: .6);
 
-    // Adjust bill color for better visibility in dark mode if needed
     final adjustedBillColor =
-        brightness == Brightness.dark
+        isDark
             ? ColorUtils.adjustColorForDarkMode(widget.bill.color)
             : widget.bill.color;
 
-    // Dialog background color
-    final dialogBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final dialogBgColor = isDark ? colorScheme.surface : Colors.white;
 
-    // Build the card UI
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -212,19 +169,16 @@ class _RecentBillCardState extends State<RecentBillCard> {
             ), // Subtle highlight effect
             child: Column(
               children: [
-                // Main content area with bill information
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Left side - Date and participants information
                       Expanded(
                         flex: 6, // 60% of horizontal space
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Bill name
                             Row(
                               children: [
                                 Icon(
@@ -247,7 +201,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                               ],
                             ),
 
-                            // Date line
                             Padding(
                               padding: const EdgeInsets.only(top: 4, bottom: 4),
                               child: Row(
@@ -268,7 +221,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                               ),
                             ),
 
-                            // Participants row with people icon
                             Row(
                               children: [
                                 Icon(
@@ -297,7 +249,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                         ),
                       ),
 
-                      // Right side - Total amount in highlighted box
                       Expanded(
                         flex: 4, // 40% of horizontal space
                         child: Container(
@@ -306,9 +257,8 @@ class _RecentBillCardState extends State<RecentBillCard> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            // Background using bill color with appropriate opacity
                             color:
-                                brightness == Brightness.dark
+                                isDark
                                     ? adjustedBillColor.withValues(
                                       alpha: .15,
                                     ) // Higher opacity in dark mode
@@ -318,15 +268,13 @@ class _RecentBillCardState extends State<RecentBillCard> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              // "Total" label
                               Text(
                                 'Total',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  // Text color uses bill color with opacity adjusted for theme
                                   color: adjustedBillColor.withValues(
                                     alpha:
-                                        brightness == Brightness.dark
+                                        isDark
                                             ? 0.9
                                             : 0.8, // Brighter in dark mode
                                   ),
@@ -334,7 +282,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              // Total amount with automatic scaling if too large
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
@@ -376,7 +323,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                       'Saved on this device. Link or trip recovery pending.',
                     ),
                   ),
-                // Bottom action buttons with divider
                 Container(
                   decoration: BoxDecoration(
                     border: Border(
@@ -388,7 +334,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                   ),
                   child: Row(
                     children: [
-                      // "View" button
                       Expanded(
                         child: _buildActionButton(
                           context,
@@ -399,10 +344,8 @@ class _RecentBillCardState extends State<RecentBillCard> {
                         ),
                       ),
 
-                      // Vertical divider between buttons
                       Container(width: 1, height: 24, color: dividerColor),
 
-                      // "Get Link" button — shown when bill has no share URL
                       if (widget.bill.shareUrl == null &&
                           widget.onRetryUpload != null) ...[
                         Expanded(
@@ -431,7 +374,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
                         Container(width: 1, height: 24, color: dividerColor),
                       ],
 
-                      // "Delete" button
                       Expanded(
                         child: _buildActionButton(
                           context,
@@ -458,17 +400,6 @@ class _RecentBillCardState extends State<RecentBillCard> {
     );
   }
 
-  /// Builds a consistent action button for the bottom bar
-  ///
-  /// This helper method creates action buttons with consistent styling
-  /// for the bottom of the card.
-  ///
-  /// Parameters:
-  /// - context: The build context
-  /// - icon: The icon to display
-  /// - label: The button text
-  /// - onTap: The callback function when button is tapped
-  /// - color: The color for the icon and text
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
@@ -499,24 +430,13 @@ class _RecentBillCardState extends State<RecentBillCard> {
     );
   }
 
-  /// Displays a confirmation dialog and handles bill deletion
-  ///
-  /// This method shows a dialog asking the user to confirm deletion,
-  /// then deletes the bill if confirmed and notifies the parent widget.
-  ///
-  /// Parameters:
-  /// - context: The build context
-  /// - colorScheme: The current theme's color scheme
-  /// - dialogBgColor: The background color for the dialog
   Future<void> _confirmDelete(
     BuildContext context,
     ColorScheme colorScheme,
     Color dialogBgColor,
   ) async {
-    // Provide haptic feedback when delete is tapped
     HapticFeedback.mediumImpact();
 
-    // Show a confirmation dialog with iOS-native styling
     final confirmed = await AppDialogs.showConfirmationDialog(
       context: context,
       title: 'Delete Bill',
@@ -526,15 +446,11 @@ class _RecentBillCardState extends State<RecentBillCard> {
       isDestructive: true,
     );
 
-    // If user confirmed, delete the bill and notify parent
     if (confirmed == true) {
-      // Delete from persistent storage
       await RecentBillsManager().deleteBill(widget.bill.id);
 
-      // Provide haptic feedback for successful deletion
       HapticFeedback.mediumImpact();
 
-      // Notify parent widget to refresh the list
       widget.onDeleted();
     }
   }

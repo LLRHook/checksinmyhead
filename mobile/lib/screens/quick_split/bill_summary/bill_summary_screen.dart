@@ -22,7 +22,6 @@ import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 
-// Import refactored components
 import 'models/bill_summary_data.dart';
 import 'utils/calculation_utils.dart';
 import 'widgets/bill_total_card.dart';
@@ -30,23 +29,6 @@ import 'widgets/bottom_bar.dart';
 import 'widgets/enhanced_share_sheet.dart';
 import 'widgets/person_card.dart';
 
-/// BillSummaryScreen - Displays a complete bill breakdown with sharing options
-///
-/// This screen shows the final bill summary, including total amount, item breakdown,
-/// and individual shares for each participant. It allows users to share the bill
-/// via the platform's share sheet and save the bill for later reference.
-///
-/// Inputs:
-///   - Participant list and their respective shares
-///   - Bill items with prices and assignments
-///   - Bill totals (subtotal, tax, tip, final total)
-///   - Tip configuration (percentage or custom amount)
-///   - Optional birthday person who pays nothing
-///
-/// Side effects:
-///   - Saves share preferences to persistent storage
-///   - Can trigger system share sheet
-///   - Can save bill to recent bills database
 class BillSummaryScreen extends StatefulWidget {
   final List<Person> participants;
   final Map<Person, double> personShares;
@@ -86,7 +68,6 @@ class BillSummaryScreen extends StatefulWidget {
 }
 
 class _BillSummaryScreenState extends State<BillSummaryScreen> {
-  // Bill summary data
   late BillSummaryData _summaryData;
   final _saveHandle = RecentBillsManager.newOperationHandle();
   final Set<int> _ownerClaimedItems = <int>{};
@@ -95,7 +76,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
   void initState() {
     super.initState();
 
-    // Build bill name from scanned vendor if available
     String billName = '';
     if (widget.scannedVendor != null && widget.scannedVendor!.isNotEmpty) {
       final now = DateTime.now();
@@ -104,7 +84,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
       billName = '${widget.scannedVendor} $date';
     }
 
-    // Consolidate bill data into a single object for easier passing to widgets
     _summaryData = BillSummaryData(
       participants: widget.participants,
       personShares: widget.personShares,
@@ -168,22 +147,16 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
   Widget build(BuildContext context) {
     final sortedParticipants = _summaryData.sortedParticipants;
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-aware colors for light/dark mode support
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final backgroundColor = isDark ? colorScheme.surface : Colors.white;
 
-    final appBarColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
+    final appBarColor = isDark ? colorScheme.surface : Colors.white;
 
     final titleColor = colorScheme.onSurface;
 
-    // Only override text color in dark mode
     final sectionTitleColor =
-        brightness == Brightness.dark
-            ? Colors.white
-            : null; // Use default for light mode
+        isDark ? Colors.white : null; // Use default for light mode
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -203,7 +176,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
       ),
       body: Stack(
         children: [
-          // Main scrollable content
           SafeArea(
             child: Column(
               children: [
@@ -211,7 +183,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      // Bill total card shows overall bill with items breakdown
                       BillTotalCard(data: _summaryData),
 
                       const SizedBox(height: 16),
@@ -256,7 +227,6 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                         const SizedBox(height: 16),
                       ],
 
-                      // Individual shares section
                       if (sortedParticipants.isNotEmpty) ...[
                         Text(
                           'Individual Shares',
@@ -292,7 +262,7 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                         }(),
                       ],
 
-                      // Extra space to ensure content isn't hidden behind the bottom bar
+                      // Keeps content from being hidden behind the bottom bar.
                       const SizedBox(height: 80),
                     ],
                   ),

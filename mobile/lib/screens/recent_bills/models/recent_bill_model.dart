@@ -315,38 +315,20 @@ class RecentBillModel {
     };
   }
 
-  /// Formats the date in a readable MM/DD/YYYY format
-  ///
-  /// This getter provides a consistent date format for display throughout the app.
   String get formattedDate {
     return '${date.month}/${date.day}/${date.year}';
   }
 
-  /// Returns a condensed summary of participants for display
-  ///
-  /// This method creates a user-friendly string showing the first few participants
-  /// and a count of remaining participants if there are more than can be displayed.
-  ///
-  /// Format examples:
-  /// - "No participants" (if empty)
-  /// - "John & Mary" (if 2 or fewer)
-  /// - "John, Mary & 3 more" (if more than 2)
   String get participantSummary {
     if (participantNames.isEmpty) return 'No participants';
 
-    // For 1-2 participants, show all names
     if (participantNames.length <= 2) {
       return participantNames.join(' & ');
     }
 
-    // For 3+ participants, show first two and a count of others
     return '${participantNames[0]}, ${participantNames[1]} & ${participantCount - 2} more';
   }
 
-  /// Converts participant names to Person objects
-  ///
-  /// This getter creates a list of Person objects from the stored names,
-  /// applying the bill's color to each person for consistent styling.
   late final List<Person> _registry =
       receiptParticipants ??
       [
@@ -358,7 +340,7 @@ class RecentBillModel {
           ),
       ];
   List<Person> get participants => List.unmodifiable(_registry);
-  Person _savedPerson(String key, {String? label, int ordinal = 0}) {
+  Person _savedPerson(String key, {String? label}) {
     if (receiptParticipants != null) {
       return _registry.where((p) => p.clientRef == key).firstOrNull ??
           Person(name: label ?? key, color: color, clientRef: key);
@@ -371,19 +353,10 @@ class RecentBillModel {
         : Person(
           name: label ?? key,
           color: color,
-          clientRef:
-              'legacy_${id}_raw_${ordinal}_${base64Url.encode(utf8.encode(key))}',
+          clientRef: 'legacy_${id}_raw_0_${base64Url.encode(utf8.encode(key))}',
         );
   }
 
-  /// Generates bill items from the saved data
-  ///
-  /// This method reconstructs BillItem objects from the stored JSON data,
-  /// including their assignments to people.
-  ///
-  /// Returns:
-  /// - A list of BillItem objects with their prices and assignments
-  /// - Empty list if no items are available
   List<BillItem> getBillItems() {
     if (items == null) {
       return [];
@@ -391,25 +364,20 @@ class RecentBillModel {
 
     final billItems =
         items!.map((itemData) {
-          // Extract item properties with fallbacks for missing data
           final name = itemData['name'] as String? ?? 'Unknown Item';
           final price = (itemData['price'] as num?)?.toDouble() ?? 0.0;
           final assignments = itemData['assignments'] as Map<String, dynamic>?;
 
-          // Convert string-based assignments to Person-based assignments
           Map<Person, double> personAssignments = {};
           if (assignments != null) {
             assignments.forEach((personName, percentage) {
-              // Only include positive percentages
               if (percentage is num && percentage > 0) {
-                // Create Person object with consistent color
                 personAssignments[_savedPerson(personName)] =
                     percentage.toDouble();
               }
             });
           }
 
-          // Create and return the bill item
           return BillItem(
             name: name,
             price: price,
@@ -420,20 +388,6 @@ class RecentBillModel {
     return billItems;
   }
 
-  /// Calculates each person's share of the bill
-  ///
-  /// This method determines how much each participant should pay based on their
-  /// item assignments, including their proportional share of tax and tip.
-  ///
-  /// The calculation logic:
-  /// 1. If items with assignments exist:
-  ///    a. Calculate each person's share of item costs
-  ///    b. Distribute tax and tip proportionally
-  /// 2. If no items or no assignments:
-  ///    a. Split the total bill equally among all participants
-  ///
-  /// Returns:
-  /// - A map of Person objects to their calculated share amounts
   Map<Person, double> generatePersonShares() {
     if (savedShares != null) {
       return {
@@ -452,27 +406,20 @@ class RecentBillModel {
               (savedShares![i]['total'] as num).toDouble(),
       };
     }
-    // Create Person objects from participant names
     List<Person> personList = participants;
     Map<Person, double> shares = {};
 
-    // Case 1: If we have items with assignments, calculate shares based on them
     if (items != null && items!.isNotEmpty) {
-      // Initialize all shares with zero
       for (Person person in personList) {
         shares[person] = 0.0;
       }
 
-      // Get bill items with their assignments
       List<BillItem> billItems = getBillItems();
 
-      // Calculate item amounts for each person based on their assigned percentages
       for (var item in billItems) {
         item.assignments.forEach((person, percentage) {
-          // Calculate this person's amount for this item
           final amount = item.price * percentage / 100;
 
-          // Add to person's running total (or create entry if first item)
           shares.update(
             person,
             (value) => value + amount,
@@ -481,12 +428,9 @@ class RecentBillModel {
         });
       }
 
-      // Calculate the total tax and tip amount
       final double totalTaxAndTip = tax + tipAmount;
 
-      // Check if there are any actual assignments (non-zero shares)
       if (shares.values.any((v) => v > 0)) {
-        // Calculate total from assigned shares
         final calculatedTotal = shares.entries.fold(
           0.0,
           (sum, entry) => sum + entry.value,
@@ -495,25 +439,20 @@ class RecentBillModel {
         if (calculatedTotal > 0) {
           // Distribute tax & tip proportionally to what each person is paying for items
           shares.forEach((person, amount) {
-            // Calculate proportion of item costs
             final proportion = amount / calculatedTotal;
 
-            // Apply that proportion to tax and tip
             final taxTipPortion = proportion * totalTaxAndTip;
 
-            // Add tax/tip portion to their item costs
             shares[person] = amount + taxTipPortion;
           });
         }
       } else if (personList.isNotEmpty) {
-        // Equal distribution if no specific assignments exist
         final equalShare = total / personList.length;
         for (Person person in personList) {
           shares[person] = equalShare;
         }
       }
     } else if (personList.isNotEmpty) {
-      // Case 2: No items, so divide equally
       final equalShare = total / personList.length;
       for (Person person in personList) {
         shares[person] = equalShare;

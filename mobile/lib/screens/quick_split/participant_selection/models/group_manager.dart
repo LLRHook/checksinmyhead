@@ -80,20 +80,6 @@ class GroupManager {
     }
   }
 
-  static Future<void> updateGroupMembers(
-    int groupId,
-    List<Person> members,
-  ) async {
-    try {
-      final personIds = await _personIds(members);
-      if (personIds.length >= 2) {
-        await DatabaseProvider.db.updateGroupMembers(groupId, personIds);
-      }
-    } catch (e) {
-      debugPrint('Error updating group members: $e');
-    }
-  }
-
   static Future<List<int>> _personIds(List<Person> people) async {
     final ids = <int>[];
     for (final person in people) {
@@ -170,7 +156,6 @@ class GroupManager {
               .take(3)
               .toList();
 
-      // Remove suggestions that are subsets of other suggestions
       final filteredSuggestions = <MapEntry<String, int>>[];
       for (final suggestion in suggestions) {
         final names = suggestion.key.split(',').toSet();
