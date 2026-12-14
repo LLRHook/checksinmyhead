@@ -52,4 +52,4 @@ Participant colors belong to their saved occurrence, not amount rank. Single-per
 - Preserve keyboard operation, descriptive labels, and accessible error announcements in web controls.
 - Respect system light/dark mode. Do not hard-code a new brand color or introduce a competing component style.
 
-The [UI candidate note](docs/reviews/2026-11-06-ui-quality-candidate.md) separates source guidance and proposed checks from unexecuted widget/native/accessibility/screenshot acceptance.
+The [UI candidate note](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-06-ui-quality-candidate.md) separates source guidance and proposed checks from unexecuted widget/native/accessibility/screenshot acceptance.

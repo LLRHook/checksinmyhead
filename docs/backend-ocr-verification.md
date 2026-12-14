@@ -87,7 +87,7 @@ scan against the fixed endpoint to fill a coverage gap.
     supported local APIs cannot inject it; the executed native TLS alert-write barrier
     remains a distinct control. Do not use private crypto hooks.
 
-The [native integration record](reviews/2026-11-04-ocr-native-ownership-integration.md)
+The [native integration record](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-ocr-native-ownership-integration.md)
 binds local executions and remaining limits; it is not deployment or integrated
 acceptance. Private Go DNS/serial TCP and conservative dirty-idle refusal are explicit
 tradeoffs: DNS/address-selection sockets are outside the provider TCP reservation

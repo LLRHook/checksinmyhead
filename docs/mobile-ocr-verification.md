@@ -98,7 +98,7 @@ must receive host-generated PEM material without requiring OpenSSL inside the ap
 The historical prototype's 17 extra native-adapter executions are consolidated into
 the canonical suite: 362 originals + 21 TLS = 383, plus nine pairing/resource guards
 = 392 visible occurrences. Preserve repeated suite/name multiplicities using Counters.
-The later [combined3460d692 full Flutter row](reviews/2026-11-06-combined-flutter-acceptance.md)
+The later [combined3460d692 full Flutter row](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-06-combined-flutter-acceptance.md)
 passed567 visible cases/573 canonical records with all inherited multiplicities
 plus the new setup case. The earlier392 result is retained historical evidence.
 
@@ -112,9 +112,9 @@ a mismatch with the existing plugin graph is a prerequisite blocker, never permi
 to rewrite the lock. An approved lock repair uses ordinary `pod install` with existing
 pins, reviews every generated delta, then repeats enforced pub acquisition and
 `pod install --deployment` without changing either lock. See the
-[iOS lock qualification](reviews/2026-11-04-ios-lock-qualification.md) for the bounded
+[iOS lock qualification](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-ios-lock-qualification.md) for the bounded
 repair and actual local simulator results.
-The [driver phase-proof supplement](reviews/2026-11-04-ios-native-phase-acceptance.md)
+The [driver phase-proof supplement](https://github.com/LLRHook/checksinmyhead/blob/86c3cab03e28938d360e05e3ee2630e9fe14e0bf/docs/reviews/2026-11-04-ios-native-phase-acceptance.md)
 records the separately reviewed correction and evidence limits. For body-phase stop
 cases, require a forwarding witness after nonempty data reaches the actual service
 reader before stopping. For ClientHello cases, check both record and handshake
