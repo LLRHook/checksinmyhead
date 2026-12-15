@@ -1532,3 +1532,19 @@ Active work only. Format and rules: [`.cycle/TRACKERS.md`](.cycle/TRACKERS.md). 
 - **Repro / Notes:** Offline: a GitHub fake that reports mergeable_state 'unstable' while the current changelog job is the only incomplete check, in merge mode with a counting approval. Live evidence: check-runs on head 876b13c show only `changelog` in progress (16:43:00Z to 16:43:13Z) during the refusal. The current behaviour is safe, nothing merges early; with the outside clock running the cost is a wait of at most one 15-minute tick, and without it the wait is GitHub's own cron (12.5 hours late on 2026-11-13). Not established: whether 'unstable' can also come from a pull-request run queued behind a sweep.
 - **Bump:** patch
 - **Status:** open
+
+### [BUG-1797351805] Clear the six backend Go security advisories from the delivery gate
+- [x] **Severity:** high
+- **Area:** backend, dependencies
+- **File(s):** backend/go.mod, backend/go.sum, backend/services/bill-service/Dockerfile
+- **Observation:** At 2095e1c govulncheck reports GO-2026-7037, 7038, 7039, 7049, 7051 and 7052 in Go 1.27.4. Go 1.27.5 alone still reports GO-2026-7051 in golang.org/x/net v0.62.0 through receipt parsing.
+- **Expected:** The module and Docker binary use Go 1.27.5. The pinned scan reports no reachable vulnerabilities, and race and PostgreSQL tests pass.
+- **Req:** VERIFICATION.md stages 1 and 2
+- **Depends on:** none
+- **Repro / Notes:** In backend run go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./... See https://pkg.go.dev/vuln/GO-2026-7051.
+- **Bump:** patch
+- **Status:** fixed-pending-migration
+- **Fix:** Updated the module and digest-pinned builder to Go 1.27.5 and x/net to v0.64.0 with the required x/crypto, x/sys, x/text and x/sync versions. Verified both versions in the Docker binary. Source and binary govulncheck v1.7.0 scans report no vulnerabilities.
+- **Docs:** backend/README.md (Build toolchain)
+- **Log:**
+  - 2026-12-15: Go 1.27.5 and x/net v0.64.0: go mod verify, vet (default and integration), build, race tests, all eight isolated PostgreSQL integration packages, Docker build and both security scans passed. Integrated app V&V remains pending.
