@@ -86,13 +86,13 @@ export default function PrivacyPage() {
               Currency conversion may send currency codes to Frankfurter or,
               when configured, ExchangeRate-API. Our API logs IP address,
               request path, response status, and timing. Hosting providers
-              (Render and Vercel) process standard technical data needed to
-              serve the app — see{" "}
+              (Google Cloud and Vercel) process standard technical data needed
+              to serve the app — see{" "}
               <a
                 className="underline hover:text-[var(--primary)]"
-                href="https://render.com/privacy"
+                href="https://cloud.google.com/terms/cloud-privacy-notice"
               >
-                Render&apos;s privacy policy
+                Google Cloud&apos;s privacy notice
               </a>{" "}
               and{" "}
               <a

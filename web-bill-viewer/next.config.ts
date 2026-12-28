@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 
 const apiConnectSources = new Set([
   "https://billington-api-11070853506.us-east1.run.app",
-  "https://billington-api.onrender.com",
 ]);
 try {
   const configuredApiUrl = new URL(process.env.NEXT_PUBLIC_API_URL ?? "");
@@ -19,10 +18,6 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "billington-api-11070853506.us-east1.run.app",
-      },
-      {
-        protocol: "https",
-        hostname: "billington-api.onrender.com",
       },
       {
         protocol: "http",
