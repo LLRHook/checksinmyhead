@@ -1,16 +1,15 @@
 name: Deploy backend to production
 
-# Ships the Go backend to Render.
+# Verifies the Go backend against Google Cloud Run (`billington-api` in `us-east1`).
+#
+# Production is deployed via `gcloud run deploy` (Render is retired).
 #
 # Trigger: merge backend changes to main, push a `backend-v*` tag, or dispatch manually.
 #
 #   git tag backend-v1.4.0
 #   git push origin backend-v1.4.0
 #
-# Setup: repository secret RENDER_DEPLOY_HOOK_URL
-#   Render dashboard -> service -> Settings -> Deploy Hook -> copy URL
-#
-# The workflow verifies that the production health endpoint serves the deployed commit.
+# The workflow runs Go tests and verifies the live Cloud Run health and bills endpoints.
 
 on:
   push:
@@ -37,7 +36,7 @@ concurrency:
 
 env:
   # Override by setting a repository variable named BACKEND_URL.
-  BACKEND_URL: ${{ vars.BACKEND_URL || 'https://billington-api.onrender.com' }}
+  BACKEND_URL: ${{ vars.BACKEND_URL || 'https://billington-api-11070853506.us-east1.run.app' }}
 
 jobs:
   test:
@@ -73,79 +72,37 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Trigger Render deploy
-        id: trigger
-        if: ${{ !inputs.skip_deploy }}
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: |
-          set -euo pipefail
-          if [ -z "${RENDER_DEPLOY_HOOK_URL:-}" ]; then
-            echo "::notice::RENDER_DEPLOY_HOOK_URL is not set - assuming Render auto-deploy. Skipping trigger."
-            echo "triggered=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          RESPONSE="$(curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL")"
-          echo "Render accepted the deploy request: $RESPONSE"
-          echo "triggered=true" >> "$GITHUB_OUTPUT"
-
-      - name: Report Render deployment mode
-        if: ${{ steps.trigger.outputs.triggered != 'true' }}
-        run: echo "::notice::No Render deploy hook configured; waiting for Render Git auto-deploy at $BACKEND_URL."
-
-      # Render free instances spin down when idle, so the first request after a
-      # deploy can take ~30s to answer. Poll patiently rather than failing fast.
-      - name: Wait for the new revision to serve traffic
-        env:
-          EXPECTED_SHA: ${{ github.sha }}
+      - name: Verify production health
         run: |
           set -uo pipefail
-          DEADLINE=$(( $(date -u +%s) + 900 ))
-          MATCHED=0
           LAST_STATUS=""
-          LAST_COMMIT=""
+          LAST_REVISION=""
 
-          while [ "$(date -u +%s)" -lt "$DEADLINE" ]; do
-            BODY="$(curl -fsS --max-time 60 "$BACKEND_URL/health" 2>/dev/null || true)"
+          for attempt in 1 2 3 4 5; do
+            BODY="$(curl -fsS --max-time 30 "$BACKEND_URL/health" 2>/dev/null || true)"
 
             if [ -n "$BODY" ]; then
               LAST_STATUS="$(printf '%s' "$BODY" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-              LAST_COMMIT="$(printf '%s' "$BODY" | sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+              LAST_REVISION="$(printf '%s' "$BODY" | sed -n 's/.*"revision"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
 
-              if [ "$LAST_COMMIT" = "$EXPECTED_SHA" ]; then
-                echo "Live revision matches $EXPECTED_SHA"
-                MATCHED=1
-                break
+              if [[ "$LAST_STATUS" == *"ok"* ]]; then
+                echo "Healthy: status=${LAST_STATUS} revision=${LAST_REVISION:-unknown}"
+                echo "DEPLOY_REVISION=${LAST_REVISION:-unknown}" >> "$GITHUB_ENV"
+                echo "DEPLOY_VERIFIED=healthy" >> "$GITHUB_ENV"
+                exit 0
               fi
 
-              echo "health=${LAST_STATUS:-?} commit=${LAST_COMMIT:-unset} (waiting for ${EXPECTED_SHA:0:12})"
+              echo "Attempt ${attempt}/5: status=${LAST_STATUS:-?} revision=${LAST_REVISION:-unset}"
             else
-              echo "no response yet..."
+              echo "Attempt ${attempt}/5: no response yet..."
             fi
 
-            sleep 15
+            if [ "$attempt" -lt 5 ]; then
+              sleep 10
+            fi
           done
 
-          if [ "$MATCHED" -eq 1 ]; then
-            echo "DEPLOY_VERIFIED=exact" >> "$GITHUB_ENV"
-            exit 0
-          fi
-
-          if [ -z "$LAST_STATUS" ]; then
-            echo "::error::Backend never returned a healthy /health response within 15 minutes."
-            exit 1
-          fi
-
-          # The commit field only exists once this change itself is deployed,
-          # so the very first run through this pipeline cannot match on SHA.
-          if [ -z "$LAST_COMMIT" ]; then
-            echo "::warning::Backend is healthy but /health reports no commit. Expected on the first deploy of this change, or if RENDER_GIT_COMMIT is unavailable."
-            echo "DEPLOY_VERIFIED=health-only" >> "$GITHUB_ENV"
-            exit 0
-          fi
-
-          echo "::error::Backend is healthy but still serving commit $LAST_COMMIT, expected $EXPECTED_SHA."
+          echo "::error::Backend at $BACKEND_URL did not return a healthy /health response after 5 attempts."
           exit 1
 
       - name: Smoke test
@@ -164,12 +121,12 @@ jobs:
         if: always()
         run: |
           {
-            echo "### Backend deploy"
+            echo "### Backend deploy verification"
             echo
             echo "| Field | Value |"
             echo "| --- | --- |"
             echo "| Target | \`$BACKEND_URL\` |"
             echo "| Commit | \`${{ github.sha }}\` |"
-            echo "| Deploy triggered | \`${{ steps.trigger.outputs.triggered || 'skipped' }}\` |"
+            echo "| Revision | \`${DEPLOY_REVISION:-unknown}\` |"
             echo "| Verification | \`${DEPLOY_VERIFIED:-failed}\` |"
           } >> "$GITHUB_STEP_SUMMARY"

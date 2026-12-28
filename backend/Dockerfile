@@ -1,5 +1,5 @@
 # Keep the image toolchain aligned with backend/go.mod and current security fixes.
-FROM golang:1.27.2 AS build
+FROM golang:1.27.5 AS build
 
 WORKDIR /app
 COPY . .
