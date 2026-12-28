@@ -17,7 +17,7 @@ Billington is an account-free bill-splitting app, but it is not fully local. Som
 
 We use this information to create and share bills and tabs, calculate splits, remember local preferences, prevent abuse of receipt scanning, and operate and secure the service. We do not sell bill or tab content.
 
-Information is processed by the providers needed for the feature you use: Anthropic for receipt scanning, currency-rate providers for conversion, and infrastructure providers for hosting and database operations. Current builds connect to an API hosted on Render and a viewer hosted on Vercel; the database provider is selected through deployment configuration. See [Render's privacy policy](https://render.com/privacy) and [Vercel's privacy notice](https://vercel.com/legal/privacy-notice). When you follow a payment link, the payment service you choose handles that interaction under its own policy.
+Information is processed by the providers needed for the feature you use: Anthropic for receipt scanning, currency-rate providers for conversion, and infrastructure providers for hosting and database operations. Current builds connect to an API hosted on Google Cloud and a viewer hosted on Vercel; the database provider is selected through deployment configuration. See [Google Cloud's privacy notice](https://cloud.google.com/terms/cloud-privacy-notice) and [Vercel's privacy notice](https://vercel.com/legal/privacy-notice). When you follow a payment link, the payment service you choose handles that interaction under its own policy.
 
 ## Storage, retention, and choices
 
