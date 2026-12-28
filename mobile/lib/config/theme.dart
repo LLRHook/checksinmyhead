@@ -37,9 +37,8 @@ class AppTheme {
   static const Color primaryDark = Color(0xFF2A736E);
 
   /// Notifier for the current primary color — listeners rebuild when it changes
-  static final ValueNotifier<Color> primaryColorNotifier = ValueNotifier<Color>(
-    defaultPrimary,
-  );
+  static final ValueNotifier<Color> primaryColorNotifier =
+      ValueNotifier<Color>(defaultPrimary);
 
   /// Current primary color (reads from the notifier so all theme builders stay in sync)
   static Color get _primaryColor => primaryColorNotifier.value;
@@ -49,30 +48,21 @@ class AppTheme {
     primaryColorNotifier.value = color;
   }
 
-  /// Readable ink for an opaque, already composited surface.
-  /// Keeps a preferred accent when it meets normal-text contrast; otherwise
-  /// chooses the higher-contrast black or white. Does not change ThemeData.
-  static Color foregroundOn(Color background, {Color? preferred}) {
-    assert(background.a == 1, 'Composite the effective surface first.');
-    final luminance = background.computeLuminance();
-    if (preferred != null) {
-      final ink = Color.alphaBlend(preferred, background).computeLuminance();
-      final ratio =
-          ink > luminance
-              ? (ink + 0.05) / (luminance + 0.05)
-              : (luminance + 0.05) / (ink + 0.05);
-      if (ratio >= 4.5) return preferred;
-    }
-    return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05)
-        ? Colors.black
-        : Colors.white;
-  }
-
   /// Light theme configuration
   static ThemeData get lightTheme => _buildLightTheme();
 
   /// Dark theme configuration
   static ThemeData get darkTheme => _buildDarkTheme();
+
+  static Color get _onPrimaryColor =>
+      ThemeData.estimateBrightnessForColor(_primaryColor) == Brightness.dark
+          ? Colors.white
+          : const Color(0xFF1A1A1A);
+
+  static Color get _darkReadablePrimary =>
+      _primaryColor.computeLuminance() < 0.08
+          ? const Color(0xFF80CBC4)
+          : _primaryColor;
 
   static ThemeData _buildLightTheme() {
     return ThemeData(
@@ -80,6 +70,7 @@ class AppTheme {
       colorScheme: ColorScheme.light(
         // Light theme color definitions
         primary: _primaryColor,
+        onPrimary: _onPrimaryColor,
         primaryContainer: Color(0xFFE3EAF0),
         onPrimaryContainer: _primaryColor,
         secondary: _secondaryColor,
@@ -137,10 +128,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFFF7F7F7),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -167,10 +155,8 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
-          foregroundColor: Color(0xFFFFFFFF),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          foregroundColor: _onPrimaryColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           elevation: 0,
           textStyle: const TextStyle(
@@ -185,9 +171,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: _primaryColor,
           side: BorderSide(color: _primaryColor),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           textStyle: const TextStyle(
             fontSize: 16,
@@ -232,6 +216,7 @@ class AppTheme {
   }
 
   static ThemeData _buildDarkTheme() {
+    final readablePrimary = _darkReadablePrimary;
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -239,6 +224,7 @@ class AppTheme {
         primary: _primaryColor.withAlpha(
           255,
         ), // Make sure primary is fully opaque
+        onPrimary: _onPrimaryColor,
         primaryContainer: Color(0xFF4C5E6A),
         onPrimaryContainer: Color(0xFFFFFFFF),
         secondary: _secondaryColor,
@@ -317,10 +303,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Color(0xFF161616),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -331,16 +314,16 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: _primaryColor, width: 2),
+          borderSide: BorderSide(color: readablePrimary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: _errorColor, width: 2),
         ),
-        prefixIconColor: _primaryColor,
+        prefixIconColor: readablePrimary,
         suffixIconColor: Colors.grey.shade400,
         labelStyle: TextStyle(color: Colors.grey.shade400),
-        floatingLabelStyle: TextStyle(color: _primaryColor),
+        floatingLabelStyle: TextStyle(color: readablePrimary),
         errorStyle: TextStyle(color: _errorColor, fontSize: 12),
         hintStyle: TextStyle(color: Colors.grey.shade500),
       ),
@@ -349,10 +332,8 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          foregroundColor: _onPrimaryColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           elevation: 0,
           textStyle: const TextStyle(
@@ -366,11 +347,9 @@ class AppTheme {
       // Outlined button for dark mode
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: _primaryColor,
-          side: BorderSide(color: _primaryColor),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          foregroundColor: readablePrimary,
+          side: BorderSide(color: readablePrimary),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           textStyle: const TextStyle(
             fontSize: 16,
@@ -382,7 +361,7 @@ class AppTheme {
 
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: _primaryColor,
+          foregroundColor: readablePrimary,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: const TextStyle(
             fontSize: 14,

@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FaTriangleExclamation } from "react-icons/fa6";
-import BillAppHandoff from "@/components/BillAppHandoff";
+import AppHandoff from "@/components/AppHandoff";
 import BillBreakdown from "@/components/BillBreakdown";
 import BillHeader from "@/components/BillHeader";
 import DesktopLayout from "@/components/DesktopLayout";
 import LazyBillBoard from "@/components/LazyBillBoard";
 import PaymentDetails from "@/components/PaymentDetails";
 import PersonShare from "@/components/PersonShare";
-import RecordedShares from "@/components/RecordedShares";
-import { ApiError, type Bill, getBill } from "@/lib/api";
+import { type Bill, getBill } from "@/lib/api";
 import { lazyBillRemainingTotal } from "@/lib/lazy-bill";
 
 interface BillPageClientProps {
@@ -25,17 +24,6 @@ type LoadingState =
   | { status: "success"; bill: Bill };
 
 const RETRY_DELAYS = [5000, 10000, 15000];
-
-// The /b mutation caller must observe read failure while retaining its last graph.
-export async function refreshSourceBill(
-  id: string,
-  token: string,
-  onCurrent: (bill: Bill) => void,
-  updatedBill?: Bill,
-) {
-  const bill = updatedBill ?? (await getBill(id, token));
-  onCurrent(bill);
-}
 
 export default function BillPageClient({ id, token }: BillPageClientProps) {
   const [state, setState] = useState<LoadingState>({ status: "loading" });
@@ -58,11 +46,7 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
           setState({ status: "error", errorType: "invalid_token" });
           return;
         }
-        if (
-          error instanceof Error &&
-          error instanceof ApiError &&
-          error.status === 404
-        ) {
+        if (error instanceof Error && error.message === "Bill not found") {
           setState({ status: "error", errorType: "not_found" });
           return;
         }
@@ -100,16 +84,22 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
 
   const refreshBill = useCallback(
     async (updatedBill?: Bill) => {
-      await refreshSourceBill(
-        id,
-        token,
-        (bill) => {
-          setState((current) =>
-            current.status === "success" ? { ...current, bill } : current,
-          );
-        },
-        updatedBill,
-      );
+      if (updatedBill) {
+        setState((current) =>
+          current.status === "success"
+            ? { ...current, bill: updatedBill }
+            : current,
+        );
+        return;
+      }
+      try {
+        const bill = await getBill(id, token);
+        setState((current) =>
+          current.status === "success" ? { ...current, bill } : current,
+        );
+      } catch {
+        // Keep the current viewer and its interaction state if refresh fails.
+      }
     },
     [id, token],
   );
@@ -275,7 +265,7 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
               totalLabel="Remaining"
             />
             <PaymentDetails paymentMethods={bill.payment_methods} />
-            <BillAppHandoff billId={bill.id} token={token} />
+            <AppHandoff kind="bill" id={bill.id} token={token} />
           </>
         }
       >
@@ -293,6 +283,24 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
+  const handlePaidChange = (shareId: number, paid: boolean) => {
+    setState((current) =>
+      current.status === "success"
+        ? {
+            status: "success",
+            bill: {
+              ...current.bill,
+              person_shares: current.bill.person_shares.map((share) =>
+                share.id === shareId ? { ...share, paid } : share,
+              ),
+            },
+          }
+        : current,
+    );
+  };
+
+  const paidCount = bill.person_shares.filter((s) => s.paid).length;
+
   const sidebar = (
     <>
       <BillHeader
@@ -300,6 +308,11 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
         total={bill.display_total ?? bill.total}
         currency={bill.display_currency ?? bill.currency_code ?? "USD"}
       />
+      {bill.paid_by_name && (
+        <p className="mb-4 px-1 text-center text-xs font-medium text-[var(--text-secondary)]">
+          Paid by {bill.paid_by_name}
+        </p>
+      )}
       <PaymentDetails paymentMethods={bill.payment_methods} />
     </>
   );
@@ -308,55 +321,42 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     <DesktopLayout sidebar={sidebar}>
       <div className="mb-6">
         <div className="mb-3 px-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-            Individual Shares
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Recorded paid flags are manual status; select an exact receipt row
-            to update them.
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Individual Shares
+            </h2>
+            {bill.person_shares.length > 0 && (
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                {paidCount}/{bill.person_shares.length} paid
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] opacity-60 mt-0.5">
+            Tap an avatar to mark as paid
           </p>
         </div>
         <div className="space-y-3">
-          {bill.identity_review_status !== "ready" ? (
-            <RecordedShares
-              bill={bill}
-              sourceToken={token}
-              onChanged={() => refreshBill()}
-            />
-          ) : (
-            [...bill.person_shares]
-              .sort((a, b) =>
-                a.person_name.localeCompare(b.person_name, undefined, {
-                  sensitivity: "base",
-                }),
-              )
-              .map((share) => (
-                <PersonShare
-                  key={share.id}
-                  personShare={share}
-                  bill={bill}
-                  hasVenmo={hasVenmo}
-                  billId={bill.id}
-                  token={token}
-                  readOnly
-                  currency={
-                    bill.display_currency ?? bill.currency_code ?? "USD"
-                  }
-                />
-              ))
-          )}
+          {[...bill.person_shares]
+            .sort((a, b) =>
+              a.person_name.localeCompare(b.person_name, undefined, {
+                sensitivity: "base",
+              }),
+            )
+            .map((share) => (
+              <PersonShare
+                key={share.id}
+                personShare={share}
+                bill={bill}
+                hasVenmo={hasVenmo}
+                billId={bill.id}
+                token={token}
+                currency={bill.display_currency ?? bill.currency_code ?? "USD"}
+                onPaidChange={handlePaidChange}
+              />
+            ))}
         </div>
       </div>
 
-      {bill.identity_review_status !== "ready" && (
-        <p role="status">Recorded history; ownership needs review.</p>
-      )}
-      {bill.identity_review_status === "ready" && (
-        <details>
-          <summary>Receipt participants</summary>
-          <LazyBillBoard bill={bill} token={token} refreshBill={refreshBill} />
-        </details>
-      )}
       <BillBreakdown bill={bill} />
     </DesktopLayout>
   );

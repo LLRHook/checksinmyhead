@@ -38,7 +38,7 @@ export function billCurrencyCode(bill: Bill): string {
   return bill.currency_code?.trim().toUpperCase() || "USD";
 }
 
-export function billUSDExchangeRate(bill: Bill): number {
+function billUSDExchangeRate(bill: Bill): number {
   const rate = bill.usd_exchange_rate;
   return typeof rate === "number" && Number.isFinite(rate) && rate > 0
     ? rate
@@ -49,7 +49,7 @@ export function toUSD(value: number, bill: Bill): number {
   return roundMoney(value * billUSDExchangeRate(bill));
 }
 
-export function billUSDTotal(bill: Bill): number {
+function billUSDTotal(bill: Bill): number {
   return typeof bill.usd_total === "number" && Number.isFinite(bill.usd_total)
     ? bill.usd_total
     : toUSD(bill.total, bill);
@@ -81,10 +81,6 @@ export function allocateBillUSDShareAmounts(bill: Bill): number[] {
     result[index] = wholeCents;
     return {
       index,
-      ordinal:
-        bill.participants?.findIndex(
-          (p) => p.participant_id === share.participant_id,
-        ) ?? index,
       fraction: exactCents - wholeCents,
       nameBytes: utf8Encoder.encode(share.person_name),
     };
@@ -94,7 +90,6 @@ export function allocateBillUSDShareAmounts(bill: Bill): number[] {
     (a, b) =>
       b.fraction - a.fraction ||
       compareUTF8(a.nameBytes, b.nameBytes) ||
-      a.ordinal - b.ordinal ||
       a.index - b.index,
   );
   const allocated = result.reduce((sum, cents) => sum + cents, 0);
@@ -107,13 +102,6 @@ export function allocateBillUSDShareAmounts(bill: Bill): number[] {
 
 export function formatUSDMoney(value: number): string {
   return `${usdFormatter.format(value)} USD`;
-}
-
-export function formatUSDExchangeRate(value: number): string {
-  return `$${value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
-  })} USD`;
 }
 
 export function formatOriginalMoney(value: number, bill: Bill): string {

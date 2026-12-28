@@ -1,13 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import { FaCircleCheck, FaReceipt } from "react-icons/fa6";
+import BrandLogo from "@/components/BrandLogo";
 import { formatMoney } from "@/lib/currency";
 
 interface TabHeaderProps {
   name: string;
   description: string;
-  total: number | null;
+  total: number;
   billCount: number;
   finalized?: boolean;
   currency?: string;
@@ -23,15 +23,8 @@ export default function TabHeader({
 }: TabHeaderProps) {
   return (
     <div className="text-center lg:text-left mb-8">
-      <div className="mb-3">
-        <Image
-          src="/logo.png"
-          alt="Billington"
-          width={192}
-          height={64}
-          className="h-16 mx-auto lg:mx-0"
-          priority
-        />
+      <div className="mb-4 flex justify-center lg:justify-start">
+        <BrandLogo size="md" />
       </div>
       <h1 className="text-2xl font-bold text-[var(--accent)] dark:text-white mb-1">
         {name}
@@ -44,9 +37,7 @@ export default function TabHeader({
       <div className="inline-flex items-center gap-2 bg-[var(--secondary)] dark:bg-white/10 px-5 py-2 rounded-full">
         <span className="text-sm text-[var(--text-secondary)]">Total</span>
         <span className="text-xl font-bold font-mono text-[var(--accent)] dark:text-white">
-          {total === null
-            ? "Unavailable · needs review"
-            : formatMoney(total, currency)}
+          {formatMoney(total, currency)}
         </span>
       </div>
       <div className="mt-2 flex items-center justify-center lg:justify-start gap-2">

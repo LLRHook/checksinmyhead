@@ -121,52 +121,24 @@ class AssignmentProvider extends ChangeNotifier {
 
   /// Recalculates assignment data based on existing item assignments
   void _recalculateFromExistingAssignments() {
-    // Calculate person totals from existing assignments
-    Map<Person, double> personItemTotals = {};
+    _data = AssignmentUtils.recalculateTotals(_data);
+    notifyListeners();
+  }
 
-    for (var person in _data.participants) {
-      double total = 0.0;
-
-      for (var item in _data.items) {
-        if (item.assignments.containsKey(person)) {
-          total += item.price * item.assignments[person]! / 100.0;
-        }
-      }
-
-      personItemTotals[person] = total;
+  /// Toggles selection state for a person.
+  ///
+  /// If the person is already selected, they will be deselected.
+  /// Otherwise, they will be selected and any previously selected
+  /// person will be deselected.
+  ///
+  /// @param person The person to toggle selection for
+  void togglePersonSelection(Person person) {
+    if (_data.selectedPerson == person) {
+      _data = _data.copyWith(clearSelectedPerson: true);
+    } else {
+      _data = _data.copyWith(selectedPerson: person);
+      HapticFeedback.selectionClick();
     }
-
-    // Calculate unassigned amount
-    double assignedAmount = personItemTotals.values.fold(
-      0.0,
-      (sum, amount) => sum + amount,
-    );
-    double unassignedAmount = _data.subtotal - assignedAmount;
-
-    // Calculate tax and tip distribution proportionally
-    Map<Person, double> personFinalShares = {};
-
-    double totalTaxAndTip = _data.tax + _data.tipAmount;
-
-    for (var entry in personItemTotals.entries) {
-      if (assignedAmount > 0) {
-        // Calculate proportional tax and tip
-        double proportion = entry.value / assignedAmount;
-        double taxAndTipShare = totalTaxAndTip * proportion;
-        // Final share includes items plus tax and tip
-        personFinalShares[entry.key] = entry.value + taxAndTipShare;
-      } else {
-        personFinalShares[entry.key] = 0.0;
-      }
-    }
-
-    // Update the data with calculated values
-    _data = _data.copyWith(
-      personTotals: personItemTotals,
-      personFinalShares: personFinalShares,
-      unassignedAmount: unassignedAmount,
-    );
-
     notifyListeners();
   }
 
@@ -198,10 +170,11 @@ class AssignmentProvider extends ChangeNotifier {
       HapticFeedback.mediumImpact();
     }
 
-    // Recalculate assignments if needed (e.g., with no items)
-    // to properly handle birthday person's share
+    // Recalculate assignments so birthday person's share updates immediately.
     if (_data.items.isEmpty) {
       _data = AssignmentUtils.calculateInitialAssignments(_data);
+    } else {
+      _data = AssignmentUtils.recalculateTotals(_data);
     }
 
     notifyListeners();

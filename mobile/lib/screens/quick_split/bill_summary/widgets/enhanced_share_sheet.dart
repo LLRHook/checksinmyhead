@@ -165,10 +165,11 @@ class EnhancedShareSheet extends StatelessWidget {
                   onTap: () {
                     HapticFeedback.mediumImpact();
                     Clipboard.setData(ClipboardData(text: shareUrl!));
+                    final messenger = ScaffoldMessenger.of(context);
                     Navigator.pop(context);
 
                     // Show confirmation snackbar
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       SnackBar(
                         content: const Row(
                           children: [
@@ -270,14 +271,15 @@ class EnhancedShareSheet extends StatelessWidget {
 
   /// Shows the text share options modal
   void _showTextShareOptions(BuildContext context) async {
-    final options = await SettingsManager.getShareOptions();
+    var currentOptions = await SettingsManager.getShareOptions();
 
     if (!context.mounted) return;
 
     ShareOptionsSheet.show(
       context: context,
-      initialOptions: options,
+      initialOptions: currentOptions,
       onOptionsChanged: (updatedOptions) {
+        currentOptions = updatedOptions;
         SettingsManager.saveShareOptions(updatedOptions);
       },
       onShareTap: () async {
@@ -292,9 +294,9 @@ class EnhancedShareSheet extends StatelessWidget {
           birthdayPerson: data.birthdayPerson,
           tipPercentage: data.tipPercentage,
           isCustomTipAmount: data.isCustomTipAmount,
-          showAllItems: options.showAllItems,
-          showPersonItems: options.showPersonItems,
-          showBreakdown: !options.showBreakdown,
+          showAllItems: currentOptions.showAllItems,
+          showPersonItems: currentOptions.showPersonItems,
+          showBreakdown: currentOptions.showBreakdown,
           billName: data.billName,
           currencyCode: data.currencyCode,
         );

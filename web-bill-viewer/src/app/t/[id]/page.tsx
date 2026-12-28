@@ -13,18 +13,33 @@ import TabBillList from "@/components/TabBillList";
 import TabHeader from "@/components/TabHeader";
 import TabPersonTotals from "@/components/TabPersonTotals";
 import {
-  ApiError,
+  computeFallbackTabNetBalances,
   computeTabPersonTotals,
-  getSettlementHistory,
+  getSettlements,
   getTab,
+  getTabDisplayRate,
   getTabMembers,
   type Tab,
 } from "@/lib/api";
 import { lazyBillRemainingTotal } from "@/lib/lazy-bill";
 
-export const metadata: Metadata = {
-  title: "Shared tab | Billington",
-};
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ t?: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { t: token } = await searchParams;
+  if (!token) return { title: "Billington" };
+  try {
+    const tab = await getTab(id, token);
+    return { title: `${tab.name} - Billington` };
+  } catch {
+    return { title: "Billington" };
+  }
+}
 
 export default async function TabPage({
   params,
@@ -71,28 +86,16 @@ export default async function TabPage({
         </div>
       );
     }
-    if (error instanceof ApiError && error.status === 404) notFound();
-    return (
-      <main className="p-8" role="alert">
-        This tab is unavailable or needs an upgraded client. Reload and retry;
-        no balance has been inferred.
-      </main>
-    );
+    notFound();
   }
 
   const personTotals = computeTabPersonTotals(tab);
   const primaryBill = tab.bills[0] ?? null;
   const isLegacyLazyTab = tab.description.toLowerCase().includes("lazy mode");
-  let settlements: Awaited<ReturnType<typeof getSettlementHistory>> | null =
-    null;
-  let collectionError = false;
-  let members: Awaited<ReturnType<typeof getTabMembers>> = [];
-  try {
-    if (tab.finalized) settlements = await getSettlementHistory(id, token);
-    members = await getTabMembers(id, token);
-  } catch {
-    collectionError = true;
-  }
+  const settlements = tab.finalized ? await getSettlements(id, token) : [];
+  const members = await getTabMembers(id, token);
+  const display = await getTabDisplayRate(tab.display_currency);
+  const netBalances = computeFallbackTabNetBalances(tab, members);
   const paymentMethods = Array.from(
     new Map(
       tab.bills
@@ -102,11 +105,16 @@ export default async function TabPage({
         ),
     ).values(),
   );
-  const venmoId =
-    tab.bills
-      .flatMap((b) => b.payment_methods || [])
-      .find((pm) => pm.name?.toLowerCase().includes("venmo"))?.identifier ||
-    null;
+  const venmoHandles = Array.from(
+    new Set(
+      tab.bills
+        .flatMap((b) => b.payment_methods || [])
+        .filter((pm) => pm.name?.toLowerCase().includes("venmo"))
+        .map((pm) => pm.identifier?.trim().replace(/^@/, "").toLowerCase())
+        .filter((handle): handle is string => Boolean(handle)),
+    ),
+  );
+  const venmoId = venmoHandles.length === 1 ? venmoHandles[0] : null;
 
   const sidebar = (
     <>
@@ -121,10 +129,10 @@ export default async function TabPage({
         <TabHeader
           name={tab.name}
           description={tab.description}
-          total={tab.total_amount}
+          total={tab.total_amount * display.rate}
           billCount={tab.bills.length}
           finalized={tab.finalized}
-          currency={tab.accounting_currency ?? "USD"}
+          currency={display.currency}
         />
       )}
 
@@ -132,7 +140,7 @@ export default async function TabPage({
         <MemberList members={members} />
       )}
 
-      {!isLegacyLazyTab && <AppHandoff tabId={id} token={token} />}
+      {!isLegacyLazyTab && <AppHandoff kind="tab" id={id} token={token} />}
 
       {paymentMethods.length > 0 && (
         <PaymentDetails paymentMethods={paymentMethods} />
@@ -142,66 +150,39 @@ export default async function TabPage({
 
   return (
     <DesktopLayout sidebar={sidebar}>
-      {collectionError && (
-        <p role="alert">
-          Recorded settlements or membership are unavailable. Reload to retry.
-        </p>
-      )}
-      {tab.net_balances === null && (
-        <p role="status">
-          Net balances unavailable: {tab.net_balance_status}. Recorded receipts
-          remain below.
-        </p>
-      )}
-      {settlements && settlements.identity_review_status !== "ready" && (
-        <p role="status">Recorded result; ownership needs review.</p>
-      )}
       {isLegacyLazyTab && primaryBill ? (
         <LazyBillBoard bill={primaryBill} token={token} tabId={id} />
       ) : (
         <>
-          {(tab.net_balances ?? []).length > 0 && (
+          {netBalances.length > 0 && (
             <NetBalances
-              balances={tab.net_balances ?? []}
-              finalized={tab.finalized}
-              venmoId={venmoId}
-              currentMemberName={null}
-              currency={tab.accounting_currency ?? "USD"}
+              balances={netBalances}
+              currency={display.currency}
+              displayRate={display.rate}
             />
           )}
 
-          {tab.finalized &&
-          settlements &&
-          settlements.settlements.length > 0 ? (
+          {tab.finalized && settlements.length > 0 ? (
             <SettlementCard
-              settlements={settlements.settlements}
+              settlements={settlements}
               venmoId={venmoId}
-              currency={tab.accounting_currency ?? "USD"}
+              tabId={id}
+              token={token}
+              currency={display.currency}
+              displayRate={display.rate}
+              readOnly
             />
           ) : (
-            personTotals &&
             personTotals.length > 0 && (
               <TabPersonTotals
                 personTotals={personTotals}
-                venmoId={venmoId}
-                currency={tab.accounting_currency ?? "USD"}
+                currency={display.currency}
+                displayRate={display.rate}
               />
             )
           )}
 
-          {personTotals === null && (
-            <p role="status">
-              Participant totals need identity or accounting review. Recorded
-              receipts remain visible.
-            </p>
-          )}
-          <TabBillList bills={tab.bills} tabToken={token} />
-          {tab.bills.map((bill) => (
-            <details key={bill.id}>
-              <summary>Participants and claims · {bill.name}</summary>
-              <LazyBillBoard bill={bill} token={token} tabId={id} />
-            </details>
-          ))}
+          <TabBillList bills={tab.bills} tabToken={token} members={members} />
         </>
       )}
     </DesktopLayout>

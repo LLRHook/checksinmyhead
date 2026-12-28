@@ -96,10 +96,13 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
   /// - Subtotal is greater than zero
   /// - At least one item has been added
   /// - Total of all items matches the entered subtotal (within rounding tolerance)
-  Future<void> _continueToItemAssignment() async {
-    if (!_billData.currencyConfirmed) {
-      await CurrencySection.show(context: context, billData: _billData);
-      if (!mounted || !_billData.currencyConfirmed) return;
+  void _continueToItemAssignment() {
+    if (!_billData.hasUsableExchangeRate || _billData.isLoadingExchangeRate) {
+      _showSnackBar(
+        _billData.exchangeRateError ??
+            'Wait for the daily USD rate, or choose USD.',
+      );
+      return;
     }
     if (_billData.subtotal <= 0) {
       _showSnackBar('Please enter a subtotal amount');
@@ -108,7 +111,76 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
     // Check if items have been added
     if (_billData.items.isEmpty) {
-      _showValidationError('Please add at least one item');
+      HapticFeedback.mediumImpact();
+      final itemName =
+          (_billData.scannedVendor != null &&
+                  _billData.scannedVendor!.trim().isNotEmpty)
+              ? _billData.scannedVendor!.trim()
+              : 'Shared expense';
+
+      if (widget.lazyMode || widget.participants.isEmpty) {
+        final singleItem = BillItem(
+          name: itemName,
+          price: _billData.subtotal,
+          assignments: {},
+        );
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder:
+                (context) => BillSummaryScreen(
+                  participants: const <Person>[],
+                  personShares: const <Person, double>{},
+                  items: [singleItem],
+                  subtotal: _billData.subtotal,
+                  tax: _billData.tax,
+                  tipAmount: _billData.tipAmount,
+                  total: _billData.total,
+                  tipPercentage: _billData.tipPercentage,
+                  isCustomTipAmount: _billData.useCustomTipAmount,
+                  scannedVendor: _billData.scannedVendor,
+                  lazyMode: true,
+                  currencyCode: _billData.currencyCode,
+                  tab: widget.tab,
+                ),
+          ),
+        );
+        return;
+      }
+
+      final count = widget.participants.length;
+      final evenPct = 100.0 / count;
+      final singleItem = BillItem(
+        name: itemName,
+        price: _billData.subtotal,
+        assignments: {for (final p in widget.participants) p: evenPct},
+      );
+      final totalCents = (_billData.total * 100).round();
+      final baseCents = totalCents ~/ count;
+      final remainder = totalCents - (baseCents * count);
+      final shares = <Person, double>{
+        for (var i = 0; i < count; i++)
+          widget.participants[i]:
+              (baseCents + (i < remainder ? 1 : 0)) / 100.0,
+      };
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder:
+              (context) => BillSummaryScreen(
+                participants: widget.participants,
+                personShares: shares,
+                items: [singleItem],
+                subtotal: _billData.subtotal,
+                tax: _billData.tax,
+                tipAmount: _billData.tipAmount,
+                total: _billData.total,
+                tipPercentage: _billData.tipPercentage,
+                isCustomTipAmount: _billData.useCustomTipAmount,
+                scannedVendor: _billData.scannedVendor,
+                currencyCode: _billData.currencyCode,
+                tab: widget.tab,
+              ),
+        ),
+      );
       return;
     }
 
@@ -348,73 +420,99 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
               ),
             ],
           ),
-          body: SafeArea(
-            top: false,
-            bottom: false,
-            child: GestureDetector(
-              // Dismiss keyboard when tapping outside input fields
-              onTap: () => FocusScope.of(context).unfocus(),
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
-                ),
-                children: [
-                  if (!widget.lazyMode) ...[
-                    // Horizontal scrollable list of participant avatars
-                    ParticipantAvatars(participants: widget.participants),
-
-                    const SizedBox(height: AppSpacing.large),
-                  ],
-
-                  // Scan a receipt to auto-fill bill details
-                  const ScanReceiptButton(),
-
-                  const SizedBox(height: AppSpacing.large),
-
-                  // Preview the bill in the tab's display currency.
-                  Consumer<BillData>(
-                    builder: (context, billData, _) {
-                      return widget.tab != null &&
-                              widget.tab!.displayCurrency !=
-                                  billData.currencyCode
-                          ? CurrencyConversionPreview(
-                            amount: billData.total,
-                            fromCurrency: billData.currencyCode,
-                            toCurrency: widget.tab!.displayCurrency,
-                          )
-                          : const SizedBox.shrink();
-                    },
-                  ),
-
-                  const SizedBox(height: AppSpacing.large),
-
-                  // Subtotal and tax input fields
-                  const BillTotalSection(),
-
-                  const SizedBox(height: AppSpacing.large),
-
-                  // Tip configuration (percentage or custom amount)
-                  const TipOptionsSection(),
-
-                  const SizedBox(height: AppSpacing.large),
-
-                  // Itemized bill entry with progress tracking
-                  ItemsSection(showSnackBar: _showSnackBar),
-
-                  const SizedBox(height: AppSpacing.large),
-
-                  // Overview of bill totals
-                  const BillSummarySection(),
-
-                  const SizedBox(height: AppSpacing.large),
-
-                  // Adaptive continue button with validation
-                  ContinueButton(onPressed: _continueToItemAssignment),
+          body: GestureDetector(
+            // Dismiss keyboard when tapping outside input fields
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              children: [
+                if (!widget.lazyMode) ...[
+                  // Horizontal scrollable list of participant avatars
+                  ParticipantAvatars(participants: widget.participants),
 
                   const SizedBox(height: AppSpacing.large),
                 ],
-              ),
+
+                // Scan a receipt to auto-fill bill details
+                const ScanReceiptButton(),
+
+                const SizedBox(height: AppSpacing.large),
+
+                // Preview the bill in the tab's display currency.
+                Consumer<BillData>(
+                  builder: (context, billData, _) {
+                    return widget.tab != null &&
+                            widget.tab!.displayCurrency != billData.currencyCode
+                        ? CurrencyConversionPreview(
+                          amount: billData.total,
+                          fromCurrency: billData.currencyCode,
+                          toCurrency: widget.tab!.displayCurrency,
+                        )
+                        : const SizedBox.shrink();
+                  },
+                ),
+
+                const SizedBox(height: AppSpacing.large),
+
+                // Subtotal and tax input fields
+                const BillTotalSection(),
+
+                const SizedBox(height: AppSpacing.large),
+
+                // Tip configuration (percentage or custom amount)
+                const TipOptionsSection(),
+
+                const SizedBox(height: AppSpacing.large),
+
+                // Itemized bill entry with progress tracking
+                ItemsSection(showSnackBar: _showSnackBar),
+
+                Consumer<BillData>(
+                  builder: (context, billData, _) {
+                    if (billData.subtotal <= 0 ||
+                        billData.items.isNotEmpty ||
+                        widget.lazyMode ||
+                        widget.participants.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    final colorScheme = Theme.of(context).colorScheme;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.bolt_rounded,
+                            size: 16,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'No receipt items? Tap Continue to split evenly across ${widget.participants.length} ${widget.participants.length == 1 ? 'person' : 'people'}.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+                const SizedBox(height: AppSpacing.large),
+
+                // Overview of bill totals
+                const BillSummarySection(),
+
+                const SizedBox(height: AppSpacing.large),
+
+                // Adaptive continue button with validation
+                ContinueButton(onPressed: _continueToItemAssignment),
+
+                const SizedBox(height: AppSpacing.large),
+              ],
             ),
           ),
         ),

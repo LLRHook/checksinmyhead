@@ -158,9 +158,12 @@ class _ItemsSectionState extends State<ItemsSection>
 
     // Check if adding this item would exceed the subtotal
     final newTotalItems = billData.itemsTotal + price;
-    if (billData.subtotal > 0 && newTotalItems > billData.subtotal) {
+    if (billData.subtotal > 0 && newTotalItems > billData.subtotal + 0.005) {
       // Show error message with remaining amount
-      final remaining = billData.subtotal - billData.itemsTotal;
+      final remaining = (billData.subtotal - billData.itemsTotal).clamp(
+        0.0,
+        double.infinity,
+      );
       widget.showSnackBar(
         'Item price exceeds remaining amount. You can add up to '
         '${CurrencyFormatter.formatCurrency(remaining, currencyCode: billData.currencyCode)}',
@@ -343,10 +346,7 @@ class _ItemsSectionState extends State<ItemsSection>
                       isSubtotalSet
                           ? colorScheme.primary
                           : Colors.grey.withValues(alpha: .3),
-                  foregroundColor:
-                      brightness == Brightness.dark
-                          ? Colors.black.withValues(alpha: .9)
-                          : Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),

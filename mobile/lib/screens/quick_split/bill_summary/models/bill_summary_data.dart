@@ -39,6 +39,7 @@ class BillSummaryData {
   final double usdExchangeRate;
   final String exchangeRateDate;
   final String exchangeRateSource;
+  final String? paidByName;
 
   // Payment method fields
   final List<Map<String, String>> paymentMethods;
@@ -60,9 +61,13 @@ class BillSummaryData {
     this.usdExchangeRate = 1,
     this.exchangeRateDate = '',
     this.exchangeRateSource = 'native-usd',
+    this.paidByName,
   });
 
   double get usdTotal => (total * usdExchangeRate * 100).roundToDouble() / 100;
+
+  double toUSD(double amount) =>
+      (amount * usdExchangeRate * 100).roundToDouble() / 100;
 
   /// Creates a copy with updated fields
   BillSummaryData copyWith({
@@ -79,6 +84,7 @@ class BillSummaryData {
     String? billName,
     List<Map<String, String>>? paymentMethods,
     String? currencyCode,
+    String? paidByName,
   }) {
     return BillSummaryData(
       participants: participants ?? this.participants,
@@ -94,6 +100,10 @@ class BillSummaryData {
       billName: billName ?? this.billName,
       paymentMethods: paymentMethods ?? this.paymentMethods,
       currencyCode: currencyCode ?? this.currencyCode,
+      usdExchangeRate: usdExchangeRate,
+      exchangeRateDate: exchangeRateDate,
+      exchangeRateSource: exchangeRateSource,
+      paidByName: paidByName ?? this.paidByName,
     );
   }
 
@@ -105,18 +115,6 @@ class BillSummaryData {
 
     return BillSummaryData(
       participants: participants,
-      birthdayPerson:
-          bill.birthdayRef == null && bill.birthdayName == null
-              ? null
-              : participants
-                  .where(
-                    (p) =>
-                        bill.birthdayRef != null
-                            ? p.clientRef == bill.birthdayRef
-                            : p.name == bill.birthdayName,
-                  )
-                  .firstOrNull,
-      isCustomTipAmount: bill.isCustomTipAmount,
       personShares: personShares,
       items: items,
       subtotal: bill.subtotal,

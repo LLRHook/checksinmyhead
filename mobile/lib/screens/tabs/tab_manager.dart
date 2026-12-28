@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:checks_frontend/database/database.dart' hide Tab;
 import 'package:checks_frontend/database/database_provider.dart';
 import 'package:checks_frontend/models/tab.dart';
-import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
 import 'package:checks_frontend/services/api_service.dart';
 import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
 import 'package:drift/drift.dart';
@@ -12,27 +13,25 @@ class TabManager extends ChangeNotifier {
 
   factory TabManager() => _instance;
 
-  TabManager._internal() : _database = null, _receiptOwner = null;
+  final _tabsStreamController = StreamController<List<AppTab>>.broadcast();
 
-  TabManager.withDependencies({
-    required AppDatabase database,
-    required RecentBillsManager receipts,
-    ApiService? api,
-  }) : _database = database,
-       _receiptOwner = receipts,
-       _apiDependency = api;
+  Stream<List<AppTab>> get tabsStream => _tabsStreamController.stream;
 
-  ApiService? _apiDependency;
-  ApiService get _api => _apiDependency ??= ApiService();
-  final AppDatabase? _database;
-  final RecentBillsManager? _receiptOwner;
-  AppDatabase get _db => _database ?? DatabaseProvider.db;
-  RecentBillsManager get _receipts => _receiptOwner ?? RecentBillsManager();
+  TabManager._internal();
+
+  @override
+  void dispose() {
+    _tabsStreamController.close();
+    super.dispose();
+  }
 
   Future<List<AppTab>> getAllTabs() async {
     try {
-      final tabsData = await _db.getAllTabs();
+      final tabsData = await DatabaseProvider.db.getAllTabs();
       final tabs = await Future.wait(tabsData.map(_tabDataToAppTab));
+      if (!_tabsStreamController.isClosed) {
+        _tabsStreamController.add(tabs);
+      }
       return tabs;
     } catch (_) {
       debugPrint('Error fetching tabs');
@@ -46,7 +45,7 @@ class TabManager extends ChangeNotifier {
     String? creatorDisplayName,
   }) async {
     try {
-      final id = await _db.insertTab(
+      final id = await DatabaseProvider.db.insertTab(
         TabsCompanion(
           name: Value(name),
           description: Value(description),
@@ -62,7 +61,7 @@ class TabManager extends ChangeNotifier {
         creatorDisplayName: creatorDisplayName,
       );
 
-      final tabData = await _db.getTabById(id);
+      final tabData = await DatabaseProvider.db.getTabById(id);
       if (tabData == null) return null;
 
       final tab = await _tabDataToAppTab(tabData);
@@ -74,38 +73,80 @@ class TabManager extends ChangeNotifier {
     }
   }
 
-  /// Removes only the saved tab entry on this device, never the shared tab.
-  Future<bool> deleteTab(int id) async {
+  Future<void> deleteTab(int id) async {
     try {
-      await _db.deleteTab(id);
+      await DatabaseProvider.db.deleteTab(id);
       await getAllTabs();
       notifyListeners();
-      return true;
     } catch (_) {
-      debugPrint('Unable to remove local tab');
-      return false;
+      debugPrint('Error deleting tab');
     }
   }
 
   Future<bool> addBillsToTab(int tabId, List<int> billIds) async {
-    final tab = await _db.getTabById(tabId);
-    if (tab == null || tab.finalized) return false;
-    var complete = true;
-    for (final id in billIds) {
-      try {
-        final result = await _receipts.resumeReceipt(id, intendedTabId: tabId);
-        if (result.attachment != AttachmentState.attached ||
-            result.failure != null) {
-          complete = false;
+    try {
+      final tabData = await DatabaseProvider.db.getTabById(tabId);
+      if (tabData == null) return false;
+
+      final existingIds = AppTab.parseBillIds(tabData.billIds);
+      final attachedIds = <int>[];
+
+      if (tabData.accessToken != null && tabData.backendId != null) {
+        final apiService = ApiService();
+
+        var syncSucceeded = true;
+        for (final localBillId in billIds) {
+          if (existingIds.contains(localBillId)) continue;
+          final billData = await DatabaseProvider.db.getBillById(localBillId);
+          final shareUrl = billData?.shareUrl;
+          final backendBill = _parseBillShareUrl(shareUrl);
+          if (backendBill == null) {
+            debugPrint('Skipping backend tab sync for bill without share URL');
+            syncSucceeded = false;
+            continue;
+          }
+
+          try {
+            await apiService.addBillToTab(
+              tabData.backendId!,
+              backendBill.id,
+              tabData.accessToken!,
+              billToken: backendBill.token,
+              memberToken: tabData.memberToken,
+            );
+            await PreferencesService().removeDetachedRemoteBillId(
+              tabId,
+              backendBill.id,
+            );
+            attachedIds.add(localBillId);
+          } on ApiException {
+            syncSucceeded = false;
+          }
         }
-      } catch (_) {
-        // One review/read failure cannot undo earlier commits or skip later rows.
-        complete = false;
+        await DatabaseProvider.db.updateTab(
+          tabId,
+          TabsCompanion(
+            billIds: Value([...existingIds, ...attachedIds].join(',')),
+          ),
+        );
+        notifyListeners();
+        return syncSucceeded;
       }
+
+      attachedIds.addAll(billIds.where((id) => !existingIds.contains(id)));
+      await DatabaseProvider.db.updateTab(
+        tabId,
+        TabsCompanion(
+          billIds: Value([...existingIds, ...attachedIds].join(',')),
+        ),
+      );
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Error adding bills to tab');
+      return false;
     }
-    await getAllTabs();
-    notifyListeners();
-    return complete;
   }
 
   Future<void> _syncTabToBackend(
@@ -115,7 +156,7 @@ class TabManager extends ChangeNotifier {
     String? creatorDisplayName,
   }) async {
     try {
-      final apiService = _api;
+      final apiService = ApiService();
       final response = await apiService.createTab(
         name,
         description,
@@ -127,10 +168,9 @@ class TabManager extends ChangeNotifier {
         accessToken: Value(response.accessToken),
         shareUrl: Value(response.shareUrl),
         memberToken: Value(response.memberToken),
-        memberId: Value(response.memberId),
         role: Value(response.memberToken != null ? 'creator' : null),
       );
-      await _db.updateTab(localId, companion);
+      await DatabaseProvider.db.updateTab(localId, companion);
       notifyListeners();
     } catch (_) {
       debugPrint('Error syncing tab to backend');
@@ -143,7 +183,7 @@ class TabManager extends ChangeNotifier {
     int localId, {
     String? creatorDisplayName,
   }) async {
-    final tabData = await _db.getTabById(localId);
+    final tabData = await DatabaseProvider.db.getTabById(localId);
     if (tabData == null) return null;
     if (tabData.shareUrl != null && tabData.shareUrl!.isNotEmpty) {
       return _tabDataToAppTab(tabData);
@@ -158,34 +198,61 @@ class TabManager extends ChangeNotifier {
     return getTabById(localId);
   }
 
-  /// Local list edit only. Shared membership has no supported detach operation.
-  Future<bool> removeBillFromTab(int tabId, int billId) async {
+  Future<void> removeBillFromTab(int tabId, int billId) async {
     try {
-      final tabData = await _db.getTabById(tabId);
-      if (tabData == null) return true;
-      if (tabData.backendId != null || tabData.isRemote || tabData.finalized) {
-        return false;
+      final tabData = await DatabaseProvider.db.getTabById(tabId);
+      if (tabData == null) return;
+
+      final billData = await DatabaseProvider.db.getBillById(billId);
+      final remoteBillId = _parseRemoteBillId(billData?.shareUrl);
+      if (remoteBillId != null) {
+        await PreferencesService().addDetachedRemoteBillId(tabId, remoteBillId);
+        if (tabData.backendId != null && tabData.accessToken != null) {
+          try {
+            await ApiService().removeBillFromTab(
+              tabData.backendId!,
+              remoteBillId,
+              tabData.accessToken!,
+              memberToken: tabData.memberToken,
+            );
+          } on ApiException {
+            // Keep local detach marker so offline removal doesn't resurrect immediately.
+          }
+        }
       }
 
       final existingIds = AppTab.parseBillIds(tabData.billIds);
-      if (!existingIds.remove(billId)) return true;
+      existingIds.remove(billId);
 
-      await _db.updateTab(
+      await DatabaseProvider.db.updateTab(
         tabId,
         TabsCompanion(billIds: Value(existingIds.join(','))),
       );
 
       notifyListeners();
-      return true;
-    } catch (_) {
-      debugPrint('Unable to remove bill from local tab');
-      return false;
+    } catch (e) {
+      debugPrint('Error removing bill from tab');
     }
+  }
+
+  int? _parseRemoteBillId(String? shareUrl) {
+    if (shareUrl == null || shareUrl.isEmpty) return null;
+    final parsed = _parseBillShareUrl(shareUrl);
+    if (parsed != null) return parsed.id;
+    final uri = Uri.tryParse(shareUrl);
+    if (uri != null &&
+        uri.scheme == 'billington' &&
+        uri.host == 'tab' &&
+        uri.pathSegments.length >= 3 &&
+        uri.pathSegments[1] == 'bill') {
+      return int.tryParse(uri.pathSegments[2]);
+    }
+    return null;
   }
 
   Future<AppTab?> getTabById(int id) async {
     try {
-      final tabData = await _db.getTabById(id);
+      final tabData = await DatabaseProvider.db.getTabById(id);
       if (tabData == null) return null;
       return _tabDataToAppTab(tabData);
     } catch (e) {
@@ -194,27 +261,15 @@ class TabManager extends ChangeNotifier {
     }
   }
 
-  /// Finalization is one-way; stale or incomplete reads cannot reopen a tab.
-  Future<AppTab?> recordRemoteFinalization(
-    int localId,
-    Map<String, dynamic> remote,
-  ) async {
-    if (remote['finalized'] == true) {
-      await _db.updateTab(localId, const TabsCompanion(finalized: Value(true)));
-      notifyListeners();
-    }
-    return getTabById(localId);
-  }
-
   Future<bool> finalizeTab(int localId) async {
     try {
-      final tabData = await _db.getTabById(localId);
+      final tabData = await DatabaseProvider.db.getTabById(localId);
       if (tabData == null) return false;
       if (tabData.backendId == null || tabData.accessToken == null) {
         return false;
       }
 
-      final apiService = _api;
+      final apiService = ApiService();
       final settlements = await apiService.finalizeTab(
         tabData.backendId!,
         tabData.accessToken!,
@@ -223,7 +278,10 @@ class TabManager extends ChangeNotifier {
 
       if (settlements.isEmpty) return false;
 
-      await _db.updateTab(localId, const TabsCompanion(finalized: Value(true)));
+      await DatabaseProvider.db.updateTab(
+        localId,
+        const TabsCompanion(finalized: Value(true)),
+      );
 
       notifyListeners();
       return true;
@@ -251,34 +309,17 @@ class TabManager extends ChangeNotifier {
       final accessToken = uri.queryParameters['t'];
       if (tabId == null || accessToken == null) return null;
 
-      final apiService = _api;
+      final apiService = ApiService();
 
       // Join the tab
-      final existing = (await _db.getAllTabs()).where(
+      final existing = (await DatabaseProvider.db.getAllTabs()).where(
         (tab) =>
             tab.backendId == tabId &&
             tab.accessToken == accessToken &&
             tab.memberToken != null,
       );
       if (existing.isNotEmpty) {
-        final saved = existing.first;
-        final me = await apiService.getCurrentMember(
-          tabId,
-          accessToken,
-          saved.memberToken!,
-        );
-        await _db.updateTab(
-          saved.id,
-          TabsCompanion(memberId: Value(me.memberId), role: Value(me.role)),
-        );
-        final Map<String, dynamic> remote;
-        try {
-          remote = await apiService.getTabData(tabId, accessToken);
-        } catch (_) {
-          // Already on this device: a failed read leaves the tab as saved.
-          return getTabById(saved.id);
-        }
-        return recordRemoteFinalization(saved.id, remote);
+        return _tabDataToAppTab(existing.first);
       }
 
       final joinResponse = await apiService.joinTab(
@@ -291,7 +332,7 @@ class TabManager extends ChangeNotifier {
       final tabData = await apiService.getTabData(tabId, accessToken);
 
       // Insert as remote tab in local DB
-      final localId = await _db.insertTab(
+      final localId = await DatabaseProvider.db.insertTab(
         TabsCompanion(
           name: Value(tabData['name'] ?? 'Joined Tab'),
           description: Value(tabData['description'] ?? ''),
@@ -300,15 +341,13 @@ class TabManager extends ChangeNotifier {
           accessToken: Value(accessToken),
           shareUrl: Value(shareUrl),
           memberToken: Value(joinResponse.memberToken),
-          memberId: Value(joinResponse.memberId),
           role: Value(joinResponse.role),
-          finalized: Value(tabData['finalized'] == true),
           isRemote: const Value(true),
           createdAt: Value(DateTime.now()),
         ),
       );
 
-      final insertedTab = await _db.getTabById(localId);
+      final insertedTab = await DatabaseProvider.db.getTabById(localId);
       if (insertedTab == null) return null;
 
       final displayCurrency =
@@ -332,19 +371,19 @@ class TabManager extends ChangeNotifier {
 
   Future<bool> leaveTab(int localId) async {
     try {
-      final tabData = await _db.getTabById(localId);
+      final tabData = await DatabaseProvider.db.getTabById(localId);
       if (tabData == null ||
           tabData.backendId == null ||
           tabData.accessToken == null ||
           tabData.memberToken == null) {
         return false;
       }
-      await _api.leaveTab(
+      await ApiService().leaveTab(
         tabData.backendId!,
         tabData.accessToken!,
         tabData.memberToken!,
       );
-      await _db.deleteTab(localId);
+      await DatabaseProvider.db.deleteTab(localId);
       await getAllTabs();
       notifyListeners();
       return true;
@@ -366,7 +405,6 @@ class TabManager extends ChangeNotifier {
       shareUrl: tabData.shareUrl,
       finalized: tabData.finalized,
       memberToken: tabData.memberToken,
-      memberId: tabData.memberId,
       role: tabData.role,
       isRemote: tabData.isRemote,
       displayCurrency: 'USD',
@@ -377,4 +415,25 @@ class TabManager extends ChangeNotifier {
     );
     return appTab.copyWith(displayCurrency: currency);
   }
+
+  _BackendBillRef? _parseBillShareUrl(String? shareUrl) {
+    if (shareUrl == null || shareUrl.isEmpty) return null;
+
+    final uri = Uri.tryParse(shareUrl);
+    if (uri == null || uri.pathSegments.length < 2) return null;
+    if (uri.pathSegments[uri.pathSegments.length - 2] != 'b') return null;
+
+    final billId = int.tryParse(uri.pathSegments.last);
+    final token = uri.queryParameters['t'];
+    if (billId == null || token == null || token.isEmpty) return null;
+
+    return _BackendBillRef(billId, token);
+  }
+}
+
+class _BackendBillRef {
+  final int id;
+  final String token;
+
+  const _BackendBillRef(this.id, this.token);
 }

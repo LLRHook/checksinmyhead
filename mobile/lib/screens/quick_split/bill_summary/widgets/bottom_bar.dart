@@ -19,10 +19,13 @@ import 'package:checks_frontend/screens/quick_split/bill_summary/models/bill_sum
 import 'package:checks_frontend/screens/quick_split/bill_summary/widgets/bill_name_sheet.dart';
 import 'package:checks_frontend/screens/quick_split/bill_summary/widgets/enhanced_share_sheet.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
+import 'package:checks_frontend/database/database_provider.dart';
 import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
-import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/services/api_service.dart';
+import 'package:checks_frontend/models/tab.dart';
+import 'package:checks_frontend/screens/tabs/tab_manager.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// BottomBar - Fixed navigation bar at bottom of bill screens
 ///
@@ -146,131 +149,240 @@ class BottomBar extends StatelessWidget {
 /// Provides a method to save bill data, show confirmation,
 /// and navigate back to the starting screen.
 class DoneButtonHandler {
+  static final _billsManager = RecentBillsManager();
+  static final _apiService = ApiService();
+  static final _prefsService = PreferencesService();
   static bool _isSaving = false;
 
-  static Future<SaveReceiptResult?> handleDone(
+  /// Saves the bill locally and uploads to backend
+  static Future<void> handleDone(
     BuildContext context, {
     required BillSummaryData data,
     bool lazyMode = false,
     AppTab? tab,
-    String? operationHandle,
-    RecentBillsManager? manager,
-    Future<String> Function()? confirmName,
-    Future<void> Function(SaveReceiptResult, BillSummaryData)? presentSaved,
-    VoidCallback? navigateHome,
   }) async {
-    if (_isSaving) return null;
+    if (_isSaving) return;
     _isSaving = true;
-    DialogRoute<void>? loading;
-    final navigator = Navigator.of(context);
-    void closeLoading() {
-      if (loading?.isActive == true) navigator.removeRoute(loading!);
-    }
-
     try {
-      // Pure preflight exposes invalid raw assignments and labels before naming.
-      // The manager alone owns persistence, publication and recovery.
-      try {
-        ApiService().buildBillRequest(
-          billName: data.billName,
-          participants: lazyMode ? const [] : data.participants,
-          personShares: lazyMode ? const {} : data.personShares,
-          items: data.items,
-          subtotal: data.subtotal,
-          tax: data.tax,
-          tipAmount: data.tipAmount,
-          tipPercentage: data.tipPercentage,
-          total: data.total,
-          paymentMethods: data.paymentMethods,
-          currencyCode: data.currencyCode,
-          lazyMode: lazyMode,
-        );
-      } on BillValidationException catch (error) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(error.message)));
-        }
-        return null;
+      // Capture ALL context-dependent references FIRST (before any async)
+      final navigator = Navigator.of(context);
+
+      // Get bill name
+      final billName = await BillNameSheet.show(
+        context: context,
+        initialName: data.billName,
+      );
+
+      if (billName.isEmpty) {
+        return; // User cancelled
       }
-      final name =
-          await (confirmName?.call() ??
-              BillNameSheet.show(context: context, initialName: data.billName));
-      if (name.isEmpty || !context.mounted) return null;
-      loading = DialogRoute<void>(
+
+      // Check context.mounted before using context
+      if (!context.mounted) {
+        return;
+      }
+
+      // Show loading indicator
+      showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
+        builder:
+            (dialogContext) => const Center(child: CircularProgressIndicator()),
       );
-      navigator.push(loading);
-      var payments = data.paymentMethods;
+
+      // Load payment methods from preferences
+      final selectedMethods = await _prefsService.getSelectedPaymentMethods();
+      final identifiers = await _prefsService.getAllPaymentIdentifiers();
+
+      // Convert to the format expected by the API (only keep configured handles)
+      final paymentMethods =
+          selectedMethods
+              .map(
+                (method) => {
+                  'name': method,
+                  'identifier': (identifiers[method] ?? '').trim(),
+                },
+              )
+              .where((entry) => entry['identifier']!.isNotEmpty)
+              .toList();
+
+      // Create updated data with bill name and payment methods
+      final updatedData = BillSummaryData(
+        participants: data.participants,
+        personShares: data.personShares,
+        items: data.items,
+        subtotal: data.subtotal,
+        tax: data.tax,
+        tipAmount: data.tipAmount,
+        total: data.total,
+        birthdayPerson: data.birthdayPerson,
+        tipPercentage: data.tipPercentage,
+        isCustomTipAmount: data.isCustomTipAmount,
+        billName: billName,
+        paymentMethods: paymentMethods,
+        currencyCode: data.currencyCode,
+        paidByName: data.paidByName,
+      );
+
+      // Try to upload to backend first so we only save locally once with the
+      // authoritative share URL and frozen exchange rate.
+      String? shareUrl;
       try {
-        final prefs = PreferencesService();
-        final selected = await prefs.getSelectedPaymentMethods();
-        final identifiers = await prefs.getAllPaymentIdentifiers();
-        payments = [
-          for (final method in selected)
-            {'name': method, 'identifier': identifiers[method] ?? ''},
-        ];
-      } catch (_) {
-        /* Preserve the confirmed draft's payment snapshot. */
-      }
-      final confirmed = data.copyWith(billName: name, paymentMethods: payments);
-      SaveReceiptResult result;
-      try {
-        result = await (manager ?? RecentBillsManager()).saveReceipt(
-          operationHandle:
-              operationHandle ?? RecentBillsManager.newOperationHandle(),
-          receipt: confirmed,
-          lazyMode: lazyMode,
+        final paidPersonNames =
+            lazyMode
+                ? updatedData.participants
+                    .map((p) => p.name.trim().toLowerCase())
+                    .toSet()
+                : const <String>{};
+
+        final response = await _apiService.uploadBill(
+          billName: billName,
+          participants: updatedData.participants,
+          personShares: updatedData.personShares,
+          items: updatedData.items,
+          subtotal: updatedData.subtotal,
+          tax: updatedData.tax,
+          tipAmount: updatedData.tipAmount,
+          tipPercentage: updatedData.tipPercentage,
+          total: updatedData.total,
+          paymentMethods: paymentMethods,
+          currencyCode: updatedData.currencyCode,
           displayCurrency: lazyMode ? null : tab?.displayCurrency,
-          intendedTabId: lazyMode ? null : tab?.id,
+          lazyMode: lazyMode,
+          paidPersonNames: paidPersonNames,
+          paidByName: updatedData.paidByName,
         );
-      } catch (_) {
-        closeLoading();
+
+        shareUrl = response.shareUrl;
+        debugPrint(
+          lazyMode
+              ? 'Lazy bill uploaded successfully: $shareUrl'
+              : 'Bill uploaded successfully: $shareUrl',
+        );
+
+        // Persist once with the backend's authoritative frozen rate and share URL.
+        await _billsManager.saveBill(
+          participants: updatedData.participants,
+          personShares: updatedData.personShares,
+          items: updatedData.items,
+          subtotal: updatedData.subtotal,
+          tax: updatedData.tax,
+          tipAmount: updatedData.tipAmount,
+          total: updatedData.total,
+          tipPercentage: updatedData.tipPercentage,
+          billName: updatedData.billName,
+          shareUrl: shareUrl,
+          currencyCode: response.exchangeRateQuote.currencyCode,
+          usdExchangeRate: response.exchangeRateQuote.usdRate,
+          exchangeRateDate: response.exchangeRateQuote.rateDate,
+          exchangeRateSource: response.exchangeRateQuote.source,
+          paidByName: updatedData.paidByName,
+        );
+
+        if (!lazyMode && tab?.id != null) {
+          final mostRecent = await DatabaseProvider.db.getMostRecentBill();
+          if (mostRecent != null) {
+            await TabManager().addBillsToTab(tab!.id!, [mostRecent.id]);
+          }
+        }
+      } on ApiException catch (e) {
+        debugPrint('Failed to upload to backend: $e');
+        if (lazyMode || updatedData.currencyCode != 'USD') {
+          if (navigator.mounted) navigator.pop();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  updatedData.currencyCode != 'USD'
+                      ? 'Could not verify the daily ${updatedData.currencyCode} rate. '
+                          'Nothing was saved; retry or use USD.'
+                      : 'Could not create your shared bill link. Please retry.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        await _saveUSDLocally(updatedData);
+      } catch (e) {
+        debugPrint('Failed to upload to backend: $e');
+        if (lazyMode || updatedData.currencyCode != 'USD') {
+          if (navigator.mounted) navigator.pop();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  updatedData.currencyCode != 'USD'
+                      ? 'Could not save this converted bill. Nothing was saved; '
+                          'please retry.'
+                      : 'Could not create your shared bill link. Please retry.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        await _saveUSDLocally(updatedData);
+      }
+
+      // Close loading dialog
+      if (navigator.mounted) {
+        navigator.pop(); // Close loading dialog
+      }
+
+      if (!navigator.mounted) {
+        return;
+      }
+
+      HapticFeedback.mediumImpact();
+
+      if (tab != null) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Could not save on this device. Review the receipt and retry.',
-              ),
+            SnackBar(
+              content: Text('Added "$billName" to ${tab.name}'),
+              behavior: SnackBarBehavior.floating,
             ),
           );
         }
-        return null;
-      }
-      closeLoading();
-      // Everything below consumes a committed result. Presentation failures must
-      // not be caught as persistence failures or trigger a second local save.
-      try {
-        if (presentSaved != null) {
-          await presentSaved(result, confirmed);
-        } else if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(result.message)));
-          await EnhancedShareSheet.show(
-            context: context,
-            shareUrl: result.shareUrl,
-            data: confirmed,
+        if (navigator.mounted) {
+          navigator.popUntil(
+            (route) => route.settings.name == '/tab-detail' || route.isFirst,
           );
         }
-      } catch (_) {
-        /* The saved receipt remains in history. */
+        return;
       }
-      try {
-        if (navigateHome != null) {
-          navigateHome();
-        } else if (navigator.mounted) {
-          navigator.popUntil((route) => route.isFirst);
-        }
-      } catch (_) {
-        /* Navigation cannot undo a committed receipt. */
+
+      // Show EnhancedShareSheet instead of snackbar
+      if (context.mounted) {
+        await EnhancedShareSheet.show(
+          context: context,
+          shareUrl: shareUrl,
+          data: updatedData,
+        );
       }
-      return result;
+
+      // Return to home
+      if (navigator.mounted) {
+        navigator.popUntil((route) => route.isFirst);
+      }
     } finally {
-      closeLoading();
       _isSaving = false;
     }
+  }
+
+  static Future<void> _saveUSDLocally(BillSummaryData data) {
+    return _billsManager.saveBill(
+      participants: data.participants,
+      personShares: data.personShares,
+      items: data.items,
+      subtotal: data.subtotal,
+      tax: data.tax,
+      tipAmount: data.tipAmount,
+      total: data.total,
+      tipPercentage: data.tipPercentage,
+      billName: data.billName,
+      paidByName: data.paidByName,
+    );
   }
 }

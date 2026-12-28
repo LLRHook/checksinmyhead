@@ -34,14 +34,25 @@ class ColorUtils {
   /// Determines the most appropriate color to represent a group of people
   ///
   /// This method analyzes a list of assigned people and returns:
+  /// - The default slate gray if no people are assigned
   /// - The color of the single person if only one person is assigned
-  /// - The default slate gray otherwise, so a shared item never reads as one
-  ///   person's
+  /// - The first person's color for multiple people (simple implementation)
   ///
   /// Parameters:
   /// - [assignedPeople]: List of Person objects assigned to an item/task
+  ///
+  /// Note: For multiple people, a more sophisticated color blending algorithm
+  /// could be implemented here in future versions
   static Color getDominantColor(List<Person> assignedPeople) {
-    return assignedPeople.length == 1 ? assignedPeople.first.color : slateGray;
+    if (assignedPeople.isEmpty) {
+      return slateGray;
+    } else if (assignedPeople.length == 1) {
+      return assignedPeople.first.color;
+    } else {
+      // For multiple people, use the first person's color
+      // You could also implement a more sophisticated blending here
+      return assignedPeople.first.color;
+    }
   }
 
   /// Lightens a color by a specified factor
@@ -162,6 +173,81 @@ class ColorUtils {
             ((baseColor.g * 255.0).round() & 0xff) &&
         ((baseColor.b * 255.0).round() & 0xff) >
             ((baseColor.g * 255.0).round() & 0xff);
+  }
+
+  /// Determines an appropriate color for a participant's avatar
+  ///
+  /// This method selects a color from a predefined palette based on the participant's
+  /// index, and adjusts the brightness for dark mode to ensure good visibility.
+  ///
+  /// Parameters:
+  /// - index: The participant's index in the list
+  /// - colorScheme: The current theme's color scheme
+  /// - brightness: The current theme's brightness (light/dark)
+  ///
+  /// Returns a color appropriate for the participant's avatar
+  static Color getPersonColor(
+    int index,
+    ColorScheme colorScheme,
+    Brightness brightness,
+  ) {
+    // Color palette for avatars - uses theme colors and standard material colors
+    final colors = [
+      colorScheme.primary,
+      colorScheme.tertiary,
+      Colors.orange,
+      Colors.teal,
+      Colors.indigo,
+      Colors.deepPurple,
+      Colors.pink,
+      Colors.brown,
+    ];
+
+    // Select color based on index (wrap around if more participants than colors)
+    final baseColor = colors[index % colors.length];
+
+    // For dark mode, check if the color needs to be lightened for visibility
+    if (brightness == Brightness.dark) {
+      // Calculate approximate luminance using RGB components
+      // This simplified formula gives a value between 0-1 indicating brightness
+      final luminance =
+          (0.299 * ((baseColor.r * 255.0).round() & 0xff) +
+              0.587 * ((baseColor.g * 255.0).round() & 0xff) +
+              0.114 * ((baseColor.b * 255.0).round() & 0xff)) /
+          255;
+
+      // If color is too dark (luminance < 0.5), lighten it
+      if (luminance < 0.5) {
+        return _lightenColor(baseColor, 0.2); // Lighten by 20%
+      }
+    }
+
+    return baseColor;
+  }
+
+  /// Helper method to lighten a color by a specified amount
+  ///
+  /// This utility function creates a lighter version of the provided color
+  /// by moving each RGB component towards white by the specified percentage.
+  ///
+  /// Parameters:
+  /// - color: The original color to lighten
+  /// - amount: The amount to lighten (0.0 to 1.0, where 1.0 is white)
+  ///
+  /// Returns a new color that is lighter than the original
+  static Color _lightenColor(Color color, double amount) {
+    return Color.fromARGB(
+      (color.a * 255.0).round() & 0xff,
+      (((color.r * 255.0).round() & 0xff) +
+              (255 - ((color.r * 255.0).round() & 0xff)) * amount)
+          .round(), // Move red towards 255
+      (((color.g * 255.0).round() & 0xff) +
+              (255 - ((color.g * 255.0).round() & 0xff)) * amount)
+          .round(), // Move green towards 255
+      (((color.b * 255.0).round() & 0xff) +
+              (255 - ((color.b * 255.0).round() & 0xff)) * amount)
+          .round(), // Move blue towards 255
+    );
   }
 
   /// Adjusts colors for better visibility in dark mode

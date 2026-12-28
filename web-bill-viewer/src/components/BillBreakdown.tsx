@@ -44,12 +44,24 @@ export default function BillBreakdown({ bill }: BillBreakdownProps) {
               {formatOriginalMoney(bill.tax, bill)}
             </span>
           </div>
-          <div className="flex justify-between py-1">
-            <span className="text-[var(--text-secondary)]">
-              Tip ({bill.tip_percentage}%)
+          {bill.tip_amount > 0 && (
+            <div className="flex justify-between py-1">
+              <span className="text-[var(--text-secondary)]">
+                {bill.tip_percentage > 0
+                  ? `Tip (${Math.round(bill.tip_percentage)}%)`
+                  : "Tip"}
+              </span>
+              <span className="font-semibold font-mono text-[var(--accent)] dark:text-white">
+                {formatOriginalMoney(bill.tip_amount, bill)}
+              </span>
+            </div>
+          )}
+          <div className="flex justify-between border-t border-[var(--border-light)] pt-3 dark:border-[var(--border-dark)]">
+            <span className="font-semibold text-[var(--accent)] dark:text-white">
+              Total
             </span>
-            <span className="font-semibold font-mono text-[var(--accent)] dark:text-white">
-              {formatOriginalMoney(bill.tip_amount, bill)}
+            <span className="font-bold font-mono text-[var(--accent)] dark:text-white">
+              {formatOriginalMoney(bill.total, bill)}
             </span>
           </div>
         </div>

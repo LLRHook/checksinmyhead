@@ -38,7 +38,12 @@ import 'widgets/groups_section.dart';
 /// A bottom sheet allowing users to select or add participants for bill splitting
 /// Provides recent people selection, new person addition, and navigation to bill entry
 class ParticipantSelectionSheet extends StatefulWidget {
-  const ParticipantSelectionSheet({super.key});
+  final List<Person> initialParticipants;
+
+  const ParticipantSelectionSheet({
+    super.key,
+    this.initialParticipants = const [],
+  });
 
   @override
   State<ParticipantSelectionSheet> createState() =>
@@ -96,24 +101,16 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
     if (!autoAdd) return;
     final displayName = await prefsService.getDisplayName();
     if (displayName == null || displayName.trim().isEmpty) return;
-    final name = displayName.trim();
-    final recents = await RecentPeopleManager.loadRecentPeople();
     if (!mounted) return;
 
-    // Keep the color this person already has, so they look the same on every bill.
-    final saved =
-        recents
-            .where((person) => person.name.toLowerCase() == name.toLowerCase())
-            .firstOrNull;
-    provider.addPerson(name, color: saved?.color);
+    provider.addPerson(displayName.trim());
   }
 
   /// Adds all members of a group as participants
-  void _onGroupTapped(
-    PeopleGroupWithMembers group,
-    ParticipantsProvider provider,
-  ) {
-    if (!provider.addGroup(group.members)) return;
+  void _onGroupTapped(PeopleGroupWithMembers group, ParticipantsProvider provider) {
+    for (final member in group.members) {
+      provider.addRecentPerson(member);
+    }
     GroupManager.markGroupUsed(group.group.id);
     HapticFeedback.selectionClick();
     setState(() => _selectedTab = 0); // Switch back to Recents
@@ -191,6 +188,9 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
               context,
               listen: false,
             );
+            for (final person in widget.initialParticipants) {
+              provider.addPerson(person.name, color: person.color);
+            }
             _autoAddSelf(provider);
           }
           return Container(
@@ -227,25 +227,6 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
                 ),
                 const SizedBox(height: 20),
                 _buildSheetHeader(context),
-                Consumer<ParticipantsProvider>(
-                  builder:
-                      (context, provider, _) =>
-                          provider.validationError == null
-                              ? const SizedBox.shrink()
-                              : Semantics(
-                                liveRegion: true,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: Text(
-                                    provider.validationError!,
-                                    style: TextStyle(
-                                      color:
-                                          Theme.of(context).colorScheme.error,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                ),
                 const SizedBox(height: 20),
                 _buildScrollableContent(context),
                 _buildContinueButton(context),
@@ -358,10 +339,9 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOut,
           decoration: BoxDecoration(
-            color:
-                isActive
-                    ? colorScheme.primary.withValues(alpha: 0.15)
-                    : Colors.transparent,
+            color: isActive
+                ? colorScheme.primary.withValues(alpha: 0.15)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(17),
           ),
           alignment: Alignment.center,
@@ -370,10 +350,9 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
             style: TextStyle(
               fontSize: 14,
               fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-              color:
-                  isActive
-                      ? colorScheme.primary
-                      : colorScheme.onSurface.withValues(alpha: 0.5),
+              color: isActive
+                  ? colorScheme.primary
+                  : colorScheme.onSurface.withValues(alpha: 0.5),
             ),
             child: Text(label),
           ),
@@ -399,21 +378,19 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
               secondChild: GroupsSection(
                 savedGroups: _savedGroups,
                 suggestedGroups: _suggestedGroups,
-                onGroupTapped:
-                    (group) => _onGroupTapped(
-                      group,
-                      Provider.of<ParticipantsProvider>(context, listen: false),
-                    ),
+                onGroupTapped: (group) => _onGroupTapped(
+                  group,
+                  Provider.of<ParticipantsProvider>(context, listen: false),
+                ),
                 onGroupSaved: _onGroupSaved,
                 onGroupDeleted: _onGroupDeleted,
                 onGroupRenamed: _onGroupRenamed,
                 onCreateGroup: _onCreateGroup,
                 recentPeople: _recentPeople,
               ),
-              crossFadeState:
-                  _selectedTab == 0
-                      ? CrossFadeState.showFirst
-                      : CrossFadeState.showSecond,
+              crossFadeState: _selectedTab == 0
+                  ? CrossFadeState.showFirst
+                  : CrossFadeState.showSecond,
               duration: const Duration(milliseconds: 300),
             ),
             const SizedBox(height: 24),
@@ -445,18 +422,34 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
   }
 }
 
-/// Shows the participant selection sheet and handles navigation to bill entry
-Future<void> showParticipantSelectionSheet(BuildContext context) async {
-  final participants = await showModalBottomSheet<List<Person>>(
+/// Opens the participant selection sheet and returns the selected list (or null if dismissed).
+Future<List<Person>?> pickParticipantsSheet(
+  BuildContext context, {
+  List<Person> initialParticipants = const [],
+}) {
+  return showModalBottomSheet<List<Person>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder:
-        (context) => const FractionallySizedBox(
+        (context) => FractionallySizedBox(
           heightFactor: 0.9,
-          child: ParticipantSelectionSheet(),
+          child: ParticipantSelectionSheet(
+            initialParticipants: initialParticipants,
+          ),
         ),
+  );
+}
+
+/// Shows the participant selection sheet and handles navigation to bill entry
+Future<void> showParticipantSelectionSheet(
+  BuildContext context, {
+  List<Person> initialParticipants = const [],
+}) async {
+  final participants = await pickParticipantsSheet(
+    context,
+    initialParticipants: initialParticipants,
   );
 
   if (participants != null && participants.isNotEmpty && context.mounted) {

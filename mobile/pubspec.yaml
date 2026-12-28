@@ -1,7 +1,7 @@
 name: checks_frontend
 description: "Billington — privacy-first receipt splitting"
 publish_to: 'none'
-version: 2.0.11+36
+version: 2.1.0+37
 
 environment:
   sdk: ^3.7.2
@@ -19,13 +19,14 @@ dependencies:
   path: ^1.8.3
   url_launcher: ^6.3.1
   http: ^1.5.0
-  logger: ^2.8.0
   image_picker: ^1.2.3
   app_links: ^6.4.1
   package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0

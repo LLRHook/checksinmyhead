@@ -229,14 +229,8 @@ class _PaymentMethodSheetState extends State<PaymentMethodSheet> {
                         Navigator.pop(context);
                       },
                       style: FilledButton.styleFrom(
-                        backgroundColor:
-                            Theme.of(context).brightness == Brightness.dark
-                                ? AppTheme.defaultPrimary
-                                : Colors.white,
-                        foregroundColor:
-                            Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white
-                                : Theme.of(context).colorScheme.primary,
+                        backgroundColor: colorScheme.primary,
+                        foregroundColor: colorScheme.onPrimary,
                         minimumSize: const Size.fromHeight(50),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),

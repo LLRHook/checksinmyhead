@@ -1,16 +1,8 @@
 # Billington Backend Development Roadmap
 
-> **Historical record. Not an operating guide.** This roadmap was written while the backend was being built (2025 to early 2026). The text below is kept as it was, with labels added on 2026-11-09. Its checkboxes, "current" diagrams, commands and next steps describe that time, not today.
->
-> What is true now:
->
-> - **Production.** The API runs on Render (`https://billington-api.onrender.com`) and the viewer on Vercel. Both are published through the [managed delivery gate](../ops/ci/README.md), not by hand.
-> - **Railway was abandoned.** The release API was pointed at Railway in [`26109fb`](https://github.com/LLRHook/checksinmyhead/commit/26109fba4b50c8c68273f51dff71e5f2bf5aef9f) (2026-03-28) and that change was reverted in [`7b97d03`](https://github.com/LLRHook/checksinmyhead/commit/7b97d038bdb40453976b56f260d37721fc3d5c15) (2026-04-22). Whether a Railway project or anything using it still exists is not established here (`FEAT-1793644501`).
-> - **Other abandoned plans.** Fly.io appears only in this file. No Cloudflare R2 code exists at the 1.4.0 tag or on `main`; tab image uploads were removed in [`9593849`](https://github.com/LLRHook/checksinmyhead/commit/9593849) (2026-09-10). Receipt OCR used Gemini from [`47d5fc1`](https://github.com/LLRHook/checksinmyhead/commit/47d5fc1) and left it in [`c43b698`](https://github.com/LLRHook/checksinmyhead/commit/c43b698) (both 2026-02-16); it now uses Anthropic Claude and does not save the image in Billington's database.
-> - **Local development.** `./dev.sh` from the repository root ([Quickstart](../README.md#quickstart)); the Compose services are listed in [README.md](README.md#development-commands).
-> - **Architecture, contracts and data handling.** [Technical overview](../docs/technical-overview.md), [API reference](../docs/backend-api.md) and [privacy inventory](../docs/privacy.md).
+> This file records the product's development history; completed milestones can describe earlier implementations. Current receipt scanning sends images to Anthropic Claude for parsing and does not save them in Billington's database. See [the current privacy policy](../docs/privacy.md) and [technical overview](../docs/technical-overview.md).
 
-## Project Overview (historical)
+## Project Overview
 Transform Billington from a local Flutter app into a Splitwise competitor with group trip features, image uploads, and collaborative bill splitting - all while maintaining privacy-first principles.
 
 ## Goals
@@ -44,7 +36,7 @@ Transform Billington from a local Flutter app into a Splitwise competitor with g
 - [X] Venmo deep linking for payments
 - [X] Beautiful UI matching marketing site design
 
-### Week 4: Flutter Integration 🔄 IN PROGRESS (historical plan; superseded)
+### Week 4: Flutter Integration 🔄 IN PROGRESS
 - [X] HTTP client service in Flutter
 - [X] Bill creation flow generates shareable links
 - [X] Send complete bill data (with PersonShares) to backend
@@ -198,10 +190,10 @@ Transform Billington from a local Flutter app into a Splitwise competitor with g
 
 **Milestone**: Full test coverage for core business logic, accurate documentation, one-command dev startup.
 
-## Phase 6: Production Deployment & Polish (historical plan; superseded)
+## Phase 6: Production Deployment & Polish
 *Goal: Live, reliable, production system*
 
-### Week 10-11: Deploy & Monitor (2-3 weeks) (historical plan; superseded)
+### Week 10-11: Deploy & Monitor (2-3 weeks)
 - [ ] **Backend Deployment**
   - [ ] Deploy to Railway/Render/Fly.io
   - [ ] Set up production PostgreSQL
@@ -227,10 +219,10 @@ Transform Billington from a local Flutter app into a Splitwise competitor with g
 
 ---
 
-## Phase 7: Growth Features (After MVP) (historical list)
+## Phase 7: Growth Features (After MVP)
 *Only add these if users ask for them*
 
-### Future Enhancements (Priority TBD) (historical list)
+### Future Enhancements (Priority TBD)
 - [ ] **Social Features**
   - [ ] User accounts (optional - maintain privacy-first)
   - [ ] Friend list / frequent travelers
@@ -254,13 +246,14 @@ Transform Billington from a local Flutter app into a Splitwise competitor with g
 
 ---
 
-## Architecture Reference (historical)
+## Architecture Reference
 
-### Project Structure (historical snapshot)
+### Current Project Structure
 ```
 Billington-backend/
 ├── cmd/
-│   └── bill-service/main.go       ✅ Working
+│   ├── bill-service/main.go       ✅ Working
+│   └── web-service/main.go        ✅ Working
 ├── pkg/
 │   ├── models/
 │   │   ├── bill.go                ✅ Updated (PaymentMethods, AddedByMemberID)
@@ -279,10 +272,14 @@ Billington-backend/
 │   │   ├── handler.go             ✅ (Multipart upload, MIME validation)
 │   │   ├── service.go             ✅ (Gemini 2.0 Flash Vision API)
 │   │   └── service_test.go        ✅ (9 test cases)
-│   └── tab/                       ✅ Complete
-│       ├── handler.go             ✅ (Join, Members, attribution)
-│       ├── service.go             ✅ (JoinTab, GetMembers)
-│       └── repository.go         ✅ (Member CRUD)
+│   ├── tab/                       ✅ Complete
+│   │   ├── handler.go             ✅ (Join, Members, attribution)
+│   │   ├── service.go             ✅ (JoinTab, GetMembers)
+│   │   └── repository.go         ✅ (Member CRUD)
+│   └── web/
+│       ├── handler.go             ✅ Complete
+│       └── templates/
+│           └── bill.html          ✅ Complete
 ├── web-bill-viewer/               ✅ Next.js app
 │   ├── app/
 │   │   ├── b/[id]/page.tsx        ✅ Updated (multiple payments)
@@ -295,7 +292,7 @@ Billington-backend/
 └── README.md
 ```
 
-### Service Architecture (historical snapshot)
+### Service Architecture (Current)
 ```
 ┌─────────────────┐    ┌─────────────────┐
 │   Mobile App    │    │  Next.js Viewer │
@@ -314,7 +311,7 @@ Billington-backend/
             └───────────┘
 ```
 
-### Service Architecture (After Tabs & Images) (historical plan; R2 and Gemini were abandoned)
+### Service Architecture (After Tabs & Images)
 ```
 ┌─────────────────┐    ┌─────────────────┐
 │   Mobile App    │    │  Next.js Viewer │
@@ -334,7 +331,7 @@ Billington-backend/
 
 ---
 
-## Status when this roadmap was written (historical)
+## Current Status
 
 ### ✅ Completed
 - Phase 1: Foundation (Go + PostgreSQL + Bill CRUD)
@@ -345,7 +342,7 @@ Billington-backend/
 - Phase X: Account-less Collaboration (Anonymous member tokens, join flow, attribution)
 - Phase D: Document and Test (Tests, docs, dev script)
 
-### ⏳ Next Up (historical; production is deployed, see the note at the top)
+### ⏳ Next Up
 1. Deploy to production (backend + frontend)
 2. Test full workflow with real group trip
 3. Move display name entry to onboarding flow (SharedPreferences)
@@ -398,7 +395,7 @@ Billington-backend/
 
 ---
 
-## Quick Reference (historical)
+## Quick Reference
 
 ### Test Curl (Create Bill)
 ```bash
@@ -441,7 +438,7 @@ curl -X POST http://localhost:8080/api/bills \
   }'
 ```
 
-### Start Local Dev (historical; use `./dev.sh` from the repository root)
+### Start Local Dev
 ```bash
 # Backend
 cd backend
@@ -452,12 +449,9 @@ cd web-bill-viewer
 npm run dev
 ```
 
-### Deploy commands (historical; Railway was abandoned)
-
-Not instructions. Publication goes through the [managed delivery gate](../ops/ci/README.md).
-
+### Deploy Commands (Future)
 ```bash
-# Backend to Railway (abandoned; historical)
+# Backend to Railway
 railway up
 
 # Frontend to Vercel

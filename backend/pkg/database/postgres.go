@@ -1,8 +1,7 @@
 package database
 
 import (
-	"backend/migrations"
-	"context"
+	"backend/pkg/models"
 	"fmt"
 	"os"
 	"strconv"
@@ -12,9 +11,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func InitDB(ctx context.Context, mode migrations.Mode) (*gorm.DB, *migrations.State, error) {
-	ctx, cancel := context.WithTimeout(ctx, migrations.MigrationTimeout)
-	defer cancel()
+func InitDB() (*gorm.DB, error) {
 	host := os.Getenv("DB_HOST")
 	port := os.Getenv("DB_PORT")
 	name := os.Getenv("DB_NAME")
@@ -23,7 +20,7 @@ func InitDB(ctx context.Context, mode migrations.Mode) (*gorm.DB, *migrations.St
 	sslmode := os.Getenv("DB_SSLMODE")
 
 	if host == "" || port == "" || name == "" || user == "" || pw == "" {
-		return nil, nil, fmt.Errorf("missing required database environment variables")
+		return nil, fmt.Errorf("missing required database environment variables")
 	}
 
 	if sslmode == "" {
@@ -33,30 +30,35 @@ func InitDB(ctx context.Context, mode migrations.Mode) (*gorm.DB, *migrations.St
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s TimeZone=America/New_York", host, user, pw, name, port, sslmode)
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-		Logger:               NewSQLLogger(),
-		DisableAutomaticPing: true,
+		Logger: NewSQLLogger(),
 	})
 	if err != nil {
-		return nil, nil, safeStartupError(err)
+		return nil, err
 	}
 
 	sqlDB, err := db.DB()
 	if err != nil {
-		return nil, nil, safeStartupError(err)
+		return nil, err
 	}
 	sqlDB.SetMaxOpenConns(envInt("DB_MAX_OPEN_CONNS", 10))
-	sqlDB.SetMaxIdleConns(envInt("DB_MAX_IDLE_CONNS", 5))
+	sqlDB.SetMaxIdleConns(envInt("DB_MAX_IDLE_CONNS", 1))
 	sqlDB.SetConnMaxLifetime(time.Duration(envInt("DB_CONN_MAX_LIFETIME_MINUTES", 30)) * time.Minute)
-	sqlDB.SetConnMaxIdleTime(time.Duration(envInt("DB_CONN_MAX_IDLE_MINUTES", 5)) * time.Minute)
+	sqlDB.SetConnMaxIdleTime(time.Duration(envInt("DB_CONN_MAX_IDLE_MINUTES", 1)) * time.Minute)
 
-	// Current models never define historical DDL. This also retires the old
-	// unchecked payer backfill: historical attribution is preserved verbatim.
-	state, err := migrations.Run(ctx, sqlDB, mode)
-	if err != nil {
-		_ = sqlDB.Close()
-		return nil, nil, safeStartupError(err)
+	// Gate migrations behind SKIP_AUTO_MIGRATE=true so steady-state cold starts
+	// skip dozens of information_schema round-trips against serverless Postgres.
+	if os.Getenv("SKIP_AUTO_MIGRATE") != "true" {
+		// Migrate parent tables first (Tab before Bill, since Bill has FK to Tab)
+		err = db.AutoMigrate(&models.Tab{}, &models.TabMember{}, &models.TabSettlement{}, &models.Bill{}, &models.Person{}, &models.BillItem{}, &models.ItemAssignment{}, &models.PersonShare{})
+		if err != nil {
+			return nil, err
+		}
+
+		// Backfill: set paid_by_member_id = added_by_member_id for existing tab bills
+		db.Exec("UPDATE bills SET paid_by_member_id = added_by_member_id WHERE tab_id IS NOT NULL AND added_by_member_id IS NOT NULL AND paid_by_member_id IS NULL")
 	}
-	return db, state, nil
+
+	return db, nil
 }
 
 func envInt(name string, fallback int) int {

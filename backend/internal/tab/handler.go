@@ -1,20 +1,16 @@
 package tab
 
 import (
-	"backend/internal/bill"
 	"backend/pkg/config"
-	"backend/pkg/database"
 	"backend/pkg/models"
-	"backend/pkg/mutation"
 	"backend/pkg/safehttp"
 	"backend/pkg/security"
 	"crypto/subtle"
 	"errors"
 	"fmt"
-
+	"log"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -43,10 +39,6 @@ func (h *TabHandler) getTabWithLookup(
 	c *gin.Context,
 	lookup func(uint) (*models.Tab, error),
 ) *models.Tab {
-	version, ok := safehttp.IdentityVersion(c)
-	if !ok {
-		return nil
-	}
 	id := c.Param("id")
 
 	token := safehttp.AccessToken(c)
@@ -63,26 +55,60 @@ func (h *TabHandler) getTabWithLookup(
 	}
 
 	tab, err := lookup(uint(idUint))
-	if err != nil && (!(errors.Is(err, mutation.Review) || errors.Is(err, bill.ErrIdentityReview)) || tab == nil) {
+	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(404, gin.H{"error": "tab not found"})
 			return nil
 		}
-		database.LogRequestError(err)
+		log.Printf("internal error: %v", err)
 		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return nil
 	}
 
-	if token == "" || tab.AccessToken == "" || subtle.ConstantTimeCompare([]byte(token), []byte(tab.AccessToken)) != 1 {
+	if subtle.ConstantTimeCompare([]byte(token), []byte(tab.AccessToken)) != 1 {
 		c.JSON(403, gin.H{"error": "token mismatch"})
-		return nil
-	}
-	if err != nil && version != 2 {
-		mutation.WriteError(c, bill.ErrClientUpgrade)
 		return nil
 	}
 
 	return tab
+}
+
+// getMemberFromQuery reads the member token from X-Member-Token header or ?m= query param.
+func (h *TabHandler) getMemberFromQuery(c *gin.Context, tabID uint) *models.TabMember {
+	memberToken := c.GetHeader("X-Member-Token")
+	if memberToken == "" {
+		memberToken = c.Query("m")
+	}
+	if memberToken == "" {
+		return nil
+	}
+	member, err := h.service.GetMemberByToken(memberToken)
+	if err != nil {
+		return nil
+	}
+	if member.TabID != tabID {
+		return nil
+	}
+	return member
+}
+
+// requireMemberForWrite allows legacy memberless tabs to keep working, while
+// requiring a per-installation member token once a tab has collaborators.
+func (h *TabHandler) requireMemberForWrite(c *gin.Context, tabID uint) (*models.TabMember, bool) {
+	if member := h.getMemberFromQuery(c, tabID); member != nil {
+		return member, true
+	}
+	members, err := h.service.GetMembers(tabID)
+	if err != nil {
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return nil, false
+	}
+	if len(members) == 0 {
+		return nil, true
+	}
+	c.JSON(403, gin.H{"error": "member token required"})
+	return nil, false
 }
 
 func (h *TabHandler) CreateTab(c *gin.Context) {
@@ -93,19 +119,7 @@ func (h *TabHandler) CreateTab(c *gin.Context) {
 		DisplayCurrency    string `json:"display_currency"`
 	}
 
-	if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, 16<<10, false); err != nil {
-		status := 400
-		if errors.Is(err, safehttp.ErrJSONTooLarge) {
-			status = 413
-		}
-		c.JSON(status, gin.H{"error": "bad request"})
-		return
-	}
-
-	body.Name = security.SanitizeString(body.Name)
-	body.Description = security.SanitizeString(body.Description)
-	body.CreatorDisplayName = security.SanitizeString(body.CreatorDisplayName)
-	if !utf8.ValidString(body.Name) || !utf8.ValidString(body.Description) || !utf8.ValidString(body.CreatorDisplayName) || utf8.RuneCountInString(body.Name) > 255 || utf8.RuneCountInString(body.Description) > 4096 || utf8.RuneCountInString(body.CreatorDisplayName) > 30 {
+	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(400, gin.H{"error": "bad request"})
 		return
 	}
@@ -115,22 +129,22 @@ func (h *TabHandler) CreateTab(c *gin.Context) {
 		displayCurrency = "USD"
 	}
 	tab := models.Tab{
-		Name:            body.Name,
-		Description:     body.Description,
+		Name:            security.SanitizeString(body.Name),
+		Description:     security.SanitizeString(body.Description),
 		DisplayCurrency: displayCurrency,
 	}
 
 	token, err := security.GenerateSecureToken()
 	if err != nil {
-		database.LogRequestError(err)
+		log.Printf("internal error: %v", err)
 		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 	tab.AccessToken = token
 
-	creator, err := h.service.CreateTab(c.Request.Context(), &tab, body.CreatorDisplayName)
+	err = h.service.CreateTab(&tab)
 	if err != nil {
-		database.LogRequestError(err)
+		log.Printf("internal error: %v", err)
 		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
@@ -141,9 +155,13 @@ func (h *TabHandler) CreateTab(c *gin.Context) {
 		"share_url":    fmt.Sprintf("%s/t/%d?t=%s", config.AppDomain(), tab.ID, token),
 	}
 
-	if creator != nil {
-		resp["member_token"] = creator.MemberToken
-		resp["member_id"] = creator.ID
+	creatorName := security.SanitizeString(body.CreatorDisplayName)
+	if creatorName != "" {
+		member, err := h.service.JoinTabAsCreator(tab.ID, creatorName)
+		if err == nil {
+			resp["member_token"] = member.MemberToken
+			resp["member_id"] = member.ID
+		}
 	}
 
 	c.JSON(201, resp)
@@ -155,101 +173,231 @@ func (h *TabHandler) GetTab(c *gin.Context) {
 		return
 	}
 
-	viewer, err := bill.ViewerMember(tab.ID, tab.Members, safehttp.MemberToken(c))
-	if err != nil {
-		mutation.WriteError(c, err)
-		return
-	}
-	version, _ := safehttp.IdentityVersion(c)
-	if version == 2 {
-		safehttp.JSONValue(c, 200, viewTab(*tab, viewer))
-		return
-	}
-	if err := legacyTabRepresentable(tab); err != nil {
-		mutation.WriteError(c, err)
-		return
-	}
 	tab.AccessToken = ""
-	for i := range tab.Bills {
-		tab.Bills[i] = bill.LegacyBill(tab.Bills[i])
-	}
-	safehttp.JSONValue(c, 200, tab)
+	c.JSON(200, tab)
 }
 
 func (h *TabHandler) AddBillToTab(c *gin.Context) {
-	version, ok := safehttp.IdentityVersion(c)
-	if !ok {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil || id == 0 {
-		c.JSON(400, gin.H{"error": "invalid tab id"})
+
+	if tab.Finalized {
+		c.JSON(400, gin.H{"error": "tab is finalized"})
 		return
 	}
+
 	var body struct {
-		BillID           uint   `json:"bill_id"`
-		BillToken        string `json:"bill_token"`
-		ExpectedRevision *int64 `json:"expected_revision"`
+		BillID    uint   `json:"bill_id"`
+		BillToken string `json:"bill_token"`
 	}
-	if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, 4<<10, true); err != nil {
+	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(400, gin.H{"error": "bad request"})
 		return
 	}
-	memberToken := safehttp.MemberToken(c)
-	if version == 2 && (body.ExpectedRevision == nil || *body.ExpectedRevision < 0) || version == 1 && body.ExpectedRevision != nil {
-		mutation.WriteError(c, mutation.Invalid)
+
+	member, allowed := h.requireMemberForWrite(c, tab.ID)
+	if !allowed {
 		return
 	}
-	command := AttachBillCommand{TabID: uint(id), BillID: body.BillID, BillToken: body.BillToken,
-		TabToken: safehttp.AccessToken(c), MemberToken: memberToken, IdentityVersion: version, ExpectedRevision: body.ExpectedRevision}
-	err = h.service.AddBillToTab(c.Request.Context(), command)
-	switch {
-	case errors.Is(err, ErrInvalidAttachment):
-		c.JSON(400, gin.H{"error": "bill id and source token are required"})
-	case errors.Is(err, ErrDestinationForbidden):
-		c.JSON(403, gin.H{"error": "destination access denied"})
-	case errors.Is(err, ErrTabFinalized):
-		c.JSON(400, gin.H{"error": "tab is finalized"})
-	case errors.Is(err, ErrSourceUnavailable):
-		c.JSON(404, gin.H{"error": "source bill unavailable"})
-	case err != nil:
-		mutation.WriteError(c, err)
-	default:
-		c.JSON(200, gin.H{"status": "ok"})
+	var memberID *uint
+	if member != nil {
+		memberID = &member.ID
 	}
+
+	err := h.service.AddBillToTab(tab.ID, body.BillID, body.BillToken, memberID)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(404, gin.H{"error": "bill not found"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+
+	c.JSON(200, gin.H{"status": "ok"})
 }
 
-func (h *TabHandler) UpdateBillItemAssignments(c *gin.Context)      { h.updateClaims(c, true) }
-func (h *TabHandler) UpdateBillItemAssignmentsBatch(c *gin.Context) { h.updateClaims(c, false) }
-func (h *TabHandler) updateClaims(c *gin.Context, single bool) {
-	access := writeAccess(c)
-	if access == nil {
+func (h *TabHandler) RemoveBillFromTab(c *gin.Context) {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
-	id, err := strconv.ParseUint(c.Param("billId"), 10, 63)
-	if err != nil || id == 0 {
-		mutation.WriteError(c, mutation.Invalid)
+
+	if tab.Finalized {
+		c.JSON(400, gin.H{"error": "tab is finalized"})
 		return
 	}
-	updates, expected, err := bill.DecodeClaim(c, single)
+
+	if _, allowed := h.requireMemberForWrite(c, tab.ID); !allowed {
+		return
+	}
+
+	billID, err := strconv.ParseUint(c.Param("billId"), 10, 32)
 	if err != nil {
-		if !c.IsAborted() {
-			bill.WriteClaimError(c, err)
-		}
+		c.JSON(400, gin.H{"error": "invalid bill id"})
 		return
 	}
-	if err := h.service.UpdateBillItemAssignmentsBatch(c.Request.Context(), AssignmentCommand{Access: *access, BillID: uint(id), Updates: updates, ExpectedRevision: expected}); err != nil {
-		bill.WriteClaimError(c, err)
+
+	if err := h.service.RemoveBillFromTab(tab.ID, uint(billID)); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, gin.H{"error": "bill not found in tab"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+
+	c.JSON(200, gin.H{"status": "ok"})
+}
+
+func (h *TabHandler) UpdateBillItemAssignments(c *gin.Context) {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
+		return
+	}
+
+	if tab.Finalized {
+		c.JSON(400, gin.H{"error": "tab is finalized"})
+		return
+	}
+	if _, allowed := h.requireMemberForWrite(c, tab.ID); !allowed {
+		return
+	}
+
+	billID, err := strconv.ParseUint(c.Param("billId"), 10, 32)
+	if err != nil {
+		c.JSON(400, gin.H{"error": "invalid bill id"})
+		return
+	}
+
+	itemID, err := strconv.ParseUint(c.Param("itemId"), 10, 32)
+	if err != nil {
+		c.JSON(400, gin.H{"error": "invalid item id"})
+		return
+	}
+
+	var body struct {
+		ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
+		Assignments       []models.RawAssignmentInput `json:"assignments"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(400, gin.H{"error": "bad request"})
+		return
+	}
+	assignments, errMsg := models.ValidateAssignmentInputs(body.Assignments)
+	if errMsg != "" {
+		c.JSON(400, gin.H{"error": errMsg})
+		return
+	}
+	expectedUpdatedAt, parseErr := models.ParseExpectedUpdatedAt(body.ExpectedUpdatedAt)
+	if parseErr != nil {
+		c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
+		return
+	}
+
+	if err := h.service.UpdateBillItemAssignments(tab.ID, uint(billID), uint(itemID), assignments, expectedUpdatedAt); err != nil {
+		if err == ErrAssignmentConflict {
+			c.JSON(409, gin.H{"error": "item changed; refresh and try again"})
+			return
+		}
+		if err == ErrItemAlreadyPaid {
+			c.JSON(409, gin.H{"error": "paid shares cannot be changed"})
+			return
+		}
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(404, gin.H{"error": "bill item not found"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+
+	c.JSON(200, gin.H{"status": "ok"})
+}
+
+func (h *TabHandler) UpdateBillItemAssignmentsBatch(c *gin.Context) {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
+		return
+	}
+	if tab.Finalized {
+		c.JSON(400, gin.H{"error": "tab is finalized"})
+		return
+	}
+	if _, allowed := h.requireMemberForWrite(c, tab.ID); !allowed {
+		return
+	}
+	billID, err := strconv.ParseUint(c.Param("billId"), 10, 32)
+	if err != nil {
+		c.JSON(400, gin.H{"error": "invalid bill id"})
+		return
+	}
+	var body struct {
+		Updates []struct {
+			ItemID            uint                        `json:"item_id"`
+			ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
+			Assignments       []models.RawAssignmentInput `json:"assignments"`
+		} `json:"updates"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || len(body.Updates) == 0 {
+		c.JSON(400, gin.H{"error": "item updates are required"})
+		return
+	}
+
+	updates := make([]BillItemAssignmentsUpdate, 0, len(body.Updates))
+	seenItems := make(map[uint]struct{}, len(body.Updates))
+	for _, itemUpdate := range body.Updates {
+		if itemUpdate.ItemID == 0 {
+			c.JSON(400, gin.H{"error": "invalid item id"})
+			return
+		}
+		if _, exists := seenItems[itemUpdate.ItemID]; exists {
+			c.JSON(400, gin.H{"error": "duplicate item update"})
+			return
+		}
+		seenItems[itemUpdate.ItemID] = struct{}{}
+		assignments, errMsg := models.ValidateAssignmentInputs(itemUpdate.Assignments)
+		if errMsg != "" {
+			c.JSON(400, gin.H{"error": errMsg})
+			return
+		}
+		expectedUpdatedAt, parseErr := models.ParseExpectedUpdatedAt(itemUpdate.ExpectedUpdatedAt)
+		if parseErr != nil {
+			c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
+			return
+		}
+		updates = append(updates, BillItemAssignmentsUpdate{
+			ItemID: itemUpdate.ItemID, Assignments: assignments, ExpectedUpdatedAt: expectedUpdatedAt,
+		})
+	}
+	if err := h.service.UpdateBillItemAssignmentsBatch(tab.ID, uint(billID), updates); err != nil {
+		switch {
+		case errors.Is(err, ErrAssignmentConflict):
+			c.JSON(409, gin.H{"error": "item changed; refresh and try again"})
+		case errors.Is(err, ErrItemAlreadyPaid):
+			c.JSON(409, gin.H{"error": "paid shares cannot be changed"})
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			c.JSON(404, gin.H{"error": "bill item not found"})
+		default:
+			log.Printf("internal error: %v", err)
+			c.JSON(500, gin.H{"error": "an internal error occurred"})
+		}
 		return
 	}
 	c.JSON(200, gin.H{"status": "ok"})
 }
 
 func (h *TabHandler) UpdateBillPersonSharePaid(c *gin.Context) {
-	access := writeAccess(c)
-	if access == nil {
+	tab := h.getTabAndValidate(c)
+	if tab == nil {
 		return
 	}
+
 	billID, err := strconv.ParseUint(c.Param("billId"), 10, 32)
 	if err != nil {
 		c.JSON(400, gin.H{"error": "invalid bill id"})
@@ -263,44 +411,75 @@ func (h *TabHandler) UpdateBillPersonSharePaid(c *gin.Context) {
 	var body struct {
 		Paid *bool `json:"paid"`
 	}
-	if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, safehttp.MutationBodyLimit, identityStrict(c)); err != nil || body.Paid == nil {
+	if err := c.ShouldBindJSON(&body); err != nil || body.Paid == nil {
 		c.JSON(400, gin.H{"error": "paid field required"})
 		return
 	}
-	if err := h.service.UpdateBillPersonSharePaid(c.Request.Context(), SharePaidCommand{Access: *access, BillID: uint(billID), ShareID: uint(shareID), Paid: *body.Paid}); err != nil {
+	member := h.getMemberFromQuery(c, tab.ID)
+	if member == nil {
+		c.JSON(403, gin.H{"error": "member token required"})
+		return
+	}
+	var matchingShare *models.PersonShare
+	for i := range tab.Bills {
+		if tab.Bills[i].ID != uint(billID) {
+			continue
+		}
+		for j := range tab.Bills[i].PersonShares {
+			if tab.Bills[i].PersonShares[j].ID == uint(shareID) {
+				matchingShare = &tab.Bills[i].PersonShares[j]
+				break
+			}
+		}
+	}
+	if matchingShare == nil || !strings.EqualFold(matchingShare.PersonName, member.DisplayName) {
+		c.JSON(403, gin.H{"error": "share does not belong to member"})
+		return
+	}
+	if err := h.service.UpdateBillPersonSharePaid(tab.ID, uint(billID), uint(shareID), *body.Paid); err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(404, gin.H{"error": "share not found"})
 			return
 		}
-		mutation.WriteError(c, err)
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 	c.JSON(200, gin.H{"status": "ok"})
 }
 
 func (h *TabHandler) UpdateTab(c *gin.Context) {
-	access := writeAccess(c)
-	if access == nil {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
+	if !h.requireCreator(c, tab.ID, "update tab settings") {
+		return
+	}
+
+	if tab.Finalized {
+		c.JSON(400, gin.H{"error": "tab is finalized"})
+		return
+	}
+
 	var body struct {
 		Name            *string `json:"name"`
 		Description     *string `json:"description"`
 		DisplayCurrency *string `json:"display_currency"`
 	}
-	if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, safehttp.MutationBodyLimit, identityStrict(c)); err != nil {
+	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(400, gin.H{"error": "bad request"})
 		return
 	}
 
-	update := SettingsCommand{Access: *access}
+	update := &models.Tab{ID: tab.ID}
 	if body.Name != nil {
 		sanitized := security.SanitizeString(*body.Name)
-		update.Name = &sanitized
+		update.Name = sanitized
 	}
 	if body.Description != nil {
 		sanitized := security.SanitizeString(*body.Description)
-		update.Description = &sanitized
+		update.Description = sanitized
 	}
 	if body.DisplayCurrency != nil {
 		currency := strings.ToUpper(strings.TrimSpace(*body.DisplayCurrency))
@@ -308,63 +487,57 @@ func (h *TabHandler) UpdateTab(c *gin.Context) {
 			c.JSON(400, gin.H{"error": "invalid display currency"})
 			return
 		}
-		update.DisplayCurrency = &currency
+		update.DisplayCurrency = currency
 	}
 
-	err := h.service.UpdateTab(c.Request.Context(), update)
+	err := h.service.UpdateTab(update)
 	if err != nil {
-		mutation.WriteError(c, err)
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 
 	c.JSON(200, gin.H{"status": "ok"})
 }
 
-func (h *TabHandler) FinalizeTab(c *gin.Context) {
-	access := writeAccess(c)
-	if access == nil {
-		return
-	}
-	rows, err := h.service.FinalizeTab(c.Request.Context(), FinalizeCommand{Access: *access})
+func (h *TabHandler) requireCreator(c *gin.Context, tabID uint, action string) bool {
+	members, err := h.service.GetMembers(tabID)
 	if err != nil {
-		mutation.WriteError(c, err)
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return false
+	}
+	if len(members) == 0 {
+		return true
+	}
+	member := h.getMemberFromQuery(c, tabID)
+	if member == nil || member.Role != "creator" {
+		c.JSON(403, gin.H{"error": "only the tab creator can " + action})
+		return false
+	}
+	return true
+}
+
+func (h *TabHandler) FinalizeTab(c *gin.Context) {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
-	version, _ := safehttp.IdentityVersion(c)
-	if version == 2 {
-		var viewer *uint
-		if len(rows) > 0 {
-			viewer = rows[0].ViewerMemberID
-		}
-		safehttp.JSONValue(c, 200, viewSettlements(models.Tab{ID: access.TabID}, rows, viewer, nil))
+
+	if !h.requireCreator(c, tab.ID, "finalize") {
 		return
 	}
-	c.JSON(200, rows)
+
+	settlements, err := h.service.FinalizeTab(tab.ID)
+	if err != nil {
+		c.JSON(400, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(200, settlements)
 }
 
 func (h *TabHandler) GetSettlements(c *gin.Context) {
-	if reader, ok := h.service.(SettlementReader); ok {
-		access := writeAccess(c)
-		if access == nil {
-			return
-		}
-		history, err := reader.ReadSettlements(c.Request.Context(), *access)
-		if err != nil {
-			mutation.WriteError(c, err)
-			return
-		}
-		version, _ := safehttp.IdentityVersion(c)
-		if version == 2 {
-			safehttp.JSONValue(c, 200, history)
-		} else {
-			if history.ReviewStatus != "ready" && history.ReviewStatus != "legacy_identity_review_required" {
-				mutation.WriteError(c, bill.ErrClientUpgrade)
-				return
-			}
-			safehttp.JSONValue(c, 200, history.RawRows)
-		}
-		return
-	}
 	tab := h.getTabAuthAndValidate(c)
 	if tab == nil {
 		return
@@ -372,7 +545,7 @@ func (h *TabHandler) GetSettlements(c *gin.Context) {
 
 	settlements, err := h.service.GetSettlements(tab.ID)
 	if err != nil {
-		database.LogRequestError(err)
+		log.Printf("internal error: %v", err)
 		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
@@ -381,10 +554,14 @@ func (h *TabHandler) GetSettlements(c *gin.Context) {
 }
 
 func (h *TabHandler) UpdateSettlement(c *gin.Context) {
-	access := writeAccess(c)
-	if access == nil {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
+	if _, allowed := h.requireMemberForWrite(c, tab.ID); !allowed {
+		return
+	}
+
 	settlementID, err := strconv.ParseUint(c.Param("settlementId"), 10, 32)
 	if err != nil {
 		c.JSON(400, gin.H{"error": "invalid settlement id"})
@@ -394,17 +571,18 @@ func (h *TabHandler) UpdateSettlement(c *gin.Context) {
 	var body struct {
 		Paid *bool `json:"paid"`
 	}
-	if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, safehttp.MutationBodyLimit, identityStrict(c)); err != nil || body.Paid == nil {
+	if err := c.ShouldBindJSON(&body); err != nil || body.Paid == nil {
 		c.JSON(400, gin.H{"error": "paid field required"})
 		return
 	}
 
-	if err := h.service.UpdateSettlementPaid(c.Request.Context(), SettlementPaidCommand{Access: *access, SettlementID: uint(settlementID), Paid: *body.Paid}); err != nil {
+	if err := h.service.UpdateSettlementPaid(tab.ID, uint(settlementID), *body.Paid); err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(404, gin.H{"error": "settlement not found"})
 			return
 		}
-		mutation.WriteError(c, err)
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 
@@ -412,43 +590,75 @@ func (h *TabHandler) UpdateSettlement(c *gin.Context) {
 }
 
 func (h *TabHandler) JoinTab(c *gin.Context) {
-	access := writeAccess(c)
-	if access == nil {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
+
+	// A persisted member token makes retries idempotent. This prevents a
+	// repeated invite tap from creating a second member for the same install.
+	if existing := h.getMemberFromQuery(c, tab.ID); existing != nil {
+		c.JSON(200, gin.H{
+			"member_id":    existing.ID,
+			"member_token": existing.MemberToken,
+			"display_name": existing.DisplayName,
+			"role":         existing.Role,
+		})
+		return
+	}
+
 	var body struct {
 		DisplayName string `json:"display_name"`
 	}
-	if access.MemberToken == "" {
-		if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, safehttp.MutationBodyLimit, identityStrict(c)); err != nil {
-			c.JSON(400, gin.H{"error": "bad request"})
-			return
-		}
-		body.DisplayName = security.SanitizeString(body.DisplayName)
-		if body.DisplayName == "" || utf8.RuneCountInString(body.DisplayName) > 30 {
-			c.JSON(400, gin.H{"error": "display_name must be 1-30 characters"})
-			return
-		}
-	}
-	member, replay, err := h.service.JoinTab(c.Request.Context(), JoinCommand{Access: *access, DisplayName: body.DisplayName})
-	if err != nil {
-		mutation.WriteError(c, err)
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(400, gin.H{"error": "bad request"})
 		return
 	}
-	status := 201
-	if replay {
-		status = 200
+
+	name := security.SanitizeString(body.DisplayName)
+	if name == "" || len(name) > 30 {
+		c.JSON(400, gin.H{"error": "display_name must be 1-30 characters"})
+		return
 	}
-	c.JSON(status, gin.H{"member_id": member.ID, "member_token": member.MemberToken, "display_name": member.DisplayName, "role": member.Role})
+
+	member, err := h.service.JoinTab(tab.ID, name)
+	if err != nil {
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+
+	c.JSON(201, gin.H{
+		"member_id":    member.ID,
+		"member_token": member.MemberToken,
+		"display_name": member.DisplayName,
+		"role":         member.Role,
+	})
 }
 
 func (h *TabHandler) LeaveTab(c *gin.Context) {
-	access := writeAccess(c)
-	if access == nil {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
 		return
 	}
-	if err := h.service.DeleteMember(c.Request.Context(), LeaveCommand{Access: *access}); err != nil {
-		mutation.WriteError(c, err)
+
+	member := h.getMemberFromQuery(c, tab.ID)
+	if member == nil {
+		c.JSON(403, gin.H{"error": "member token required"})
+		return
+	}
+	if member.Role == "creator" {
+		c.JSON(400, gin.H{"error": "the tab creator cannot leave the tab"})
+		return
+	}
+
+	if err := h.service.DeleteMember(tab.ID, member.ID); err != nil {
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(404, gin.H{"error": "member not found"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 	c.JSON(200, gin.H{"status": "ok"})
@@ -462,35 +672,10 @@ func (h *TabHandler) GetMembers(c *gin.Context) {
 
 	members, err := h.service.GetMembers(tab.ID)
 	if err != nil {
-		database.LogRequestError(err)
+		log.Printf("internal error: %v", err)
 		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 
-	if _, err := bill.ViewerMember(tab.ID, members, safehttp.MemberToken(c)); err != nil {
-		mutation.WriteError(c, err)
-		return
-	}
 	c.JSON(200, members)
-}
-
-// writeAccess parses capabilities; current authority/state is resolved only by
-// the repository after acquiring the tab root lock.
-func writeAccess(c *gin.Context) *TabAccess {
-	if _, ok := safehttp.IdentityVersion(c); !ok {
-		return nil
-	}
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil || id == 0 {
-		safehttp.StopRejectedBody(c.Writer, c.Request)
-		c.JSON(400, gin.H{"error": "invalid tab id"})
-		return nil
-	}
-	member := safehttp.MemberToken(c)
-	return &TabAccess{TabID: uint(id), TabToken: safehttp.AccessToken(c), MemberToken: member}
-}
-
-func identityStrict(c *gin.Context) bool {
-	version, _ := safehttp.ParseIdentityVersion(c.Request.Header)
-	return version == 2
 }

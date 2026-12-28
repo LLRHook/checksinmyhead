@@ -16,11 +16,11 @@
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import 'package:flutter/material.dart';
-import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
+import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
 
 // Import refactored components
 import 'models/bill_summary_data.dart';
@@ -88,8 +88,29 @@ class BillSummaryScreen extends StatefulWidget {
 class _BillSummaryScreenState extends State<BillSummaryScreen> {
   // Bill summary data
   late BillSummaryData _summaryData;
-  final _saveHandle = RecentBillsManager.newOperationHandle();
   final Set<int> _ownerClaimedItems = <int>{};
+  String _ownerName = 'Host';
+  double _ownerShareTotal = 0.0;
+  String? _paidByName;
+  String? _savedDisplayName;
+
+  Person get _ownerPerson => Person(name: _ownerName, color: Colors.teal);
+
+  List<String> get _payerOptions {
+    final seen = <String>{};
+    final options = <String>[];
+    for (final p in widget.participants) {
+      final name = p.name.trim();
+      if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+        options.add(name);
+      }
+    }
+    final saved = _savedDisplayName?.trim() ?? '';
+    if (saved.isNotEmpty && seen.add(saved.toLowerCase())) {
+      options.insert(0, saved);
+    }
+    return options;
+  }
 
   @override
   void initState() {
@@ -120,6 +141,81 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
       paymentMethods: const <Map<String, String>>[],
       currencyCode: widget.currencyCode,
     );
+
+    if (widget.lazyMode) {
+      _loadOwnerName();
+    } else if (widget.participants.isNotEmpty) {
+      _paidByName = widget.participants.first.name;
+      _summaryData = _summaryData.copyWith(paidByName: _paidByName);
+      _initPayerName();
+    }
+  }
+
+  Future<void> _initPayerName() async {
+    final saved = (await PreferencesService().getDisplayName())?.trim() ?? '';
+    if (!mounted || saved.isEmpty) return;
+    setState(() {
+      _savedDisplayName = saved;
+      final match = widget.participants
+          .where((p) => p.name.trim().toLowerCase() == saved.toLowerCase())
+          .map((p) => p.name.trim())
+          .firstOrNull;
+      if (match != null) {
+        _paidByName = match;
+        _summaryData = _summaryData.copyWith(paidByName: match);
+      }
+    });
+  }
+
+  Future<void> _loadOwnerName() async {
+    final saved = await PreferencesService().getDisplayName();
+    final trimmed = saved?.trim() ?? '';
+    if (!mounted || trimmed.isEmpty) return;
+    setState(() {
+      _ownerName = trimmed;
+      if (_ownerClaimedItems.isNotEmpty) {
+        _syncOwnerClaims();
+      }
+    });
+  }
+
+  double _roundCents(double value) => (value * 100).roundToDouble() / 100;
+
+  void _syncOwnerClaims() {
+    final owner = _ownerPerson;
+    final updatedItems = <BillItem>[
+      for (var index = 0; index < widget.items.length; index++)
+        BillItem(
+          name: widget.items[index].name,
+          price: widget.items[index].price,
+          assignments:
+              _ownerClaimedItems.contains(index) ? {owner: 100.0} : {},
+        ),
+    ];
+
+    final ownerSubtotal = _ownerClaimedItems.fold<double>(
+      0,
+      (sum, index) => sum + widget.items[index].price,
+    );
+    final proportion =
+        widget.subtotal > 0
+            ? (ownerSubtotal / widget.subtotal).clamp(0.0, 1.0)
+            : 0.0;
+    final ownerTax = _roundCents(widget.tax * proportion);
+    final ownerTip = _roundCents(widget.tipAmount * proportion);
+    final ownerTotal = _roundCents(ownerSubtotal + ownerTax + ownerTip);
+
+    _ownerShareTotal = _ownerClaimedItems.isEmpty ? 0.0 : ownerTotal;
+    _summaryData = _summaryData.copyWith(
+      items: updatedItems,
+      subtotal: widget.subtotal,
+      tax: widget.tax,
+      tipAmount: widget.tipAmount,
+      total: widget.total,
+      participants: _ownerClaimedItems.isEmpty ? const [] : [owner],
+      personShares:
+          _ownerClaimedItems.isEmpty ? const {} : {owner: ownerTotal},
+    );
   }
 
   void _toggleOwnerItem(int itemIndex, bool selected) {
@@ -129,29 +225,7 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
       } else {
         _ownerClaimedItems.remove(itemIndex);
       }
-
-      final remaining = <BillItem>[
-        for (var index = 0; index < widget.items.length; index++)
-          if (!_ownerClaimedItems.contains(index)) widget.items[index],
-      ];
-      final remainingSubtotal = remaining.fold<double>(
-        0,
-        (sum, entry) => sum + entry.price,
-      );
-      final proportion =
-          widget.subtotal > 0
-              ? (remainingSubtotal / widget.subtotal).clamp(0.0, 1.0)
-              : 0.0;
-      final remainingTax = widget.tax * proportion;
-      final remainingTip = widget.tipAmount * proportion;
-
-      _summaryData = _summaryData.copyWith(
-        items: remaining,
-        subtotal: remainingSubtotal,
-        tax: remainingTax,
-        tipAmount: remainingTip,
-        total: remainingSubtotal + remainingTax + remainingTip,
-      );
+      _syncOwnerClaims();
     });
   }
 
@@ -228,10 +302,21 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Select your items now. Only the rest will be shared with your friends.',
+                          'Select your items now. They\'ll stay on the receipt as paid so totals still match.',
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
+                        if (_ownerClaimedItems.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Your share (marked paid): ${CurrencyFormatter.formatCurrency(_ownerShareTotal, currencyCode: widget.currencyCode)} · Remaining for friends: ${CurrencyFormatter.formatCurrency((widget.total - _ownerShareTotal).clamp(0.0, widget.total), currencyCode: widget.currencyCode)}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         for (
                           var index = 0;
@@ -257,7 +342,45 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                       ],
 
                       // Individual shares section
-                      if (sortedParticipants.isNotEmpty) ...[
+                      if (!widget.lazyMode && sortedParticipants.isNotEmpty) ...[
+                        if (_payerOptions.length > 1 || widget.tab != null) ...[
+                          Text(
+                            'Paid by',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: sectionTitleColor,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final option in _payerOptions)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ChoiceChip(
+                                      label: Text(option),
+                                      selected:
+                                          _paidByName?.toLowerCase() ==
+                                          option.toLowerCase(),
+                                      onSelected: (_) {
+                                        setState(() {
+                                          _paidByName = option;
+                                          _summaryData = _summaryData.copyWith(
+                                            paidByName: option,
+                                          );
+                                        });
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         Text(
                           'Individual Shares',
                           style: Theme.of(
@@ -311,13 +434,13 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                 await DoneButtonHandler.handleDone(
                   context,
                   data: _summaryData,
-                  operationHandle: _saveHandle,
                   lazyMode: widget.lazyMode,
                   tab: widget.tab,
                 );
               },
               data:
                   _summaryData, // Pass the entire data object instead of individual props
+              lazyMode: widget.lazyMode,
               tab: widget.tab,
             ),
           ),

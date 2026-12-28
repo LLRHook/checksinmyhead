@@ -2,11 +2,12 @@ package receipt
 
 import (
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -44,73 +45,50 @@ const (
 	ErrOverloaded     ParseErrorCode = "overloaded"
 	ErrProviderDown   ParseErrorCode = "provider_down"
 	ErrBadResponse    ParseErrorCode = "bad_response"
-	ErrInvalidPeer    ParseErrorCode = "invalid_peer"
 )
 
-// ParseError contains only finite policy data, never an upstream cause or payload.
+// ParseError is a structured error from receipt parsing with a machine-readable code.
 type ParseError struct {
-	Code             ParseErrorCode
-	RetryAfter       int // seconds; zero deliberately omits a retry hint
-	unsupportedImage bool
+	Code    ParseErrorCode
+	Message string
 }
 
 func (e *ParseError) Error() string {
-	switch e.Code {
-	case ErrRateLimited:
-		return "receipt rate limited"
-	case ErrAuthFailed:
-		return "receipt authentication unavailable"
-	case ErrInvalidRequest:
-		return "invalid receipt request"
-	case ErrImageTooLarge:
-		return "receipt image too large"
-	case ErrOverloaded:
-		return "receipt scanner overloaded"
-	case ErrProviderDown:
-		return "receipt provider unavailable"
-	case ErrBadResponse:
-		return "invalid receipt response"
-	case ErrInvalidPeer:
-		return "invalid receipt peer"
-	default:
-		return "receipt parsing failed"
-	}
+	return e.Message
 }
 
-// Service owns a private, bounded HTTP/1 transport for the fixed provider.
+// Service handles receipt parsing via the Anthropic Messages API.
 type Service struct {
-	apiKey     string
-	httpClient *http.Client
-	transport  *providerTransport
-	policy     policy
+	apiKey        string
+	model         string
+	fallbackModel string
+	httpClient    *http.Client
 }
 
-// NewService reads only backend configuration. Missing keys preserve route omission;
-// malformed policy is checked separately by the executable even when OCR is disabled.
+// NewService creates a new receipt parsing service.
+// Reads ANTHROPIC_API_KEY, and optional RECEIPT_MODEL / RECEIPT_FALLBACK_MODEL from environment.
 func NewService() (*Service, error) {
-	p, err := parsePolicy(os.Getenv("OCR_MAX_INFLIGHT"))
-	if err != nil {
-		return nil, err
+	apiKey := os.Getenv("ANTHROPIC_API_KEY")
+	if apiKey == "" {
+		return nil, fmt.Errorf("ANTHROPIC_API_KEY environment variable is required")
 	}
-	key := os.Getenv("ANTHROPIC_API_KEY")
-	if key == "" {
-		return nil, errors.New("receipt API key is not configured")
+	model := strings.TrimSpace(os.Getenv("RECEIPT_MODEL"))
+	if model == "" {
+		model = defaultAnthropicModel
 	}
-	transport := newProviderTransport(p.slots)
-	return &Service{apiKey: key, policy: p, transport: transport, httpClient: &http.Client{Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}, nil
+	fallbackModel := strings.TrimSpace(os.Getenv("RECEIPT_FALLBACK_MODEL"))
+	if fallbackModel == "" {
+		fallbackModel = defaultFallbackAnthropicModel
+	}
+	return &Service{
+		apiKey:        apiKey,
+		model:         model,
+		fallbackModel: fallbackModel,
+		httpClient: &http.Client{
+			Timeout: 30 * time.Second,
+		},
+	}, nil
 }
-
-func (s *Service) Close() {
-	if s.transport != nil {
-		s.transport.Close()
-	}
-}
-
-// ValidatePolicy permits startup to reject invalid supplied policy independently
-// of the optional provider key. It never exposes configuration text.
-func ValidatePolicy() error { _, err := parsePolicy(os.Getenv("OCR_MAX_INFLIGHT")); return err }
 
 const receiptPrompt = `Extract receipt data from the supplied image for a bill-splitting app. The image is the only source of truth. Be literal and conservative: do not invent, infer, or silently correct details that are not clearly visible.
 
@@ -133,7 +111,8 @@ Return only the schema-constrained receipt object. Do not include analysis or ex
 
 const anthropicEndpoint = "https://api.anthropic.com/v1/messages"
 
-const anthropicModel = "claude-sonnet-5-5"
+const defaultAnthropicModel = "claude-haiku-5-5"
+const defaultFallbackAnthropicModel = "claude-sonnet-5-6"
 const anthropicVersion = "2023-06-01"
 
 var receiptOutputSchema = map[string]any{
@@ -215,28 +194,53 @@ type messagesResponse struct {
 }
 
 // Parse sends a receipt image to Anthropic and returns structured receipt data.
-func (s *Service) Parse(ctx context.Context, imageData []byte, mimeType string) (receipt *ParsedReceipt, resultErr error) {
-	ctx, cancel := context.WithTimeout(ctx, providerTimeout)
-	defer cancel()
-	// Response/request cleanup can outlive parsing. Recheck AFTER its defers have
-	// joined actual I/O, before the owner cancels this context itself.
-	defer func() {
-		if ctx.Err() != nil {
-			receipt = nil
-			resultErr = &ParseError{Code: ErrProviderDown, RetryAfter: 60}
-		}
-	}()
+// Uses the cheaper primary model first and retries once with fallbackModel when
+// the primary call returns empty receipt data or a transient/parse error.
+func (s *Service) Parse(imageData []byte, mimeType string) (*ParsedReceipt, error) {
+	primaryModel := s.model
+	if primaryModel == "" {
+		primaryModel = defaultAnthropicModel
+	}
 
-	if ctx.Err() != nil {
-		return nil, &ParseError{Code: ErrProviderDown, RetryAfter: 60}
+	result, err := s.parseWithModel(imageData, mimeType, primaryModel)
+	if s.fallbackModel == "" || s.fallbackModel == primaryModel {
+		return result, err
 	}
-	if len(imageData) > maxReceiptSize {
-		return nil, &ParseError{Code: ErrImageTooLarge}
+
+	shouldFallback := false
+	if err != nil {
+		var parseErr *ParseError
+		if errors.As(err, &parseErr) {
+			switch parseErr.Code {
+			case ErrAuthFailed, ErrRateLimited, ErrImageTooLarge:
+				return nil, err
+			}
+		}
+		shouldFallback = true
+	} else if len(result.Items) == 0 && result.Subtotal == nil && result.Total == nil {
+		shouldFallback = true
 	}
-	const imageMarker = "__billington_image_bytes__"
+
+	if !shouldFallback {
+		return result, nil
+	}
+
+	log.Printf("[receipt] retrying with fallback model %s after primary %s", s.fallbackModel, primaryModel)
+	fallbackResult, fallbackErr := s.parseWithModel(imageData, mimeType, s.fallbackModel)
+	if fallbackErr != nil {
+		if err != nil {
+			return nil, fallbackErr
+		}
+		return result, nil
+	}
+	return fallbackResult, nil
+}
+
+func (s *Service) parseWithModel(imageData []byte, mimeType string, model string) (*ParsedReceipt, error) {
+	b64Image := base64.StdEncoding.EncodeToString(imageData)
 
 	reqBody := messagesRequest{
-		Model:     anthropicModel,
+		Model:     model,
 		MaxTokens: 4096,
 		OutputConfig: outputConfig{
 			Format: outputFormat{Type: "json_schema", Schema: receiptOutputSchema},
@@ -250,7 +254,7 @@ func (s *Service) Parse(ctx context.Context, imageData []byte, mimeType string) 
 						Source: &imageSource{
 							Type:      "base64",
 							MediaType: mimeType,
-							Data:      imageMarker,
+							Data:      b64Image,
 						},
 					},
 					{
@@ -264,33 +268,12 @@ func (s *Service) Parse(ctx context.Context, imageData []byte, mimeType string) 
 
 	jsonBody, err := json.Marshal(reqBody)
 	if err != nil {
-		return nil, &ParseError{Code: ErrInvalidRequest}
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	prefix, suffix, found := bytes.Cut(jsonBody, []byte(imageMarker))
-	requestSize := len(prefix) + base64.StdEncoding.EncodedLen(len(imageData)) + len(suffix)
-	if !found || len(prefix)+len(suffix) > 64<<10 || requestSize > base64.StdEncoding.EncodedLen(maxReceiptSize)+(64<<10) {
-		return nil, &ParseError{Code: ErrImageTooLarge}
-	}
-	if ctx.Err() != nil {
-		return nil, &ParseError{Code: ErrProviderDown, RetryAfter: 60}
-	}
-	// Encode once into owned storage; JSON-safe base64 can be sent between the
-	// small marshaled envelope fragments without another full JSON/base64 copy.
-	encoded := make([]byte, base64.StdEncoding.EncodedLen(len(imageData)))
-	base64.StdEncoding.Encode(encoded, imageData)
-	if ctx.Err() != nil {
-		return nil, &ParseError{Code: ErrProviderDown, RetryAfter: 60}
-	}
-	// NopCloser hides readers from NewRequest: a nonempty, nonreplayable body
-	// prevents net/http from transparently retrying a stale pooled connection.
-	req, err := http.NewRequestWithContext(ctx, "POST", anthropicEndpoint, io.NopCloser(io.MultiReader(bytes.NewReader(prefix), bytes.NewReader(encoded), bytes.NewReader(suffix))))
-	if err == nil {
-		req.ContentLength = int64(requestSize)
-		req.GetBody = nil
-	}
+	req, err := http.NewRequest("POST", anthropicEndpoint, bytes.NewReader(jsonBody))
 	if err != nil {
-		return nil, &ParseError{Code: ErrInvalidRequest}
+		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-key", s.apiKey)
@@ -298,58 +281,67 @@ func (s *Service) Parse(ctx context.Context, imageData []byte, mimeType string) 
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return nil, &ParseError{Code: ErrProviderDown, RetryAfter: 60}
+		return nil, fmt.Errorf("Anthropic API request failed: %w", err)
 	}
 	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response: %w", err)
+	}
+
 	if resp.StatusCode != http.StatusOK {
-		// Error bodies and redirect targets carry no required application data. Close
-		// immediately, abandoning HTTP/1 reuse rather than draining a stalled body.
-		code := ErrProviderDown
+		log.Printf("[receipt] Anthropic returned status %d", resp.StatusCode)
+
+		// Parse the error body for details
+		var errResp messagesResponse
+		json.Unmarshal(respBody, &errResp)
+		detail := ""
+		if errResp.Error != nil {
+			detail = errResp.Error.Message
+		}
+
 		switch resp.StatusCode {
-		case 401, 403:
-			code = ErrAuthFailed
-		case 429:
-			code = ErrRateLimited
-		case 413:
-			code = ErrImageTooLarge
-		case 400:
-			code = ErrInvalidRequest
-		case 529:
-			code = ErrOverloaded
+		case http.StatusUnauthorized: // 401
+			return nil, &ParseError{Code: ErrAuthFailed, Message: "API authentication failed: " + detail}
+		case http.StatusForbidden: // 403
+			return nil, &ParseError{Code: ErrAuthFailed, Message: "API key lacks permission: " + detail}
+		case http.StatusTooManyRequests: // 429
+			return nil, &ParseError{Code: ErrRateLimited, Message: "Rate limited: " + detail}
+		case http.StatusRequestEntityTooLarge: // 413
+			return nil, &ParseError{Code: ErrImageTooLarge, Message: "Image too large for processing"}
+		case http.StatusBadRequest: // 400
+			return nil, &ParseError{Code: ErrInvalidRequest, Message: "Invalid request: " + detail}
+		case 529: // Anthropic overloaded
+			return nil, &ParseError{Code: ErrOverloaded, Message: "AI service is temporarily overloaded"}
+		default:
+			if resp.StatusCode >= 500 {
+				return nil, &ParseError{Code: ErrProviderDown, Message: "AI service error: " + detail}
+			}
+			return nil, &ParseError{Code: ErrInvalidRequest, Message: fmt.Sprintf("Unexpected status %d: %s", resp.StatusCode, detail)}
 		}
-		retry := 0
-		if code == ErrProviderDown || code == ErrRateLimited || code == ErrOverloaded {
-			retry = retryAfter(resp.Header.Get("Retry-After"), time.Now())
-		}
-		return nil, &ParseError{Code: code, RetryAfter: retry}
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize+1))
-	if ctx.Err() != nil {
-		return nil, &ParseError{Code: ErrProviderDown, RetryAfter: 60}
+
+	var msgResp messagesResponse
+	if err := json.Unmarshal(respBody, &msgResp); err != nil {
+		return nil, &ParseError{Code: ErrBadResponse, Message: "Failed to parse AI response"}
 	}
-	if err != nil || len(body) > maxResponseSize {
-		return nil, &ParseError{Code: ErrBadResponse}
+
+	if msgResp.Error != nil {
+		return nil, &ParseError{Code: ErrProviderDown, Message: "AI error: " + msgResp.Error.Message}
 	}
-	if !boundedJSON(body) {
-		return nil, &ParseError{Code: ErrBadResponse}
+
+	if len(msgResp.Content) == 0 {
+		return nil, &ParseError{Code: ErrBadResponse, Message: "AI returned empty response"}
 	}
-	var message messagesResponse
-	if json.Unmarshal(body, &message) != nil || len(message.Content) == 0 || message.Error != nil {
-		return nil, &ParseError{Code: ErrBadResponse}
-	}
-	result, err := parseResponseText(message.Content[0].Text)
-	if ctx.Err() != nil {
-		return nil, &ParseError{Code: ErrProviderDown, RetryAfter: 60}
-	}
-	return result, err
+
+	rawText := msgResp.Content[0].Text
+	return parseResponseText(rawText)
 }
 
 // parseResponseText extracts JSON from the model's response text, which may
 // include markdown code fences.
 func parseResponseText(text string) (*ParsedReceipt, error) {
-	if len(text) > maxTextSize {
-		return nil, &ParseError{Code: ErrBadResponse}
-	}
 	cleaned := text
 
 	// Strip markdown code fences if present
@@ -369,20 +361,21 @@ func parseResponseText(text string) (*ParsedReceipt, error) {
 
 	cleaned = strings.TrimSpace(cleaned)
 
-	if !boundedJSON([]byte(cleaned)) {
-		return nil, &ParseError{Code: ErrBadResponse}
-	}
 	var receipt ParsedReceipt
 	if err := json.Unmarshal([]byte(cleaned), &receipt); err != nil {
-		return nil, &ParseError{Code: ErrBadResponse}
+		return nil, fmt.Errorf("failed to parse receipt JSON: %w (raw: %s)", err, truncate(text, 200))
 	}
 
-	if !validReceiptShape(&receipt) {
-		return nil, &ParseError{Code: ErrBadResponse}
-	}
 	if receipt.Items == nil {
 		receipt.Items = []ParsedItem{}
 	}
 
 	return &receipt, nil
+}
+
+func truncate(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen] + "..."
 }

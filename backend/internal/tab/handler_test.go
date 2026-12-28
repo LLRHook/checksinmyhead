@@ -2,12 +2,13 @@ package tab
 
 import (
 	"backend/pkg/models"
-	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type assignmentValidationService struct {
@@ -24,11 +25,16 @@ func (s *assignmentValidationService) GetMembers(uint) ([]models.TabMember, erro
 	return nil, nil
 }
 
-func (s *assignmentValidationService) UpdateBillItemAssignmentsBatch(_ context.Context, c AssignmentCommand) error {
+func (s *assignmentValidationService) UpdateBillItemAssignments(uint, uint, uint, []models.ItemAssignment, *time.Time) error {
 	s.updated = true
-	s.batchUpdates = c.Updates
 	return nil
 }
+
+func (s *assignmentValidationService) UpdateBillItemAssignmentsBatch(_, _ uint, updates []BillItemAssignmentsUpdate) error {
+	s.batchUpdates = updates
+	return nil
+}
+
 func TestUpdateBillItemAssignmentsBatchPassesAllUpdatesTogether(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &assignmentValidationService{}
@@ -158,19 +164,101 @@ func TestGetTabWithLookupRejectsInvalidIDAndToken(t *testing.T) {
 	}
 }
 
-func TestCurrentMemberPolicyIncludesLegacyAndInvalidSuppliedTokens(t *testing.T) {
-	rows := []models.TabMember{{ID: 1, Role: "creator", MemberToken: "creator"}, {ID: 2, Role: "member", MemberToken: "member"}}
-	for _, tc := range []struct {
-		name, token string
-		roster      []models.TabMember
-		allow       bool
+func TestRequireCreatorKeepsLegacyTabsAndRestrictsCollaborativeActions(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	for _, test := range []struct {
+		name        string
+		service     creatorCheckService
+		wantAllowed bool
+		wantError   string
 	}{
-		{"legacy", "", nil, true}, {"invalid legacy", "bad", nil, false}, {"creator", "creator", rows, true}, {"member", "member", rows, false}, {"missing", "", rows, false},
+		{name: "legacy tab without members", wantAllowed: true},
+		{
+			name: "creator",
+			service: creatorCheckService{
+				members: []models.TabMember{{TabID: 7}},
+				member:  &models.TabMember{TabID: 7, MemberToken: "member", Role: "creator"},
+			},
+			wantAllowed: true,
+		},
+		{
+			name: "regular member",
+			service: creatorCheckService{
+				members: []models.TabMember{{TabID: 7}},
+				member:  &models.TabMember{TabID: 7, MemberToken: "member", Role: "member"},
+			},
+			wantError: "only the tab creator can finalize",
+		},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := currentMember(tc.roster, TabAccess{MemberToken: tc.token}, true, false)
-			if (err == nil) != tc.allow {
-				t.Fatalf("authority mismatch: %v", err)
+		t.Run(test.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest("POST", "/tabs/7/finalize?m=member", nil)
+			handler := NewTabHandler(test.service)
+			allowed := handler.requireCreator(ctx, 7, "finalize")
+
+			if allowed != test.wantAllowed {
+				t.Fatalf("allowed = %t, want %t", allowed, test.wantAllowed)
+			}
+			if test.wantError != "" && !strings.Contains(recorder.Body.String(), test.wantError) {
+				t.Fatalf("error = %q, want %q", recorder.Body.String(), test.wantError)
+			}
+		})
+	}
+}
+
+type removeBillTestService struct {
+	TabService
+	finalized  bool
+	removeErr  error
+	removedTab uint
+	removedID  uint
+}
+
+func (s *removeBillTestService) GetTabAuth(id uint) (*models.Tab, error) {
+	return &models.Tab{ID: id, AccessToken: "secret", Finalized: s.finalized}, nil
+}
+
+func (s *removeBillTestService) GetMembers(uint) ([]models.TabMember, error) {
+	return nil, nil
+}
+
+func (s *removeBillTestService) RemoveBillFromTab(tabID uint, billID uint) error {
+	s.removedTab = tabID
+	s.removedID = billID
+	return s.removeErr
+}
+
+func TestRemoveBillFromTabHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	for _, test := range []struct {
+		name       string
+		finalized  bool
+		removeErr  error
+		wantStatus int
+		wantCalled bool
+	}{
+		{name: "detaches bill", wantStatus: 200, wantCalled: true},
+		{name: "rejects finalized tab", finalized: true, wantStatus: 400, wantCalled: false},
+		{name: "returns 404 when missing", removeErr: gorm.ErrRecordNotFound, wantStatus: 404, wantCalled: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := &removeBillTestService{finalized: test.finalized, removeErr: test.removeErr}
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Params = gin.Params{{Key: "id", Value: "7"}, {Key: "billId", Value: "99"}}
+			ctx.Request = httptest.NewRequest("DELETE", "/tabs/7/bills/99?t=secret", nil)
+
+			NewTabHandler(service).RemoveBillFromTab(ctx)
+
+			if recorder.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d, body = %s", recorder.Code, test.wantStatus, recorder.Body.String())
+			}
+			called := service.removedID != 0
+			if called != test.wantCalled {
+				t.Fatalf("called = %t, want %t", called, test.wantCalled)
 			}
 		})
 	}

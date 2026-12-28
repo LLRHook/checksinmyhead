@@ -1,7 +1,3 @@
-Object lazyIdentityKey(Map<String, dynamic> row) =>
-    row['participant_id'] ??
-    (row['person_name'] as String? ?? '').toLowerCase();
-
 /// Whether a person may change item selections in the lazy bill picker.
 bool canChangeLazyBillSelection({required bool saving, required bool paid}) =>
     !saving && !paid;
@@ -12,16 +8,18 @@ bool lazyAssignmentsEqual(
 ) {
   if (left.length != right.length) return false;
   final sortedLeft = [...left]..sort(
-    (a, b) =>
-        lazyIdentityKey(a).toString().compareTo(lazyIdentityKey(b).toString()),
+    (a, b) => (a['person_name'] as String).toLowerCase().compareTo(
+      (b['person_name'] as String).toLowerCase(),
+    ),
   );
   final sortedRight = [...right]..sort(
-    (a, b) =>
-        lazyIdentityKey(a).toString().compareTo(lazyIdentityKey(b).toString()),
+    (a, b) => (a['person_name'] as String).toLowerCase().compareTo(
+      (b['person_name'] as String).toLowerCase(),
+    ),
   );
   for (var index = 0; index < sortedLeft.length; index++) {
-    if (lazyIdentityKey(sortedLeft[index]) !=
-            lazyIdentityKey(sortedRight[index]) ||
+    if ((sortedLeft[index]['person_name'] as String).toLowerCase() !=
+            (sortedRight[index]['person_name'] as String).toLowerCase() ||
         (((sortedLeft[index]['percentage'] as num).toDouble()) -
                     ((sortedRight[index]['percentage'] as num).toDouble()))
                 .abs() >=
@@ -39,10 +37,12 @@ bool hasPaidLazyAssignment(
   final paidPeople =
       shares
           .where((share) => share['paid'] == true)
-          .map((share) => lazyIdentityKey(share))
+          .map((share) => (share['person_name'] as String).toLowerCase())
           .toSet();
   return assignments.any(
-    (assignment) => paidPeople.contains(lazyIdentityKey(assignment)),
+    (assignment) => paidPeople.contains(
+      (assignment['person_name'] as String).toLowerCase(),
+    ),
   );
 }
 
@@ -59,24 +59,23 @@ bool isLazyItemFullyPaid(
   final paidNames =
       shares
           .where((share) => share['paid'] == true)
-          .map((share) => lazyIdentityKey(share))
+          .map((share) => (share['person_name'] as String).toLowerCase())
           .toSet();
   return assignments.every(
-    (assignment) => paidNames.contains(lazyIdentityKey(assignment)),
+    (assignment) =>
+        paidNames.contains((assignment['person_name'] as String).toLowerCase()),
   );
 }
 
 double remainingLazyPercentage(
   List<Map<String, dynamic>> assignments, {
-  Object? excludingPerson,
+  String? excludingPerson,
 }) {
   final assigned = assignments.fold<double>(
     0,
     (sum, assignment) =>
-        lazyIdentityKey(assignment) ==
-                (excludingPerson is String
-                    ? excludingPerson.toLowerCase()
-                    : excludingPerson)
+        (assignment['person_name'] as String).toLowerCase() ==
+                excludingPerson?.toLowerCase()
             ? sum
             : sum + (assignment['percentage'] as num).toDouble(),
   );
@@ -85,15 +84,15 @@ double remainingLazyPercentage(
 
 List<Map<String, dynamic>> setLazyAssignmentPercentage(
   List<Map<String, dynamic>> assignments,
-  Object personName,
+  String personName,
   double percentage,
 ) {
   final others =
       assignments
           .where(
             (assignment) =>
-                lazyIdentityKey(assignment) !=
-                (personName is String ? personName.toLowerCase() : personName),
+                (assignment['person_name'] as String).toLowerCase() !=
+                personName.toLowerCase(),
           )
           .toList();
   final available = remainingLazyPercentage(others);
@@ -102,22 +101,19 @@ List<Map<String, dynamic>> setLazyAssignmentPercentage(
   if (share < 1) return others;
   return [
     ...others,
-    {
-      personName is int ? 'participant_id' : 'person_name': personName,
-      'percentage': share.toDouble(),
-    },
+    {'person_name': personName, 'percentage': share.toDouble()},
   ];
 }
 
 List<Map<String, dynamic>> removeLazyAssignmentLeavingRemainder(
   List<Map<String, dynamic>> assignments,
-  Object personName,
+  String personName,
 ) =>
     assignments
         .where(
           (assignment) =>
-              lazyIdentityKey(assignment) !=
-              (personName is String ? personName.toLowerCase() : personName),
+              (assignment['person_name'] as String).toLowerCase() !=
+              personName.toLowerCase(),
         )
         .toList();
 
@@ -156,14 +152,14 @@ List<Map<String, dynamic>>? createLazySplitAssignments(
 
 List<Map<String, dynamic>> removeLazyAssignment(
   List<Map<String, dynamic>> assignments,
-  Object personName,
+  String personName,
 ) {
   final remaining =
       assignments
           .where(
             (assignment) =>
-                lazyIdentityKey(assignment) !=
-                (personName is String ? personName.toLowerCase() : personName),
+                (assignment['person_name'] as String).toLowerCase() !=
+                personName.toLowerCase(),
           )
           .toList();
   if (remaining.isEmpty) return [];
@@ -180,10 +176,7 @@ List<Map<String, dynamic>> removeLazyAssignment(
             : (remaining[index]['percentage'] as num).toDouble() / total * 100;
     assigned += percentage;
     return {
-      if (remaining[index]['participant_id'] != null)
-        'participant_id': remaining[index]['participant_id'],
-      if (remaining[index]['participant_id'] == null)
-        'person_name': remaining[index]['person_name'],
+      'person_name': remaining[index]['person_name'],
       'percentage': percentage,
     };
   });

@@ -3,58 +3,90 @@ package bill
 import (
 	"backend/internal/currency"
 	"backend/pkg/config"
-	"backend/pkg/database"
 	"backend/pkg/models"
-	"backend/pkg/mutation"
 	"backend/pkg/safehttp"
+	"backend/pkg/security"
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
-type BillHandler struct{ service BillService }
+type BillHandler struct {
+	service BillService
+	rates   *currency.Service
+}
 
-func NewBillHandler(service BillService) *BillHandler { return &BillHandler{service: service} }
+func NewBillHandler(service BillService, rates ...*currency.Service) *BillHandler {
+	var rateService *currency.Service
+	if len(rates) > 0 {
+		rateService = rates[0]
+	}
+	return &BillHandler{service: service, rates: rateService}
+}
 
 func (h *BillHandler) CreateBill(c *gin.Context) {
-	if _, ok := safehttp.IdentityVersion(c); !ok {
-		return
-	}
-	bill, err := decodeCreateBill(c.Writer, c.Request)
-	if err != nil {
-		c.JSON(400, gin.H{"error": "invalid bill content"})
+	var bill models.Bill
+
+	if err := c.ShouldBindJSON(&bill); err != nil {
+		c.JSON(400, gin.H{"error": "bad request"})
 		return
 	}
 
-	key, err := parseCreationKey(c.Request.Header)
-	if err != nil {
-		c.JSON(400, gin.H{"error": "invalid creation key"})
-		return
+	// Sanitize user-provided strings
+	bill.Name = security.SanitizeString(bill.Name)
+	bill.PaidByName = security.SanitizeString(bill.PaidByName)
+	if runes := []rune(bill.PaidByName); len(runes) > 30 {
+		bill.PaidByName = strings.TrimSpace(string(runes[:30]))
 	}
-	result, err := h.service.CreateBill(c.Request.Context(), CreateBillCommand{Content: bill, Key: key})
-
-	if err != nil {
-		currency.WriteRetryAfter(c, err)
-		if errors.Is(err, ErrReplayConflict) {
-			c.JSON(409, gin.H{"error": "creation conflict", "code": "creation_conflict"})
-			return
-		}
-		if errors.Is(err, ErrReplayVersion) || errors.Is(err, ErrCreateUncertain) {
-			c.JSON(503, gin.H{"error": "creation temporarily unavailable", "code": "creation_unavailable"})
-			return
-		}
-		if errors.Is(err, ErrDisplayConversionUnavailable) {
+	if bill.CurrencyCode == "" {
+		bill.CurrencyCode = "USD"
+	}
+	if bill.DisplayCurrency == "" {
+		bill.DisplayCurrency = bill.CurrencyCode
+	}
+	if bill.CurrencyCode != bill.DisplayCurrency {
+		if h.rates == nil {
 			c.JSON(503, gin.H{"error": "currency conversion is temporarily unavailable"})
 			return
 		}
-		if errors.Is(err, ErrInvalidCreation) {
-			c.JSON(400, gin.H{"error": "invalid bill content"})
+		rate, err := h.rates.GetRate(bill.CurrencyCode, bill.DisplayCurrency)
+		if err != nil {
+			c.JSON(503, gin.H{"error": "currency conversion is temporarily unavailable"})
 			return
 		}
+		displayTotal := bill.Total * rate.Value
+		bill.DisplayTotal = &displayTotal
+		bill.ExchangeRate = &rate.Value
+		bill.ExchangeRateSource = rate.Source
+		bill.ExchangeRateDate = rate.UpdatedAt.Format(time.DateOnly)
+	} else {
+		displayTotal := bill.Total
+		bill.DisplayTotal = &displayTotal
+	}
+	for i := range bill.Items {
+		bill.Items[i].Name = security.SanitizeString(bill.Items[i].Name)
+	}
+	for i := range bill.PersonShares {
+		bill.PersonShares[i].PersonName = security.SanitizeString(bill.PersonShares[i].PersonName)
+	}
+
+	token, err := security.GenerateSecureToken()
+	if err != nil {
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+	bill.AccessToken = token
+	err = h.service.CreateBill(c.Request.Context(), &bill)
+
+	if err != nil {
 		if errors.Is(err, ErrInvalidCurrency) {
 			c.JSON(400, gin.H{"error": "unsupported currency code"})
 			return
@@ -63,20 +95,20 @@ func (h *BillHandler) CreateBill(c *gin.Context) {
 			c.JSON(503, gin.H{"error": "daily exchange rate is unavailable; retry or use USD"})
 			return
 		}
-		mutation.WriteError(c, err)
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 
-	if result.OriginalResponse != nil {
-		c.Data(201, "application/json; charset=utf-8", result.OriginalResponse)
-		return
-	}
-	c.Header("Cache-Control", "private, no-store")
 	c.JSON(201, gin.H{
-		"bill_id": result.BillID, "access_token": result.AccessToken,
-		"share_url":     fmt.Sprintf("%s/b/%d?t=%s", config.AppDomain(), result.BillID, result.AccessToken),
-		"currency_code": result.CurrencyCode, "usd_exchange_rate": result.USDExchangeRate,
-		"exchange_rate_date": result.ExchangeRateDate, "exchange_rate_source": result.ExchangeRateSource, "usd_total": result.USDTotal,
+		"bill_id":              bill.ID,
+		"access_token":         token,
+		"share_url":            fmt.Sprintf("%s/b/%d?t=%s", config.AppDomain(), bill.ID, token),
+		"currency_code":        bill.CurrencyCode,
+		"usd_exchange_rate":    bill.USDExchangeRate,
+		"exchange_rate_date":   bill.ExchangeRateDate,
+		"exchange_rate_source": bill.ExchangeRateSource,
+		"usd_total":            bill.USDTotal,
 	})
 }
 
@@ -87,7 +119,6 @@ func (h *BillHandler) GetExchangeRate(c *gin.Context) {
 			c.JSON(400, gin.H{"error": "unsupported currency code"})
 			return
 		}
-		currency.WriteRetryAfter(c, err)
 		c.JSON(503, gin.H{"error": "daily exchange rate is unavailable; retry or use USD"})
 		return
 	}
@@ -118,7 +149,7 @@ func (h *BillHandler) getBillAndValidate(c *gin.Context) *models.Bill {
 			c.JSON(404, gin.H{"error": "bill not found"})
 			return nil
 		}
-		database.LogRequestError(err)
+		log.Printf("internal error: %v", err)
 		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return nil
 	}
@@ -132,117 +163,199 @@ func (h *BillHandler) getBillAndValidate(c *gin.Context) *models.Bill {
 	return bill
 }
 
-func (h *BillHandler) GetBill(c *gin.Context) {
-	version, ok := safehttp.IdentityVersion(c)
-	if !ok {
-		return
+func requireBillToken(c *gin.Context, bill *models.Bill) bool {
+	token := safehttp.AccessToken(c)
+	if token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(bill.AccessToken)) == 1 {
+		return true
 	}
+	c.JSON(403, gin.H{"error": "bill token required for this action"})
+	return false
+}
+
+func (h *BillHandler) GetBill(c *gin.Context) {
 	bill := h.getBillAndValidate(c)
 	if bill == nil {
 		return
 	}
 
-	viewer, err := BillViewer(*bill, safehttp.MemberToken(c))
-	if err != nil {
-		mutation.WriteError(c, err)
-		return
-	}
-	if version == 2 {
-		safehttp.JSONValue(c, 200, ViewBill(*bill, viewer))
-		return
-	}
-	if err := LegacyBillRepresentable(*bill); err != nil {
-		mutation.WriteError(c, err)
-		return
-	}
-	value := LegacyBill(*bill)
-	safehttp.JSONValue(c, 200, value)
+	bill.AccessToken = ""
+	c.JSON(200, bill)
 }
 
-func (h *BillHandler) UpdateLazyItemAssignments(c *gin.Context)      { h.updateClaims(c, true) }
-func (h *BillHandler) UpdateLazyItemAssignmentsBatch(c *gin.Context) { h.updateClaims(c, false) }
-func (h *BillHandler) updateClaims(c *gin.Context, single bool) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 63)
-	if err != nil || id == 0 {
-		mutation.WriteError(c, mutation.Invalid)
+func (h *BillHandler) UpdateLazyItemAssignments(c *gin.Context) {
+	bill := h.getBillAndValidate(c)
+	if bill == nil {
 		return
 	}
-	updates, expected, err := DecodeClaim(c, single)
+	if !requireBillToken(c, bill) {
+		return
+	}
+	if !bill.LazyMode || bill.TabID != nil {
+		c.JSON(400, gin.H{"error": "item claiming is only available on standalone lazy bills"})
+		return
+	}
+	itemID, err := strconv.ParseUint(c.Param("itemId"), 10, 32)
 	if err != nil {
-		if !c.IsAborted() {
-			WriteClaimError(c, err)
+		c.JSON(400, gin.H{"error": "invalid item id"})
+		return
+	}
+	var body struct {
+		ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
+		Assignments       []models.RawAssignmentInput `json:"assignments"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(400, gin.H{"error": "assignments are required"})
+		return
+	}
+	assignments, errMsg := models.ValidateAssignmentInputs(body.Assignments)
+	if errMsg != "" {
+		c.JSON(400, gin.H{"error": errMsg})
+		return
+	}
+	expectedUpdatedAt, parseErr := models.ParseExpectedUpdatedAt(body.ExpectedUpdatedAt)
+	if parseErr != nil {
+		c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
+		return
+	}
+	if err := h.service.UpdateItemAssignments(bill.ID, uint(itemID), assignments, expectedUpdatedAt); err != nil {
+		switch {
+		case errors.Is(err, ErrAssignmentConflict):
+			c.JSON(409, gin.H{"error": "item changed; refresh and try again"})
+		case errors.Is(err, ErrItemAlreadyPaid):
+			c.JSON(409, gin.H{"error": "paid shares cannot be changed"})
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			c.JSON(404, gin.H{"error": "bill item not found"})
+		default:
+			log.Printf("internal error: %v", err)
+			c.JSON(500, gin.H{"error": "an internal error occurred"})
 		}
 		return
 	}
-	err = h.service.UpdateItemAssignmentsBatch(c.Request.Context(), ClaimCommand{Access: BillAccess{BillID: uint(id), BillToken: safehttp.AccessToken(c)}, Updates: updates, ExpectedRevision: expected})
-	if err != nil {
-		WriteClaimError(c, err)
+	c.JSON(200, gin.H{"status": "ok"})
+}
+
+func (h *BillHandler) UpdateLazyItemAssignmentsBatch(c *gin.Context) {
+	bill := h.getBillAndValidate(c)
+	if bill == nil {
 		return
 	}
-	if single {
-		c.JSON(200, gin.H{"status": "ok"})
+	if !requireBillToken(c, bill) {
 		return
 	}
-	b, err := h.service.GetBill(uint(id))
-	if err != nil {
-		mutation.WriteError(c, err)
+	if !bill.LazyMode || bill.TabID != nil {
+		c.JSON(400, gin.H{"error": "item claiming is only available on standalone lazy bills"})
 		return
 	}
-	viewer, err := BillViewer(*b, safehttp.MemberToken(c))
-	if err != nil {
-		mutation.WriteError(c, err)
+
+	var body struct {
+		Updates []struct {
+			ItemID            uint                        `json:"item_id"`
+			ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
+			Assignments       []models.RawAssignmentInput `json:"assignments"`
+		} `json:"updates"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || len(body.Updates) == 0 {
+		c.JSON(400, gin.H{"error": "item updates are required"})
 		return
 	}
-	version, _ := safehttp.IdentityVersion(c)
-	b.AccessToken = ""
-	if version == 2 {
-		safehttp.JSONValue(c, 200, ViewBill(*b, viewer))
-	} else {
-		if err := LegacyBillRepresentable(*b); err != nil {
-			mutation.WriteError(c, err)
+
+	updates := make([]ItemAssignmentsUpdate, 0, len(body.Updates))
+	seenItems := make(map[uint]struct{}, len(body.Updates))
+	for _, itemUpdate := range body.Updates {
+		if itemUpdate.ItemID == 0 {
+			c.JSON(400, gin.H{"error": "invalid item id"})
 			return
 		}
-		value := LegacyBill(*b)
-		safehttp.JSONValue(c, 200, value)
+		if _, exists := seenItems[itemUpdate.ItemID]; exists {
+			c.JSON(400, gin.H{"error": "duplicate item update"})
+			return
+		}
+		seenItems[itemUpdate.ItemID] = struct{}{}
+		assignments, errMsg := models.ValidateAssignmentInputs(itemUpdate.Assignments)
+		if errMsg != "" {
+			c.JSON(400, gin.H{"error": errMsg})
+			return
+		}
+		expectedUpdatedAt, err := models.ParseExpectedUpdatedAt(itemUpdate.ExpectedUpdatedAt)
+		if err != nil {
+			c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
+			return
+		}
+		updates = append(updates, ItemAssignmentsUpdate{
+			ItemID: itemUpdate.ItemID, Assignments: assignments, ExpectedUpdatedAt: expectedUpdatedAt,
+		})
 	}
+
+	if err := h.service.UpdateItemAssignmentsBatch(bill.ID, updates); err != nil {
+		switch {
+		case errors.Is(err, ErrAssignmentConflict):
+			c.JSON(409, gin.H{"error": "item changed; refresh and try again"})
+		case errors.Is(err, ErrItemAlreadyPaid):
+			c.JSON(409, gin.H{"error": "paid shares cannot be changed"})
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			c.JSON(404, gin.H{"error": "bill item not found"})
+		default:
+			log.Printf("internal error: %v", err)
+			c.JSON(500, gin.H{"error": "an internal error occurred"})
+		}
+		return
+	}
+
+	updatedBill, err := h.service.GetBill(bill.ID)
+	if err != nil {
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+	updatedBill.AccessToken = ""
+	c.JSON(200, updatedBill)
 }
 
 func (h *BillHandler) UpdatePersonSharePaid(c *gin.Context) {
-	if _, ok := safehttp.IdentityVersion(c); !ok {
+	bill := h.getBillAndValidate(c)
+	if bill == nil {
 		return
 	}
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil || id == 0 {
-		c.JSON(400, gin.H{"error": "invalid bill id"})
+	if !requireBillToken(c, bill) {
 		return
 	}
+
 	shareID, err := strconv.ParseUint(c.Param("shareId"), 10, 32)
 	if err != nil {
 		c.JSON(400, gin.H{"error": "invalid share id"})
 		return
 	}
 
+	// Verify the share belongs to this bill
+	var personName string
+	for _, s := range bill.PersonShares {
+		if s.ID == uint(shareID) {
+			personName = s.PersonName
+			break
+		}
+	}
+	if personName == "" {
+		c.JSON(404, gin.H{"error": "share not found on this bill"})
+		return
+	}
+
 	var body struct {
 		Paid *bool `json:"paid"`
 	}
-	if err := safehttp.DecodeJSON(c.Writer, c.Request, &body, 4<<10, identityStrict(c)); err != nil || body.Paid == nil {
+	if err := c.ShouldBindJSON(&body); err != nil || body.Paid == nil {
 		c.JSON(400, gin.H{"error": "paid field required"})
 		return
 	}
 
-	if err := h.service.UpdatePersonSharePaid(c.Request.Context(), BillSharePaidCommand{Access: BillAccess{BillID: uint(id), BillToken: safehttp.AccessToken(c)}, ShareID: uint(shareID), Paid: *body.Paid}); err != nil {
+	if err := h.service.UpdatePersonSharePaid(bill.ID, personName, *body.Paid); err != nil {
 		if errors.Is(err, ErrPersonShareNotFound) {
 			c.JSON(404, gin.H{"error": "share not found on this bill"})
 			return
 		}
-		mutation.WriteError(c, err)
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
 		return
 	}
 
 	c.JSON(200, gin.H{"status": "ok"})
-}
-
-func identityStrict(c *gin.Context) bool {
-	version, _ := safehttp.ParseIdentityVersion(c.Request.Header)
-	return version == 2
 }

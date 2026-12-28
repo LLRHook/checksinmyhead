@@ -4,57 +4,39 @@ import (
 	"backend/internal/bill"
 	"backend/internal/currency"
 	"backend/internal/exchange"
-	"backend/internal/healthcheck"
-	"backend/internal/readiness"
 	"backend/internal/receipt"
-	"backend/internal/startup"
 	"backend/internal/tab"
 	"backend/internal/versionpolicy"
-	"backend/migrations"
 	"backend/pkg/database"
 	"backend/pkg/safehttp"
-	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-func main() {
-	options, err := startup.Parse(os.Args[1:])
-	if err != nil {
-		log.Fatal(err)
-	}
-	if options.Healthcheck {
-		os.Exit(healthcheck.ExitCode("http://127.0.0.1:8080/health", "bill service - ok"))
-	}
-	if err := receipt.ValidatePolicy(); err != nil {
-		log.Fatal(err)
-	}
+var db *gorm.DB
 
-	db, state, err := database.InitDB(context.Background(), options.SchemaMode)
+func main() {
+	var err error
+	db, err = database.InitDB()
 	if err != nil {
 		log.Fatal(err)
-	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		log.Fatal("database initialization failed")
-	}
-	defer sqlDB.Close()
-	if options.MigrateOnly {
-		return
 	}
 	repo := bill.NewBillRepository(db)
-	handler, currencyHandler := newCurrencyHandlers(repo, exchange.NewClient(""))
+	service := bill.NewBillService(repo, exchange.NewClient(""))
+	rateService := currency.NewService()
+	handler := bill.NewBillHandler(service, rateService)
 
 	tabRepo := tab.NewTabRepository(db)
 	tabService := tab.NewTabService(tabRepo)
 	tabHandler := tab.NewTabHandler(tabService)
+	currencyHandler := currency.NewHandler(rateService)
 
 	// Receipt parsing (optional — degrades gracefully if ANTHROPIC_API_KEY is not set)
 	var receiptHandler *receipt.Handler
@@ -64,36 +46,20 @@ func main() {
 		receiptHandler = receipt.NewHandler(receiptService)
 	}
 
-	r, err := newRouter(handler, currencyHandler, tabHandler, receiptHandler, state)
-	if err != nil {
-		log.Fatal(err)
+	r := gin.New()
+	trustedProxies := []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.1", "::1"}
+	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw != "" {
+		trustedProxies = nil
+		for _, p := range strings.Split(raw, ",") {
+			if trimmed := strings.TrimSpace(p); trimmed != "" {
+				trustedProxies = append(trustedProxies, trimmed)
+			}
+		}
 	}
-
-	fmt.Println("Bill service starting on :8080")
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	err = safehttp.Serve(ctx, ":8080", r)
-	if receiptHandler != nil {
-		receiptHandler.Close()
+	if err := r.SetTrustedProxies(trustedProxies); err != nil {
+		log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
 	}
-	if err != nil {
-		log.Print(err)
-		os.Exit(1)
-	}
-}
-
-// newCurrencyHandlers is the production composition path, also exercised over
-// HTTP with a synthetic repository and upstream.
-func newCurrencyHandlers(repo bill.BillRepository, provider *exchange.Client) (*bill.BillHandler, *currency.Handler) {
-	return bill.NewBillHandler(bill.NewBillService(repo, provider)), currency.NewHandler(provider)
-}
-
-// newRouter is the router used by the service binary, with injected business handlers.
-func newRouter(handler *bill.BillHandler, currencyHandler *currency.Handler, tabHandler *tab.TabHandler, receiptHandler *receipt.Handler, state *migrations.State) (*gin.Engine, error) {
-	r, err := safehttp.NewRouter(os.Getenv("TRUSTED_PROXY_CIDRS"))
-	if err != nil {
-		return nil, err
-	}
+	r.Use(safehttp.RequestLogger(), gin.Recovery())
 
 	// Security headers
 	r.Use(func(c *gin.Context) {
@@ -116,44 +82,55 @@ func newRouter(handler *bill.BillHandler, currencyHandler *currency.Handler, tab
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:  origins,
 		AllowMethods:  []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:  []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Member-Token", "Idempotency-Key", safehttp.IdentityHeader},
-		ExposeHeaders: []string{"Content-Length", "Retry-After", safehttp.IdentityHeader},
+		AllowHeaders:  []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Member-Token"},
+		ExposeHeaders: []string{"Content-Length"},
 	}))
-	r.Use(safehttp.IdentityMiddleware)
-	r.GET("/health", readiness.Handler(state, "bill service - ok"))
+	r.GET("/health", getHealth)
 	r.GET("/api/app/version-policy", versionpolicy.Handler())
 	r.GET("/api/currency/rate", currencyHandler.GetRate)
 	r.GET("/api/bills/:id", handler.GetBill)
-	r.POST("/api/bills", safehttp.JSONMutation, handler.CreateBill)
-	r.POST("/api/bills/:id/participants", safehttp.JSONMutation, handler.CreateParticipant)
-	r.PATCH("/api/bills/:id/participants/:participantId", safehttp.JSONMutation, handler.RenameParticipant)
+	r.POST("/api/bills", handler.CreateBill)
 	r.GET("/api/exchange-rates/:currency", handler.GetExchangeRate)
-	r.PATCH("/api/bills/:id/shares/:shareId", safehttp.JSONMutation, handler.UpdatePersonSharePaid)
-	r.PATCH("/api/bills/:id/items/:itemId/assignments", safehttp.JSONMutation, handler.UpdateLazyItemAssignments)
-	r.PATCH("/api/bills/:id/assignments", safehttp.JSONMutation, handler.UpdateLazyItemAssignmentsBatch)
-	r.POST("/api/tabs", safehttp.JSONMutation, tabHandler.CreateTab)
+	r.PATCH("/api/bills/:id/shares/:shareId", handler.UpdatePersonSharePaid)
+	r.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
+	r.PATCH("/api/bills/:id/assignments", handler.UpdateLazyItemAssignmentsBatch)
+	r.POST("/api/tabs", tabHandler.CreateTab)
 	r.GET("/api/tabs/:id", tabHandler.GetTab)
-	r.POST("/api/tabs/:id/bills", safehttp.JSONMutation, tabHandler.AddBillToTab)
-	r.PATCH("/api/tabs/:id/bills/:billId/items/:itemId/assignments", safehttp.JSONMutation, tabHandler.UpdateBillItemAssignments)
-	r.PATCH("/api/tabs/:id/bills/:billId/assignments", safehttp.JSONMutation, tabHandler.UpdateBillItemAssignmentsBatch)
-	r.PATCH("/api/tabs/:id/bills/:billId/shares/:shareId/paid", safehttp.JSONMutation, tabHandler.UpdateBillPersonSharePaid)
-	r.PATCH("/api/tabs/:id", safehttp.JSONMutation, tabHandler.UpdateTab)
-	r.POST("/api/tabs/:id/finalize", safehttp.JSONMutation, tabHandler.FinalizeTab)
+	r.POST("/api/tabs/:id/bills", tabHandler.AddBillToTab)
+	r.DELETE("/api/tabs/:id/bills/:billId", tabHandler.RemoveBillFromTab)
+	r.PATCH("/api/tabs/:id/bills/:billId/items/:itemId/assignments", tabHandler.UpdateBillItemAssignments)
+	r.PATCH("/api/tabs/:id/bills/:billId/assignments", tabHandler.UpdateBillItemAssignmentsBatch)
+	r.PATCH("/api/tabs/:id/bills/:billId/shares/:shareId/paid", tabHandler.UpdateBillPersonSharePaid)
+	r.PATCH("/api/tabs/:id", tabHandler.UpdateTab)
+	r.POST("/api/tabs/:id/finalize", tabHandler.FinalizeTab)
 	r.GET("/api/tabs/:id/settlements", tabHandler.GetSettlements)
-	r.PATCH("/api/tabs/:id/settlements/:settlementId", safehttp.JSONMutation, tabHandler.UpdateSettlement)
-	r.POST("/api/tabs/:id/join", safehttp.JSONMutation, tabHandler.JoinTab)
-	r.DELETE("/api/tabs/:id/members/me", safehttp.JSONMutation, tabHandler.LeaveTab)
+	r.PATCH("/api/tabs/:id/settlements/:settlementId", tabHandler.UpdateSettlement)
+	r.POST("/api/tabs/:id/join", tabHandler.JoinTab)
+	r.DELETE("/api/tabs/:id/members/me", tabHandler.LeaveTab)
 	r.GET("/api/tabs/:id/members", tabHandler.GetMembers)
-	r.GET("/api/tabs/:id/members/me", tabHandler.GetMemberSelf)
-	r.PATCH("/api/tabs/:id/members/me", safehttp.JSONMutation, tabHandler.RenameMemberSelf)
-	r.POST("/api/tabs/:id/bills/:billId/participants", safehttp.JSONMutation, tabHandler.CreateParticipant)
-	r.PATCH("/api/tabs/:id/bills/:billId/participants/:participantId", safehttp.JSONMutation, tabHandler.RenameParticipant)
-	r.POST("/api/tabs/:id/bills/:billId/participants/:participantId/binding-request", safehttp.JSONMutation, tabHandler.RequestBinding)
-	r.PUT("/api/tabs/:id/bills/:billId/participants/:participantId/binding", safehttp.JSONMutation, tabHandler.DecideBinding)
 
 	if receiptHandler != nil {
 		r.POST("/api/receipts/parse", receiptHandler.ParseReceipt)
 	}
 
-	return r, nil
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+	fmt.Printf("Bill service starting on :%s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, r))
+}
+
+func getHealth(c *gin.Context) {
+	// RENDER_GIT_COMMIT is injected by Render at runtime. Surfacing it lets a
+	// deploy pipeline tell "the new revision is serving" apart from "the old
+	// one is still up", which a bare status string cannot express.
+	resp := gin.H{
+		"status": "bill service - ok",
+		"commit": os.Getenv("RENDER_GIT_COMMIT"),
+	}
+	if rev := os.Getenv("K_REVISION"); rev != "" {
+		resp["revision"] = rev
+	}
+	c.JSON(http.StatusOK, resp)
 }

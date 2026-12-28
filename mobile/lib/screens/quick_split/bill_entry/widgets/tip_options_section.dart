@@ -336,7 +336,7 @@ class _QuickTipPercentageButtons extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children:
-          [15, 18, 20, 25, 30].map((percentage) {
+          [0, 15, 18, 20, 25].map((percentage) {
             final isSelected = tipPercentage == percentage;
             return Semantics(
               label: '$percentage percent tip',

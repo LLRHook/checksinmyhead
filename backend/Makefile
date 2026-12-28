@@ -1,19 +1,16 @@
-.PHONY: up down logs test dev reset-test
+.PHONY: setup up down logs clean test
 
-up: ## Start PostgreSQL and API
-	docker compose up --build
+up: ## Start services
+	docker-compose up --build
 
-down: ## Stop services; preserve all data volumes
-	docker compose down
+down: ## Stop services
+	docker-compose down -v
 
 logs: ## View logs
-	docker compose logs -f
+	docker-compose logs -f
 
 test: ## Run Go unit tests
-	go test -v -race ./...
+	go test -v -race ./internal/... ./pkg/...
 
-dev: ## Start full stack from root
-	../dev.sh
-
-reset-test: ## Destroy only explicitly selected, ownership-labelled synthetic test data
-	python3 ../scripts/reset_local_test.py --project "$(TEST_PROJECT)" --owner "$(TEST_OWNER)"
+dev: ## Start full stack (use root dev.sh instead)
+	@echo "Run ./dev.sh from the project root to start all services."

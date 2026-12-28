@@ -1,9 +1,9 @@
-import 'package:checks_frontend/screens/participant_identity_panel.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 import 'package:checks_frontend/services/api_service.dart';
 import 'package:checks_frontend/screens/lazy_bill_claim_state.dart';
 import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -12,37 +12,32 @@ class LazyBillClaimScreen extends StatefulWidget {
     super.key,
     required this.billId,
     required this.token,
-    this.tabId,
-    this.memberToken,
-    this.api,
+    this.apiService,
   });
 
   final String billId;
   final String token;
-  final String? tabId;
-  final String? memberToken;
-  final ApiService? api;
+  final ApiService? apiService;
 
   @override
   State<LazyBillClaimScreen> createState() => _LazyBillClaimScreenState();
 }
 
 class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
-  late final ApiService _api = widget.api ?? ApiService();
+  late final ApiService _api = widget.apiService ?? ApiService();
   Map<String, dynamic>? _bill;
   String _name = '';
-  int? _participantId;
-  String _suggestedName = '';
   bool _loading = true;
   bool _saving = false;
   bool _paying = false;
+  int? _togglingShareId;
   String? _error;
   bool _showPayment = false;
-  bool _claimSavedNeedsRead = false;
-  bool _resumePaymentOnRead = false;
   Map<int, List<Map<String, dynamic>>>? _draftAssignments;
 
   String get _nameKey => 'lazy_bill_name_${widget.billId}';
+
+  bool get _isLazyMode => _bill?['lazy_mode'] == true;
 
   @override
   void initState() {
@@ -53,44 +48,22 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
   Future<void> _loadBill() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final bill = await _api.getCurrentBill(
-        billId: widget.billId,
-        token: widget.token,
-        tabId: widget.tabId,
-        memberToken: widget.memberToken,
-      );
+      final bill = await _api.getSharedBill(widget.billId, widget.token);
       final profileName = await PreferencesService().getDisplayName();
       if (!mounted) return;
       setState(() {
         _bill = bill;
-        final selected =
-            (bill['participants'] as List? ?? [])
-                .whereType<Map<String, dynamic>>()
-                .where((p) => p['participant_id'] == _participantId)
-                .firstOrNull;
-        _name = selected == null ? '' : selected['label'] as String;
-        // Legacy names remain suggestions for an explicit new occurrence only.
-        _suggestedName = prefs.getString(_nameKey) ?? profileName ?? '';
+        _name = prefs.getString(_nameKey) ?? profileName ?? '';
         _draftAssignments = null;
         _loading = false;
-        _claimSavedNeedsRead = false;
-        _showPayment = _resumePaymentOnRead && _hasPaymentShare;
-        _error =
-            _resumePaymentOnRead && !_showPayment
-                ? 'Selection saved. The current amount is unavailable; review the current receipt before payment.'
-                : null;
-        _resumePaymentOnRead = false;
+        _error = null;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error =
-            _claimSavedNeedsRead
-                ? 'Selection saved. Current total is unavailable. Retry current total to read it.'
-                : error is ApiException
-                ? error.message
-                : 'Could not load this bill.';
+            error is ApiException ? error.message : 'Could not load this bill.';
       });
     }
   }
@@ -125,70 +98,76 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
 
   Map<String, dynamic>? get _myShare {
     for (final share in _shares) {
-      if (_participantId != null && share['participant_id'] == _participantId) {
+      if ((share['person_name'] as String? ?? '').toLowerCase() ==
+          _name.toLowerCase()) {
         return share;
       }
     }
     return null;
   }
 
-  bool get _hasPaymentShare =>
-      _bill?['identity_review_status'] == 'ready' &&
-      _myShare != null &&
-      ['total', 'subtotal', 'tax_share', 'tip_share'].every((field) {
-        final value = _myShare![field];
-        return value is num && value.isFinite;
-      });
-
-  bool get _canMarkPaid {
-    if (_myShare == null) return false;
-    if (widget.tabId == null) {
-      return true; // Exact source capability, independent authority.
-    }
-    final p =
-        (_bill?['participants'] as List? ?? [])
-            .whereType<Map<String, dynamic>>()
-            .where((p) => p['participant_id'] == _participantId)
-            .firstOrNull;
-    return p?['binding_state'] == 'confirmed' &&
-        p?['member_id'] != null &&
-        p?['member_id'] == _bill?['viewer_member_id'];
-  }
-
   String get _currency => _bill?['currency_code'] as String? ?? 'USD';
 
   Future<void> _chooseName() async {
-    setState(
-      () =>
-          _error =
-              'Choose or add an occurrence in Receipt participants. Suggested label: $_suggestedName',
+    final controller = TextEditingController(text: _name);
+    final name = await showDialog<String>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('What should we call you?'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 30,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(hintText: 'Your name'),
+              onSubmitted: (value) => Navigator.pop(context, value.trim()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, controller.text.trim()),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
     );
+    if (name == null || name.trim().isEmpty || name.trim().length > 30) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_nameKey, name.trim());
+    if (!mounted) return;
+    setState(() {
+      _name = name.trim();
+      _draftAssignments = null;
+    });
   }
 
   Future<void> _toggleItem(Map<String, dynamic> item) async {
-    if (_claimSavedNeedsRead) return;
     if (!canChangeLazyBillSelection(
       saving: _saving,
       paid: _myShare?['paid'] == true,
     )) {
       return;
     }
-    if (_participantId == null) {
+    if (_name.isEmpty) {
       await _chooseName();
-      if (_participantId == null) return;
+      if (_name.isEmpty) return;
     }
     final assignments = _assignmentsFor(item);
     final assignedToMe = assignments.any(
       (assignment) =>
-          _participantId != null &&
-          assignment['participant_id'] == _participantId,
+          (assignment['person_name'] as String? ?? '').toLowerCase() ==
+          _name.toLowerCase(),
     );
     final nextAssignments =
         assignedToMe
-            ? removeLazyAssignmentLeavingRemainder(assignments, _participantId!)
+            ? removeLazyAssignmentLeavingRemainder(assignments, _name)
             : setLazyAssignmentPercentage(
               assignments,
-              _participantId!,
+              _name,
               remainingLazyPercentage(assignments),
             );
     setState(() {
@@ -205,23 +184,23 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
   }
 
   Future<void> _editSplit(Map<String, dynamic> item) async {
-    if (_saving || _claimSavedNeedsRead || _myShare?['paid'] == true) return;
-    if (_participantId == null) {
+    if (_saving || _myShare?['paid'] == true) return;
+    if (_name.isEmpty) {
       await _chooseName();
-      if (_participantId == null || !mounted) return;
+      if (_name.isEmpty || !mounted) return;
     }
     final assignments = _assignmentsFor(item);
     Map<String, dynamic>? myAssignment;
     for (final assignment in assignments) {
-      if (_participantId != null &&
-          assignment['participant_id'] == _participantId) {
+      if ((assignment['person_name'] as String? ?? '').toLowerCase() ==
+          _name.toLowerCase()) {
         myAssignment = assignment;
         break;
       }
     }
     final available = remainingLazyPercentage(
       assignments,
-      excludingPerson: _participantId,
+      excludingPerson: _name,
     );
     if (available < 1 && myAssignment == null) return;
     final maximum = available.floor().clamp(1, 100);
@@ -283,26 +262,14 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     setState(() {
       _setDraftAssignments(
         item['id'] as int,
-        setLazyAssignmentPercentage(
-          assignments,
-          _participantId!,
-          result.toDouble(),
-        ),
+        setLazyAssignmentPercentage(assignments, _name, result.toDouble()),
       );
       _error = null;
     });
   }
 
   Future<void> _reviewSelection() async {
-    if (_participantId == null || _bill?['identity_review_status'] != 'ready') {
-      setState(
-        () =>
-            _error =
-                'Choose a current receipt occurrence. Recorded ownership needing review cannot produce a payment amount.',
-      );
-      return;
-    }
-    if (_saving || _claimSavedNeedsRead || _myShare?['paid'] == true) return;
+    if (_saving || _myShare?['paid'] == true) return;
     final updates = <Map<String, dynamic>>[];
     for (final item in _items) {
       final assignments = _assignmentsFor(item);
@@ -316,13 +283,7 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
       });
     }
     if (updates.isEmpty) {
-      setState(() {
-        _showPayment = _hasPaymentShare;
-        if (!_showPayment) {
-          _error =
-              'The current amount is unavailable; refresh the receipt before payment.';
-        }
-      });
+      setState(() => _showPayment = true);
       return;
     }
 
@@ -334,47 +295,14 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
       final updatedBill = await _api.updateLazyBillItemAssignments(
         billId: widget.billId,
         token: widget.token,
-        updates:
-            updates
-                .map(
-                  (u) => {
-                    ...u,
-                    'assignments':
-                        (u['assignments'] as List)
-                            .map(
-                              (a) => {
-                                'participant_id': a['participant_id'],
-                                'percentage': a['percentage'],
-                              },
-                            )
-                            .toList(),
-                  },
-                )
-                .toList(),
-        tabId: widget.tabId,
-        memberToken: widget.memberToken,
-        expectedRevision: _bill!['identity_revision'] as int,
+        updates: updates,
       );
       if (!mounted) return;
-      if (updatedBill == null) {
-        setState(() {
-          _draftAssignments = null;
-          _claimSavedNeedsRead = true;
-          _resumePaymentOnRead = true;
-          _showPayment = false;
-        });
-        await _loadBill();
-      } else {
-        setState(() {
-          _bill = updatedBill;
-          _draftAssignments = null;
-          _showPayment = _hasPaymentShare;
-          if (!_showPayment) {
-            _error =
-                'Selection saved. The current amount is unavailable; refresh the receipt before payment.';
-          }
-        });
-      }
+      setState(() {
+        _bill = updatedBill;
+        _draftAssignments = null;
+        _showPayment = true;
+      });
     } catch (error) {
       await _loadBill();
       if (mounted) {
@@ -391,38 +319,17 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     }
   }
 
-  Future<void> _markPaid([Map<String, dynamic>? exactSourceShare]) async {
-    final share = exactSourceShare ?? _myShare;
-    if (share == null ||
-        share['id'] is! int ||
-        share['id'] <= 0 ||
-        (exactSourceShare == null ? !_canMarkPaid : widget.tabId != null)) {
-      return;
-    }
+  Future<void> _markPaid() async {
+    final share = _myShare;
+    if (share == null) return;
     setState(() => _paying = true);
     try {
-      if (widget.tabId != null) {
-        if (widget.memberToken == null) {
-          throw ApiException(
-            'Recover your tab membership before marking paid.',
-          );
-        }
-        await _api.updateTabBillPaid(
-          tabId: widget.tabId!,
-          billId: widget.billId,
-          token: widget.token,
-          memberToken: widget.memberToken!,
-          shareId: share['id'] as int,
-          paid: true,
-        );
-      } else {
-        await _api.updateSharedBillPaid(
-          billId: widget.billId,
-          shareId: share['id'] as int,
-          token: widget.token,
-          paid: true,
-        );
-      }
+      await _api.updateSharedBillPaid(
+        billId: widget.billId,
+        shareId: share['id'] as int,
+        token: widget.token,
+        paid: true,
+      );
       if (mounted && _bill != null) {
         final updatedShares =
             _shares
@@ -453,30 +360,338 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     }
   }
 
-  Future<void> _payWithVenmo(double amount) async {
-    final methods = (_bill?['payment_methods'] as List<dynamic>?) ?? const [];
-    Map<String, dynamic>? venmo;
-    for (final method in methods.whereType<Map<String, dynamic>>()) {
+  List<Map<String, dynamic>> get _paymentMethods =>
+      ((_bill?['payment_methods'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+  Map<String, dynamic>? get _venmoMethod {
+    for (final method in _paymentMethods) {
       if ((method['name'] as String? ?? '').toLowerCase().contains('venmo')) {
-        venmo = method;
-        break;
+        return method;
       }
     }
+    return null;
+  }
+
+  String _formatMoney(double amount) =>
+      CurrencyFormatter.formatCurrency(amount, currencyCode: _currency);
+
+  void _copyPaymentHandle(String label, String identifier) {
+    Clipboard.setData(ClipboardData(text: identifier));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Copied $label: $identifier'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _toggleSharePaid(Map<String, dynamic> share) async {
+    final shareId = share['id'] as int?;
+    if (shareId == null || _togglingShareId != null) return;
+    final nextPaid = share['paid'] != true;
+    setState(() {
+      _togglingShareId = shareId;
+      _error = null;
+    });
+    try {
+      await _api.updateSharedBillPaid(
+        billId: widget.billId,
+        shareId: shareId,
+        token: widget.token,
+        paid: nextPaid,
+      );
+      if (!mounted || _bill == null) return;
+      final updatedShares =
+          _shares
+              .map(
+                (candidate) =>
+                    candidate['id'] == shareId
+                        ? {...candidate, 'paid': nextPaid}
+                        : candidate,
+              )
+              .toList();
+      setState(() {
+        _bill = {..._bill!, 'person_shares': updatedShares};
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not update payment status. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _togglingShareId = null);
+    }
+  }
+
+  Future<void> _payWithVenmo(double amount) async {
+    final venmo = _venmoMethod;
     if (venmo == null) return;
-    final uri = Uri(
+    final handle = (venmo['identifier'] as String? ?? '').trim();
+    if (handle.isEmpty) return;
+
+    double usdAmount = amount;
+    var note = _bill?['name'] as String? ?? 'Billington bill';
+    if (_currency != 'USD') {
+      final usdRate = (_bill?['usd_exchange_rate'] as num?)?.toDouble();
+      if (usdRate == null || usdRate <= 0) {
+        _copyPaymentHandle('Venmo', handle);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Venmo only accepts USD. Copied $handle so you can convert ${_formatMoney(amount)}.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+      usdAmount = ((amount * usdRate) * 100).round() / 100;
+      note = '$note (${_formatMoney(amount)})';
+    }
+
+    final queryParameters = {
+      'txn': 'pay',
+      'recipients': handle.replaceFirst('@', ''),
+      'amount': usdAmount.toStringAsFixed(2),
+      'note': note,
+    };
+    final appUri = Uri(
       scheme: 'venmo',
       host: 'paycharge',
-      queryParameters: {
-        'txn': 'pay',
-        'recipients': (venmo['identifier'] as String? ?? '').replaceFirst(
-          '@',
-          '',
-        ),
-        'amount': amount.toStringAsFixed(2),
-        'note': _bill?['name'] as String? ?? 'Billington bill',
-      },
+      queryParameters: queryParameters,
     );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final webUri = Uri.https('account.venmo.com', '/pay', {
+      'recipients': handle.replaceFirst('@', ''),
+      'amount': usdAmount.toStringAsFixed(2),
+      'note': note,
+    });
+
+    try {
+      if (await canLaunchUrl(appUri)) {
+        final launched = await launchUrl(
+          appUri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (launched) return;
+      }
+    } catch (_) {
+      // Fall through to web checkout link.
+    }
+
+    try {
+      final launchedWeb = await launchUrl(
+        webUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (launchedWeb) return;
+    } catch (_) {
+      // Fall through to clipboard fallback.
+    }
+
+    if (mounted) {
+      _copyPaymentHandle('Venmo', handle);
+    }
+  }
+
+  Widget _buildPaymentMethodsCard(ThemeData theme) {
+    final methods =
+        _paymentMethods
+            .where(
+              (method) =>
+                  ((method['identifier'] as String?) ?? '').trim().isNotEmpty,
+            )
+            .toList();
+    if (methods.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Text(
+          'How to pay',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final method in methods)
+                ListTile(
+                  title: Text(method['name'] as String? ?? 'Payment'),
+                  subtitle: Text((method['identifier'] as String).trim()),
+                  trailing: IconButton(
+                    tooltip: 'Copy ${method['name'] ?? 'payment'} handle',
+                    icon: const Icon(Icons.content_copy_outlined),
+                    onPressed:
+                        () => _copyPaymentHandle(
+                          method['name'] as String? ?? 'Payment',
+                          (method['identifier'] as String).trim(),
+                        ),
+                  ),
+                  onTap:
+                      () => _copyPaymentHandle(
+                        method['name'] as String? ?? 'Payment',
+                        (method['identifier'] as String).trim(),
+                      ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSharedBillBody(ThemeData theme, Map<String, dynamic> bill) {
+    final billTotal = (bill['total'] as num?)?.toDouble() ?? 0;
+    final subtotal = (bill['subtotal'] as num?)?.toDouble() ?? 0;
+    final tax = (bill['tax'] as num?)?.toDouble() ?? 0;
+    final tip = (bill['tip_amount'] as num?)?.toDouble() ?? 0;
+    final hasVenmo = _venmoMethod != null;
+    final paidCount = _shares.where((share) => share['paid'] == true).length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: [
+        Text(
+          'Total',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _formatMoney(billTotal),
+          style: theme.textTheme.displaySmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (_shares.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            '$paidCount of ${_shares.length} paid',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: const Text('Subtotal'),
+                trailing: Text(_formatMoney(subtotal)),
+              ),
+              ListTile(
+                title: const Text('Tax'),
+                trailing: Text(_formatMoney(tax)),
+              ),
+              ListTile(
+                title: const Text('Tip'),
+                trailing: Text(_formatMoney(tip)),
+              ),
+            ],
+          ),
+        ),
+        if (_shares.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(
+            'Shares',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final share in _shares)
+                  Builder(
+                    builder: (context) {
+                      final shareId = share['id'] as int?;
+                      final personName =
+                          share['person_name'] as String? ?? 'Friend';
+                      final shareTotal =
+                          (share['total'] as num?)?.toDouble() ?? 0;
+                      final isPaid = share['paid'] == true;
+                      final isUpdating =
+                          shareId != null && _togglingShareId == shareId;
+                      final claimedItems = _items
+                          .where(
+                            (item) => _originalAssignments(item).any(
+                              (assignment) =>
+                                  (assignment['person_name'] as String? ?? '')
+                                      .toLowerCase() ==
+                                  personName.toLowerCase(),
+                            ),
+                          )
+                          .map((item) => item['name'] as String? ?? 'Item')
+                          .toList();
+                      return ListTile(
+                        title: Text(personName),
+                        subtitle: Text(
+                          claimedItems.isEmpty
+                              ? _formatMoney(shareTotal)
+                              : '${_formatMoney(shareTotal)} · ${claimedItems.join(', ')}',
+                        ),
+                        trailing: Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (hasVenmo && !isPaid && shareTotal > 0)
+                              IconButton(
+                                tooltip: 'Pay $personName\'s share with Venmo',
+                                icon: const Icon(Icons.open_in_new),
+                                onPressed: () => _payWithVenmo(shareTotal),
+                              ),
+                            isPaid
+                                ? ActionChip(
+                                  avatar: const Icon(
+                                    Icons.check_circle,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Paid'),
+                                  onPressed:
+                                      isUpdating
+                                          ? null
+                                          : () => _toggleSharePaid(share),
+                                )
+                                : OutlinedButton(
+                                  onPressed:
+                                      isUpdating
+                                          ? null
+                                          : () => _toggleSharePaid(share),
+                                  child: Text(
+                                    isUpdating ? 'Saving…' : 'Mark paid',
+                                  ),
+                                ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _error!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        _buildPaymentMethodsCard(theme),
+      ],
+    );
   }
 
   @override
@@ -497,16 +712,18 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
       );
     }
     final bill = _bill!;
-    final showPayment = _showPayment && _hasPaymentShare;
-    final total = (_myShare?['total'] as num?)?.toDouble();
+    if (!_isLazyMode) {
+      return Scaffold(
+        appBar: AppBar(title: Text(bill['name'] as String? ?? 'Shared bill')),
+        body: _buildSharedBillBody(theme, bill),
+      );
+    }
+
+    final total = (_myShare?['total'] as num?)?.toDouble() ?? 0;
     final isPaid = _myShare?['paid'] == true;
-    final venmoExists = ((_bill?['payment_methods'] as List<dynamic>?) ??
-            const [])
-        .whereType<Map<String, dynamic>>()
-        .any(
-          (method) =>
-              (method['name'] as String? ?? '').toLowerCase().contains('venmo'),
-        );
+    final venmoExists = _venmoMethod != null;
+    final showReviewButton =
+        (_selectionChanged || (_myShare != null && total > 0)) && !isPaid;
 
     return Scaffold(
       appBar: AppBar(
@@ -515,98 +732,7 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
-          ParticipantIdentityPanel(
-            bill: bill,
-            token: widget.token,
-            api: _api,
-            tabId: widget.tabId,
-            memberToken: widget.memberToken,
-            selectedId: _participantId,
-            onChanged: _loadBill,
-            onParticipantChanged: (result) {
-              if (result.participant.billId != _bill!['id']) return;
-              final people =
-                  (_bill!['participants'] as List).cast<Map<String, dynamic>>();
-              setState(
-                () =>
-                    _bill = {
-                      ..._bill!,
-                      'identity_revision': result.revision,
-                      'participants': [
-                        for (final p in people)
-                          if (p['participant_id'] == result.participant.id)
-                            result.participant.toJson()
-                          else
-                            p,
-                        if (!people.any(
-                          (p) => p['participant_id'] == result.participant.id,
-                        ))
-                          result.participant.toJson(),
-                      ],
-                    },
-              );
-            },
-            onSelected: (id) {
-              final p =
-                  (_bill!['participants'] as List)
-                      .cast<Map<String, dynamic>>()
-                      .where((p) => p['participant_id'] == id)
-                      .firstOrNull;
-              if (p == null) return;
-              setState(() {
-                if (_participantId != id) {
-                  _showPayment = false;
-                }
-                _participantId = id;
-                _name = p['label'] as String;
-                _draftAssignments = null;
-              });
-            },
-          ),
-          if (bill['identity_review_status'] != 'ready')
-            Card(
-              child: Column(
-                children: [
-                  const ListTile(
-                    title: Text('Recorded result; ownership needs review'),
-                  ),
-                  for (final (index, share) in _shares.indexed)
-                    ListTile(
-                      title: Text(
-                        '${'${share['person_name'] ?? ''}'.isEmpty ? 'Unnamed' : share['person_name']} · ${share['id'] is int && share['id'] > 0 ? 'recorded row #${share['id']}' : 'recorded occurrence ${index + 1}'}',
-                      ),
-                      subtitle: Text(
-                        share['paid'] == true
-                            ? 'Marked paid (manual)'
-                            : 'Not marked paid',
-                      ),
-                      trailing: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            share['total'] is num &&
-                                    (share['total'] as num).isFinite
-                                ? CurrencyFormatter.formatCurrency(
-                                  (share['total'] as num).toDouble(),
-                                  currencyCode: _currency,
-                                )
-                                : 'Amount unavailable',
-                          ),
-                          if (widget.tabId == null &&
-                              share['id'] is int &&
-                              share['id'] > 0)
-                            TextButton(
-                              onPressed:
-                                  _paying ? null : () => _markPaid(share),
-                              child: const Text('Mark recorded row paid'),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (!showPayment) ...[
+          if (!_showPayment) ...[
             Text(
               'Choose what you had',
               style: theme.textTheme.headlineSmall?.copyWith(
@@ -614,14 +740,31 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              isPaid
-                  ? 'Your share is marked paid. Your items are locked.'
-                  : _name.isEmpty
-                  ? 'Tap an item to get started.'
-                  : 'Picking as $_name',
-              style: theme.textTheme.bodyMedium,
-            ),
+            if (isPaid)
+              Text(
+                'Your share is marked paid. Your items are locked.',
+                style: theme.textTheme.bodyMedium,
+              )
+            else if (_name.isEmpty)
+              Text(
+                'Tap an item to get started.',
+                style: theme.textTheme.bodyMedium,
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Picking as $_name',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _saving ? null : _chooseName,
+                    child: const Text('Change'),
+                  ),
+                ],
+              ),
             const SizedBox(height: 18),
             Card(
               clipBehavior: Clip.antiAlias,
@@ -633,13 +776,15 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
                         final assignments = _assignmentsFor(item);
                         final mine = assignments.any(
                           (assignment) =>
-                              _participantId != null &&
-                              assignment['participant_id'] == _participantId,
+                              (assignment['person_name'] as String? ?? '')
+                                  .toLowerCase() ==
+                              _name.toLowerCase(),
                         );
                         final myAssignment = assignments.where(
                           (assignment) =>
-                              _participantId != null &&
-                              assignment['participant_id'] == _participantId,
+                              (assignment['person_name'] as String? ?? '')
+                                  .toLowerCase() ==
+                              _name.toLowerCase(),
                         );
                         final myPercentage =
                             myAssignment.isEmpty
@@ -647,14 +792,7 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
                                 : (myAssignment.first['percentage'] as num)
                                     .toDouble();
                         final paid = isLazyItemFullyPaid(assignments, _shares);
-                        final locked =
-                            _claimSavedNeedsRead ||
-                            isPaid ||
-                            paid ||
-                            bill['identity_review_status'] != 'ready' ||
-                            (widget.tabId == null &&
-                                (bill['lazy_mode'] != true ||
-                                    bill['tab_id'] != null));
+                        final locked = isPaid || paid;
                         final available = remainingLazyPercentage(assignments);
                         final unavailable = !mine && available < 1;
                         final canChange = canChangeLazyBillSelection(
@@ -710,23 +848,24 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
-            if (_claimSavedNeedsRead)
-              TextButton(
-                onPressed: _saving ? null : _loadBill,
-                child: const Text('Retry current total'),
-              ),
-            if (_selectionChanged && !isPaid) ...[
+            if (showReviewButton) ...[
               const SizedBox(height: 18),
               FilledButton(
                 onPressed: _saving ? null : _reviewSelection,
-                child: Text(_saving ? 'Saving selection…' : 'Review total'),
+                child: Text(
+                  _saving
+                      ? 'Saving selection…'
+                      : _selectionChanged
+                      ? 'Save & view total'
+                      : 'View total & pay (${_formatMoney(total)})',
+                ),
               ),
             ],
           ] else ...[
             Text('Your total', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
-              CurrencyFormatter.formatCurrency(total!, currencyCode: _currency),
+              _formatMoney(total),
               style: theme.textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -738,42 +877,42 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
                   ListTile(
                     title: const Text('Your items'),
                     trailing: Text(
-                      CurrencyFormatter.formatCurrency(
-                        (_myShare!['subtotal'] as num).toDouble(),
-                        currencyCode: _currency,
+                      _formatMoney(
+                        (_myShare?['subtotal'] as num?)?.toDouble() ?? 0,
                       ),
                     ),
                   ),
                   ListTile(
                     title: const Text('Tax'),
                     trailing: Text(
-                      CurrencyFormatter.formatCurrency(
-                        (_myShare!['tax_share'] as num).toDouble(),
-                        currencyCode: _currency,
+                      _formatMoney(
+                        (_myShare?['tax_share'] as num?)?.toDouble() ?? 0,
                       ),
                     ),
                   ),
                   ListTile(
                     title: const Text('Tip'),
                     trailing: Text(
-                      CurrencyFormatter.formatCurrency(
-                        (_myShare!['tip_share'] as num).toDouble(),
-                        currencyCode: _currency,
+                      _formatMoney(
+                        (_myShare?['tip_share'] as num?)?.toDouble() ?? 0,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            if (venmoExists)
+            if (venmoExists) ...[
+              const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => _payWithVenmo(total),
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Pay with Venmo'),
               ),
-            const SizedBox(height: 8),
+            ],
+            _buildPaymentMethodsCard(theme),
+            const SizedBox(height: 12),
             FilledButton(
-              onPressed: _paying || !_canMarkPaid ? null : _markPaid,
+              onPressed: _paying ? null : _markPaid,
               child: Text(_paying ? 'Saving…' : 'Mark as paid'),
             ),
             TextButton(

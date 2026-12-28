@@ -142,6 +142,7 @@ class _LandingScreenState extends State<LandingScreen>
 
     return Scaffold(
       backgroundColor: colorScheme.primary,
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -159,126 +160,156 @@ class _LandingScreenState extends State<LandingScreen>
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: FadeTransition(
-            opacity: _fadeInAnimation,
-            child: CustomScrollView(
-              physics: const ScrollPhysics(),
-              slivers: [
-                // Keep the original spacing when it fits, and scroll otherwise.
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: FadeTransition(
+                      opacity: _fadeInAnimation,
+                      child: Column(
+                        children: [
+                // Logo — prominent brand moment at top
+                SizedBox(height: size.height * 0.04),
+                Semantics(
+                  label: 'Billington app logo',
+                  image: true,
+                  child: Image.asset(
+                    'assets/images/billington.png',
+                    width: 120,
+                    height: 120,
+                  ),
+                ),
+
+                const Spacer(),
+
+                // Hero: Quick Split button — dramatic primary action
+                ElevatedButton(
+                  onPressed: _showQuickSplitSheet,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Logo — prominent brand moment at top
-                      SizedBox(height: size.height * 0.04),
-                      Semantics(
-                        label: 'Billington app logo',
-                        image: true,
-                        child: Image.asset(
-                          'assets/images/billington.png',
-                          width: 120,
-                          height: 120,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.calculate, size: 28),
+                          SizedBox(width: 10),
+                          Text(
+                            'Quick Split',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Split a bill with friends',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.white70,
                         ),
                       ),
+                    ],
+                  ),
+                ),
 
-                      const Spacer(),
+                const SizedBox(height: 20),
 
-                      // Hero: Quick Split button — dramatic primary action
-                      ElevatedButton(
-                        onPressed: _showQuickSplitSheet,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
+                // Lazy mode shortcut
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _showLazySplitFlow,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.22),
+                      ),
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.calculate, size: 28),
-                                SizedBox(width: 10),
-                                Flexible(
-                                  child: Text(
-                                    'Quick Split',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 6),
+                            Icon(Icons.north_east, size: 24),
+                            SizedBox(width: 10),
                             Text(
-                              'Split a bill with friends',
-                              textAlign: TextAlign.center,
+                              "I'm Lazy",
                               style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white70,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
-                      ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Parse once. Let friends claim later.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w400,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
-                      const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
-                      // Lazy mode shortcut
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: _showLazySplitFlow,
-                          style: OutlinedButton.styleFrom(
+                // Secondary row: Tabs and Recent Bills in glass container
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      // Tabs button
+                      Expanded(
+                        child: TextButton(
+                          onPressed: _navigateToTabs,
+                          style: TextButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.22),
-                            ),
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.08,
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                           child: const Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.north_east, size: 24),
-                                  SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      "I'm Lazy",
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              Icon(Icons.folder_special_outlined, size: 28),
                               SizedBox(height: 6),
                               Text(
-                                'Parse once. Let friends claim later.',
-                                textAlign: TextAlign.center,
+                                'Tabs',
                                 style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w400,
-                                  color: Colors.white70,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -286,90 +317,46 @@ class _LandingScreenState extends State<LandingScreen>
                         ),
                       ),
 
-                      const SizedBox(height: 16),
-
-                      // Secondary row: Tabs and Recent Bills in glass container
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            // Tabs button
-                            Expanded(
-                              child: TextButton(
-                                onPressed: _navigateToTabs,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: const Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.folder_special_outlined,
-                                      size: 28,
-                                    ),
-                                    SizedBox(height: 6),
-                                    Text(
-                                      'Tabs',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
+                      // Recent Bills button
+                      Expanded(
+                        child: TextButton(
+                          onPressed: _navigateToRecentBills,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.history, size: 28),
+                              SizedBox(height: 6),
+                              Text(
+                                'Recent Bills',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                            ),
-
-                            // Recent Bills button
-                            Expanded(
-                              child: TextButton(
-                                onPressed: _navigateToRecentBills,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: const Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.history, size: 28),
-                                    SizedBox(height: 6),
-                                    Text(
-                                      'Recent Bills',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-
-                      SizedBox(height: size.height * 0.08),
                     ],
                   ),
                 ),
+
+                SizedBox(height: size.height * 0.08),
               ],
-            ),
-          ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

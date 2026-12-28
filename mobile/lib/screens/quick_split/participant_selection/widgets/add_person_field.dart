@@ -17,7 +17,6 @@
 
 import 'package:checks_frontend/screens/quick_split/participant_selection/providers/participants_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:checks_frontend/services/receipt_validation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -55,7 +54,7 @@ class _AddPersonFieldState extends State<AddPersonField> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Review the participant label'),
+            content: Text('This person is already in the list'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -112,7 +111,6 @@ class _AddPersonFieldState extends State<AddPersonField> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: "Enter name",
-                errorMaxLines: 4,
                 filled: true,
                 fillColor: fillColor,
                 contentPadding: const EdgeInsets.symmetric(
@@ -133,8 +131,15 @@ class _AddPersonFieldState extends State<AddPersonField> {
               ),
               style: TextStyle(color: colorScheme.onSurface),
               onFieldSubmitted: (_) => _addPerson(context),
-              validator:
-                  (name) => receiptParticipantNameError(name, allowEmpty: true),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter a name';
+                }
+                if (!RegExp(r'[a-zA-Z]').hasMatch(value)) {
+                  return 'Name must contain at least one letter';
+                }
+                return null;
+              },
             ),
           ),
           const SizedBox(width: 10),

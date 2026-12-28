@@ -10,9 +10,8 @@ import 'package:checks_frontend/services/api_service.dart';
 
 class TabsScreen extends StatefulWidget {
   final String? initialInviteUrl;
-  final TabManager? tabManager;
 
-  const TabsScreen({super.key, this.initialInviteUrl, this.tabManager});
+  const TabsScreen({super.key, this.initialInviteUrl});
 
   @override
   State<TabsScreen> createState() => _TabsScreenState();
@@ -22,7 +21,7 @@ class _TabsScreenState extends State<TabsScreen> {
   List<AppTab> _tabs = [];
   bool _isLoading = false;
   bool _initialInviteShown = false;
-  late final _tabManager = widget.tabManager ?? TabManager();
+  final _tabManager = TabManager();
   final _prefsService = PreferencesService();
 
   @override
@@ -57,6 +56,23 @@ class _TabsScreenState extends State<TabsScreen> {
     }
   }
 
+  Future<String?> _ensureDisplayName() async {
+    final existing = (await _prefsService.getDisplayName())?.trim() ?? '';
+    if (existing.isNotEmpty) return existing;
+    if (!mounted) return null;
+
+    final entered = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const _PromptDisplayNameSheet(),
+    );
+    final trimmed = entered?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    await _prefsService.saveDisplayName(trimmed);
+    return trimmed;
+  }
+
   void _createNewTab() async {
     HapticFeedback.mediumImpact();
 
@@ -68,13 +84,11 @@ class _TabsScreenState extends State<TabsScreen> {
     );
 
     if (tabName != null && tabName.trim().isNotEmpty && mounted) {
-      final displayName = await _prefsService.getDisplayName();
+      final displayName = await _ensureDisplayName();
+      if (displayName == null || !mounted) return;
       final newTab = await _tabManager.createTab(
         tabName.trim(),
-        creatorDisplayName:
-            (displayName != null && displayName.isNotEmpty)
-                ? displayName
-                : null,
+        creatorDisplayName: displayName,
       );
 
       if (newTab != null && mounted) {
@@ -82,7 +96,10 @@ class _TabsScreenState extends State<TabsScreen> {
 
         final navResult = await Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => TabDetailScreen(tab: newTab)),
+          MaterialPageRoute(
+            settings: const RouteSettings(name: '/tab-detail'),
+            builder: (context) => TabDetailScreen(tab: newTab),
+          ),
         );
 
         if (navResult == true) _loadTabs();
@@ -102,23 +119,12 @@ class _TabsScreenState extends State<TabsScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      useSafeArea: true,
       builder: (context) => _JoinTabSheet(prefillUrl: prefillUrl),
     );
 
     if (url != null && url.isNotEmpty && mounted) {
-      final displayName = await _prefsService.getDisplayName();
-      if (displayName == null || displayName.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please set your name in Settings first.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-        return;
-      }
+      final displayName = await _ensureDisplayName();
+      if (displayName == null || !mounted) return;
 
       AppTab? tab;
       String? joinError;
@@ -137,6 +143,7 @@ class _TabsScreenState extends State<TabsScreen> {
         final navResult = await Navigator.push(
           context,
           MaterialPageRoute(
+            settings: const RouteSettings(name: '/tab-detail'),
             builder: (context) => TabDetailScreen(tab: joinedTab),
           ),
         );
@@ -151,30 +158,17 @@ class _TabsScreenState extends State<TabsScreen> {
     }
   }
 
-  Future<void> _removeLocalTab(AppTab tab) async {
+  Future<void> _deleteTab(AppTab tab) async {
     HapticFeedback.mediumImpact();
 
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => _RemoveLocalTabSheet(tabName: tab.name),
+      builder: (context) => _DeleteConfirmationSheet(tabName: tab.name),
     );
 
     if (confirmed == true && tab.id != null && mounted) {
-      final removed = await _tabManager.deleteTab(tab.id!);
-      if (!mounted) return;
-      if (!removed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not remove this tab from this device. Please try again.',
-            ),
-          ),
-        );
-        return;
-      }
+      await _tabManager.deleteTab(tab.id!);
       setState(() => _tabs.removeWhere((t) => t.id == tab.id));
 
       if (mounted) {
@@ -184,7 +178,7 @@ class _TabsScreenState extends State<TabsScreen> {
               children: [
                 const Icon(Icons.check_circle, color: Colors.white, size: 18),
                 const SizedBox(width: 10),
-                Expanded(child: Text('Removed "${tab.name}" from this device')),
+                Text('Deleted "${tab.name}"'),
               ],
             ),
             behavior: SnackBarBehavior.floating,
@@ -247,46 +241,44 @@ class _TabsScreenState extends State<TabsScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(
-                    alpha: brightness == Brightness.dark ? 0.15 : 0.08,
-                  ),
-                  shape: BoxShape.circle,
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(
+                  alpha: brightness == Brightness.dark ? 0.15 : 0.08,
                 ),
-                child: Icon(
-                  Icons.folder_special_outlined,
-                  size: 64,
-                  color: colorScheme.primary,
-                ),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(height: 28),
-              Text(
-                'No Tabs Yet',
-                style: textTheme.displaySmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                  letterSpacing: -0.5,
-                ),
+              child: Icon(
+                Icons.folder_special_outlined,
+                size: 64,
+                color: colorScheme.primary,
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Group your bills by trip or event.\nPerfect for weekend getaways!',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyLarge?.copyWith(
-                  height: 1.5,
-                  color: colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
+            ),
+            const SizedBox(height: 28),
+            Text(
+              'No Tabs Yet',
+              style: textTheme.displaySmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+                letterSpacing: -0.5,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Group your bills by trip or event.\nPerfect for weekend getaways!',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyLarge?.copyWith(
+                height: 1.5,
+                color: colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -389,7 +381,7 @@ class _TabsScreenState extends State<TabsScreen> {
               );
               if (result == true) _loadTabs();
             },
-            onRemove: () => _removeLocalTab(tab),
+            onDelete: () => _deleteTab(tab),
           );
         },
       ),
@@ -418,10 +410,7 @@ class _TabsScreenState extends State<TabsScreen> {
         onPressed: _createNewTab,
         elevation: 0,
         backgroundColor: colorScheme.primary,
-        foregroundColor:
-            brightness == Brightness.dark
-                ? Colors.black.withValues(alpha: 0.9)
-                : Colors.white,
+        foregroundColor: colorScheme.onPrimary,
         icon: const Icon(Icons.add, size: 22),
         label: const Text(
           'New Tab',
@@ -441,12 +430,12 @@ class _TabsScreenState extends State<TabsScreen> {
 class _TabCard extends StatelessWidget {
   final AppTab tab;
   final VoidCallback onTap;
-  final VoidCallback onRemove;
+  final VoidCallback onDelete;
 
   const _TabCard({
     required this.tab,
     required this.onTap,
-    required this.onRemove,
+    required this.onDelete,
   });
 
   @override
@@ -466,7 +455,7 @@ class _TabCard extends StatelessWidget {
       direction: DismissDirection.endToStart,
       confirmDismiss: (_) async {
         HapticFeedback.mediumImpact();
-        onRemove();
+        onDelete();
         return false;
       },
       background: Container(
@@ -479,11 +468,7 @@ class _TabCard extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const Icon(
-          Icons.remove_circle_outline,
-          color: Colors.white,
-          size: 28,
-        ),
+        child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
       ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -500,7 +485,7 @@ class _TabCard extends StatelessWidget {
         ),
         child: Semantics(
           label:
-              '${tab.name}, ${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}. Swipe left to remove from this device',
+              '${tab.name}, ${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}. Swipe left to delete',
           button: true,
           child: Material(
             color: Colors.transparent,
@@ -567,16 +552,14 @@ class _TabCard extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  '${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: colorScheme.onSurface.withValues(
-                                      alpha: 0.6,
-                                    ),
-                                    fontWeight: FontWeight.w500,
+                              Text(
+                                '${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: colorScheme.onSurface.withValues(
+                                    alpha: 0.6,
                                   ),
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -733,10 +716,7 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
                 onPressed: _submit,
                 style: FilledButton.styleFrom(
                   backgroundColor: colorScheme.primary,
-                  foregroundColor:
-                      brightness == Brightness.dark
-                          ? Colors.black.withValues(alpha: 0.9)
-                          : Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -808,122 +788,115 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
             brightness == Brightness.dark ? colorScheme.surface : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.onSurface.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colorScheme.onSurface.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.group_add,
-                        color: colorScheme.primary,
-                        size: 24,
-                      ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 16),
-                    Flexible(
-                      child: Text(
-                        'Join a Tab',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _urlController,
-                  autofocus: true,
-                  style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
-                  decoration: InputDecoration(
-                    hintText: 'https://billingtonapp.vercel.app/t/...',
-                    labelText: 'Tab Link',
-                    prefixIcon: Icon(Icons.link, color: colorScheme.primary),
-                    filled: true,
-                    fillColor: fillColor,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
-                        color: colorScheme.primary,
-                        width: 2,
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 18,
+                    child: Icon(
+                      Icons.group_add,
+                      color: colorScheme.primary,
+                      size: 24,
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null ||
-                        !value.contains('billingtonapp.vercel.app/t/')) {
-                      return 'Please enter a valid Billington link';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _isLoading ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorScheme.primary,
-                    foregroundColor:
-                        brightness == Brightness.dark
-                            ? Colors.black.withValues(alpha: 0.9)
-                            : Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                  const SizedBox(width: 16),
+                  Text(
+                    'Join a Tab',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                      letterSpacing: -0.5,
                     ),
                   ),
-                  child:
-                      _isLoading
-                          ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : const Text(
-                            'Join Tab',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _urlController,
+                autofocus: true,
+                style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
+                decoration: InputDecoration(
+                  hintText: 'https://billingtonapp.vercel.app/t/...',
+                  labelText: 'Tab Link',
+                  prefixIcon: Icon(Icons.link, color: colorScheme.primary),
+                  filled: true,
+                  fillColor: fillColor,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: colorScheme.primary,
+                      width: 2,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null ||
+                      !value.contains('billingtonapp.vercel.app/t/')) {
+                    return 'Please enter a valid Billington link';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _isLoading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child:
+                    _isLoading
+                        ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Text(
+                          'Join Tab',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                           ),
-                ),
-              ],
-            ),
+                        ),
+              ),
+            ],
           ),
         ),
       ),
@@ -931,109 +904,197 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
   }
 }
 
-// Local tab removal confirmation
-class _RemoveLocalTabSheet extends StatelessWidget {
+// Delete Confirmation Sheet
+class _DeleteConfirmationSheet extends StatelessWidget {
   final String tabName;
 
-  const _RemoveLocalTabSheet({required this.tabName});
+  const _DeleteConfirmationSheet({required this.tabName});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    return SingleChildScrollView(
-      child: Container(
-        decoration: BoxDecoration(
-          color:
-              brightness == Brightness.dark
-                  ? colorScheme.surface
-                  : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    return Container(
+      decoration: BoxDecoration(
+        color:
+            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.delete_outline,
+                color: Colors.red,
+                size: 28,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Delete Tab?',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Delete "$tabName"? Your bills will not be deleted.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                color: colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(context, false);
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      side: BorderSide(
+                        color: colorScheme.outline.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      Navigator.pop(context, true);
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Delete',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.remove_circle_outline,
-                  color: Colors.red,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Remove from this device?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Remove the saved "$tabName" tab entry from this device? The shared tab, bills, recorded totals and other people\'s access remain online. Saved receipts stay in your history.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.pop(context, false);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        side: BorderSide(
-                          color: colorScheme.outline.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        Navigator.pop(context, true);
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text(
-                        'Remove from this device',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+      ),
+    );
+  }
+}
+
+class _PromptDisplayNameSheet extends StatefulWidget {
+  const _PromptDisplayNameSheet();
+
+  @override
+  State<_PromptDisplayNameSheet> createState() =>
+      _PromptDisplayNameSheetState();
+}
+
+class _PromptDisplayNameSheetState extends State<_PromptDisplayNameSheet> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) return;
+    HapticFeedback.mediumImpact();
+    Navigator.pop(context, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
+      decoration: BoxDecoration(
+        color:
+            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'What\'s your name?',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+            textAlign: TextAlign.center,
           ),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            'Friends on this trip will see this name — no account needed.',
+            style: TextStyle(
+              fontSize: 14,
+              color: colorScheme.onSurface.withValues(alpha: 0.65),
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              hintText: 'Your first name',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              prefixIcon: const Icon(Icons.person_outline),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _submit,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: const Text(
+              'Continue',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }

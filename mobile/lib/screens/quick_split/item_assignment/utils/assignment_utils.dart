@@ -181,7 +181,7 @@ class AssignmentUtils {
   ) {
     item.assignments = newAssignments;
 
-    return _recalculateTotals(data);
+    return recalculateTotals(data);
   }
 
   /// Splits 100% evenly among [people].
@@ -239,13 +239,13 @@ class AssignmentUtils {
     }
 
     if (changesDetected) {
-      return _recalculateTotals(data);
+      return recalculateTotals(data);
     }
 
     return data;
   }
 
-  static AssignmentData _recalculateTotals(AssignmentData data) {
+  static AssignmentData recalculateTotals(AssignmentData data) {
     final personTotals = {
       for (final person in data.participants)
         person: data.items.fold<double>(

@@ -1,5 +1,6 @@
 import 'package:checks_frontend/models/exchange_rate_quote.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/models/bill_data.dart';
+import 'package:checks_frontend/services/receipt_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -57,5 +58,37 @@ void main() {
     expect(data.tax, 0);
     expect(data.tipAmount, 0);
     expect(data.total, 0);
+  });
+
+  test('scanning a receipt without tip resets tip to 0% and matches total', () {
+    final data = BillData();
+    addTearDown(data.dispose);
+
+    data.populateFromScan(
+      ParsedReceipt(
+        vendor: 'Patsy\'s',
+        subtotal: 152.60,
+        tax: 15.26,
+        tip: null,
+        items: [ParsedItem(name: 'Burger', price: 152.60, quantity: 1)],
+      ),
+    );
+
+    expect(data.useCustomTipAmount, isFalse);
+    expect(data.tipPercentage, 0);
+    expect(data.tipAmount, 0);
+    expect(data.total, 167.86);
+  });
+
+  test('percentage tip and total round to cents', () {
+    final data = BillData();
+    addTearDown(data.dispose);
+
+    data.subtotalController.text = '152.60';
+    data.taxController.text = '15.26';
+    data.setTipPercentage(18);
+
+    expect(data.tipAmount, 27.47);
+    expect(data.total, 195.33);
   });
 }

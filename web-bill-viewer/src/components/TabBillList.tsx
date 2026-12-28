@@ -2,16 +2,29 @@
 
 import { FaChevronDown, FaReceipt } from "react-icons/fa6";
 import { useCollapsible } from "@/hooks/useCollapsible";
-import type { Bill } from "@/lib/api";
+import { type Bill, resolveBillPayerName, type TabMember } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
+import { firstInitial } from "@/lib/venmo";
 
 interface TabBillListProps {
   bills: Bill[];
   tabToken: string;
+  members?: TabMember[];
 }
 
-function BillCard({ bill, tabToken }: { bill: Bill; tabToken: string }) {
+function BillCard({
+  bill,
+  tabToken,
+  members = [],
+}: {
+  bill: Bill;
+  tabToken: string;
+  members?: TabMember[];
+}) {
   const { isOpen, toggle, contentRef, height } = useCollapsible();
+  const payerName = resolveBillPayerName(bill, members);
+  const peopleLabel = `${bill.person_shares.length} ${bill.person_shares.length === 1 ? "person" : "people"}`;
+
   return (
     <div className="bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-2xl overflow-hidden shadow-sm dark:shadow-none dark:border dark:border-[var(--border-dark)] transition-all duration-200">
       <button
@@ -29,8 +42,9 @@ function BillCard({ bill, tabToken }: { bill: Bill; tabToken: string }) {
               {bill.name}
             </h3>
             <span className="text-xs text-[var(--text-secondary)]">
-              {bill.person_shares.length}{" "}
-              {bill.person_shares.length === 1 ? "person" : "people"}
+              {payerName
+                ? `Paid by ${payerName} · ${peopleLabel}`
+                : peopleLabel}
             </span>
           </div>
         </div>
@@ -61,7 +75,7 @@ function BillCard({ bill, tabToken }: { bill: Bill; tabToken: string }) {
                   <td className="py-1.5 text-sm text-[var(--accent)] dark:text-gray-300">
                     <div className="flex items-center gap-2">
                       <span className="w-7 h-7 rounded-full bg-[var(--secondary)] dark:bg-white/10 flex items-center justify-center text-xs font-semibold text-[var(--text-secondary)]">
-                        {share.person_name[0]}
+                        {firstInitial(share.person_name)}
                       </span>
                       {share.person_name}
                     </div>
@@ -88,7 +102,11 @@ function BillCard({ bill, tabToken }: { bill: Bill; tabToken: string }) {
   );
 }
 
-export default function TabBillList({ bills, tabToken }: TabBillListProps) {
+export default function TabBillList({
+  bills,
+  tabToken,
+  members = [],
+}: TabBillListProps) {
   if (bills.length === 0) return null;
 
   return (
@@ -98,7 +116,12 @@ export default function TabBillList({ bills, tabToken }: TabBillListProps) {
       </h2>
       <div className="space-y-3">
         {bills.map((bill) => (
-          <BillCard key={bill.id} bill={bill} tabToken={tabToken} />
+          <BillCard
+            key={bill.id}
+            bill={bill}
+            tabToken={tabToken}
+            members={members}
+          />
         ))}
       </div>
     </div>
