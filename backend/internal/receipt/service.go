@@ -111,8 +111,8 @@ Return only the schema-constrained receipt object. Do not include analysis or ex
 
 const anthropicEndpoint = "https://api.anthropic.com/v1/messages"
 
-const defaultAnthropicModel = "claude-haiku-4-5"
-const defaultFallbackAnthropicModel = "claude-sonnet-5-5"
+const defaultAnthropicModel = "claude-haiku-5-5"
+const defaultFallbackAnthropicModel = "claude-sonnet-5-6"
 const anthropicVersion = "2023-06-01"
 
 var receiptOutputSchema = map[string]any{
