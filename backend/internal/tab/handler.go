@@ -9,10 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -222,6 +220,40 @@ func (h *TabHandler) AddBillToTab(c *gin.Context) {
 	c.JSON(200, gin.H{"status": "ok"})
 }
 
+func (h *TabHandler) RemoveBillFromTab(c *gin.Context) {
+	tab := h.getTabAuthAndValidate(c)
+	if tab == nil {
+		return
+	}
+
+	if tab.Finalized {
+		c.JSON(400, gin.H{"error": "tab is finalized"})
+		return
+	}
+
+	if _, allowed := h.requireMemberForWrite(c, tab.ID); !allowed {
+		return
+	}
+
+	billID, err := strconv.ParseUint(c.Param("billId"), 10, 32)
+	if err != nil {
+		c.JSON(400, gin.H{"error": "invalid bill id"})
+		return
+	}
+
+	if err := h.service.RemoveBillFromTab(tab.ID, uint(billID)); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, gin.H{"error": "bill not found in tab"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+
+	c.JSON(200, gin.H{"status": "ok"})
+}
+
 func (h *TabHandler) UpdateBillItemAssignments(c *gin.Context) {
 	tab := h.getTabAuthAndValidate(c)
 	if tab == nil {
@@ -249,53 +281,21 @@ func (h *TabHandler) UpdateBillItemAssignments(c *gin.Context) {
 	}
 
 	var body struct {
-		ExpectedUpdatedAt *string `json:"expected_updated_at"`
-		Assignments       []struct {
-			PersonName string  `json:"person_name"`
-			Percentage float64 `json:"percentage"`
-		} `json:"assignments"`
+		ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
+		Assignments       []models.RawAssignmentInput `json:"assignments"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(400, gin.H{"error": "bad request"})
 		return
 	}
-
-	if body.Assignments == nil {
-		c.JSON(400, gin.H{"error": "assignments are required"})
+	assignments, errMsg := models.ValidateAssignmentInputs(body.Assignments)
+	if errMsg != "" {
+		c.JSON(400, gin.H{"error": errMsg})
 		return
 	}
-	assignments := make([]models.ItemAssignment, 0, len(body.Assignments))
-	seen := make(map[string]struct{}, len(body.Assignments))
-	var totalPercentage float64
-	var expectedUpdatedAt *time.Time
-	if body.ExpectedUpdatedAt != nil && *body.ExpectedUpdatedAt != "" {
-		parsed, parseErr := time.Parse(time.RFC3339Nano, *body.ExpectedUpdatedAt)
-		if parseErr != nil {
-			c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
-			return
-		}
-		expectedUpdatedAt = &parsed
-	}
-	for _, assignment := range body.Assignments {
-		name := security.SanitizeString(assignment.PersonName)
-		if name == "" || len([]rune(name)) > 30 || assignment.Percentage <= 0 || assignment.Percentage > 100 || math.IsNaN(assignment.Percentage) || math.IsInf(assignment.Percentage, 0) {
-			c.JSON(400, gin.H{"error": "invalid item assignment"})
-			return
-		}
-		key := strings.ToLower(name)
-		if _, ok := seen[key]; ok {
-			c.JSON(400, gin.H{"error": "duplicate person assignment"})
-			return
-		}
-		seen[key] = struct{}{}
-		totalPercentage += assignment.Percentage
-		assignments = append(assignments, models.ItemAssignment{
-			PersonName: name,
-			Percentage: assignment.Percentage,
-		})
-	}
-	if !models.ItemAssignmentTotalIsValid(totalPercentage) {
-		c.JSON(400, gin.H{"error": "item assignments cannot exceed 100 percent"})
+	expectedUpdatedAt, parseErr := models.ParseExpectedUpdatedAt(body.ExpectedUpdatedAt)
+	if parseErr != nil {
+		c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
 		return
 	}
 
@@ -339,12 +339,9 @@ func (h *TabHandler) UpdateBillItemAssignmentsBatch(c *gin.Context) {
 	}
 	var body struct {
 		Updates []struct {
-			ItemID            uint    `json:"item_id"`
-			ExpectedUpdatedAt *string `json:"expected_updated_at"`
-			Assignments       []struct {
-				PersonName string  `json:"person_name"`
-				Percentage float64 `json:"percentage"`
-			} `json:"assignments"`
+			ItemID            uint                        `json:"item_id"`
+			ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
+			Assignments       []models.RawAssignmentInput `json:"assignments"`
 		} `json:"updates"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || len(body.Updates) == 0 {
@@ -364,39 +361,14 @@ func (h *TabHandler) UpdateBillItemAssignmentsBatch(c *gin.Context) {
 			return
 		}
 		seenItems[itemUpdate.ItemID] = struct{}{}
-		if itemUpdate.Assignments == nil {
-			c.JSON(400, gin.H{"error": "assignments are required"})
+		assignments, errMsg := models.ValidateAssignmentInputs(itemUpdate.Assignments)
+		if errMsg != "" {
+			c.JSON(400, gin.H{"error": errMsg})
 			return
 		}
-		var expectedUpdatedAt *time.Time
-		if itemUpdate.ExpectedUpdatedAt != nil && *itemUpdate.ExpectedUpdatedAt != "" {
-			parsed, parseErr := time.Parse(time.RFC3339Nano, *itemUpdate.ExpectedUpdatedAt)
-			if parseErr != nil {
-				c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
-				return
-			}
-			expectedUpdatedAt = &parsed
-		}
-		assignments := make([]models.ItemAssignment, 0, len(itemUpdate.Assignments))
-		seenPeople := make(map[string]struct{}, len(itemUpdate.Assignments))
-		var totalPercentage float64
-		for _, assignment := range itemUpdate.Assignments {
-			name := security.SanitizeString(assignment.PersonName)
-			key := strings.ToLower(name)
-			if name == "" || len([]rune(name)) > 30 || assignment.Percentage <= 0 || assignment.Percentage > 100 || math.IsNaN(assignment.Percentage) || math.IsInf(assignment.Percentage, 0) {
-				c.JSON(400, gin.H{"error": "invalid item assignment"})
-				return
-			}
-			if _, exists := seenPeople[key]; exists {
-				c.JSON(400, gin.H{"error": "duplicate person assignment"})
-				return
-			}
-			seenPeople[key] = struct{}{}
-			totalPercentage += assignment.Percentage
-			assignments = append(assignments, models.ItemAssignment{PersonName: name, Percentage: assignment.Percentage})
-		}
-		if !models.ItemAssignmentTotalIsValid(totalPercentage) {
-			c.JSON(400, gin.H{"error": "item assignments cannot exceed 100 percent"})
+		expectedUpdatedAt, parseErr := models.ParseExpectedUpdatedAt(itemUpdate.ExpectedUpdatedAt)
+		if parseErr != nil {
+			c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
 			return
 		}
 		updates = append(updates, BillItemAssignmentsUpdate{

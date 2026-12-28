@@ -111,7 +111,76 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
     // Check if items have been added
     if (_billData.items.isEmpty) {
-      _showValidationError('Please add at least one item');
+      HapticFeedback.mediumImpact();
+      final itemName =
+          (_billData.scannedVendor != null &&
+                  _billData.scannedVendor!.trim().isNotEmpty)
+              ? _billData.scannedVendor!.trim()
+              : 'Shared expense';
+
+      if (widget.lazyMode || widget.participants.isEmpty) {
+        final singleItem = BillItem(
+          name: itemName,
+          price: _billData.subtotal,
+          assignments: {},
+        );
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder:
+                (context) => BillSummaryScreen(
+                  participants: const <Person>[],
+                  personShares: const <Person, double>{},
+                  items: [singleItem],
+                  subtotal: _billData.subtotal,
+                  tax: _billData.tax,
+                  tipAmount: _billData.tipAmount,
+                  total: _billData.total,
+                  tipPercentage: _billData.tipPercentage,
+                  isCustomTipAmount: _billData.useCustomTipAmount,
+                  scannedVendor: _billData.scannedVendor,
+                  lazyMode: true,
+                  currencyCode: _billData.currencyCode,
+                  tab: widget.tab,
+                ),
+          ),
+        );
+        return;
+      }
+
+      final count = widget.participants.length;
+      final evenPct = 100.0 / count;
+      final singleItem = BillItem(
+        name: itemName,
+        price: _billData.subtotal,
+        assignments: {for (final p in widget.participants) p: evenPct},
+      );
+      final totalCents = (_billData.total * 100).round();
+      final baseCents = totalCents ~/ count;
+      final remainder = totalCents - (baseCents * count);
+      final shares = <Person, double>{
+        for (var i = 0; i < count; i++)
+          widget.participants[i]:
+              (baseCents + (i < remainder ? 1 : 0)) / 100.0,
+      };
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder:
+              (context) => BillSummaryScreen(
+                participants: widget.participants,
+                personShares: shares,
+                items: [singleItem],
+                subtotal: _billData.subtotal,
+                tax: _billData.tax,
+                tipAmount: _billData.tipAmount,
+                total: _billData.total,
+                tipPercentage: _billData.tipPercentage,
+                isCustomTipAmount: _billData.useCustomTipAmount,
+                scannedVendor: _billData.scannedVendor,
+                currencyCode: _billData.currencyCode,
+                tab: widget.tab,
+              ),
+        ),
+      );
       return;
     }
 
@@ -397,6 +466,40 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                 // Itemized bill entry with progress tracking
                 ItemsSection(showSnackBar: _showSnackBar),
+
+                Consumer<BillData>(
+                  builder: (context, billData, _) {
+                    if (billData.subtotal <= 0 ||
+                        billData.items.isNotEmpty ||
+                        widget.lazyMode ||
+                        widget.participants.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    final colorScheme = Theme.of(context).colorScheme;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.bolt_rounded,
+                            size: 16,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'No receipt items? Tap Continue to split evenly across ${widget.participants.length} ${widget.participants.length == 1 ? 'person' : 'people'}.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
 
                 const SizedBox(height: AppSpacing.large),
 

@@ -38,7 +38,12 @@ import 'widgets/groups_section.dart';
 /// A bottom sheet allowing users to select or add participants for bill splitting
 /// Provides recent people selection, new person addition, and navigation to bill entry
 class ParticipantSelectionSheet extends StatefulWidget {
-  const ParticipantSelectionSheet({super.key});
+  final List<Person> initialParticipants;
+
+  const ParticipantSelectionSheet({
+    super.key,
+    this.initialParticipants = const [],
+  });
 
   @override
   State<ParticipantSelectionSheet> createState() =>
@@ -179,7 +184,13 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
         builder: (context) {
           if (!_didAutoAdd) {
             _didAutoAdd = true;
-            final provider = Provider.of<ParticipantsProvider>(context, listen: false);
+            final provider = Provider.of<ParticipantsProvider>(
+              context,
+              listen: false,
+            );
+            for (final person in widget.initialParticipants) {
+              provider.addPerson(person.name, color: person.color);
+            }
             _autoAddSelf(provider);
           }
           return Container(
@@ -411,18 +422,34 @@ class _ParticipantSelectionSheetState extends State<ParticipantSelectionSheet>
   }
 }
 
-/// Shows the participant selection sheet and handles navigation to bill entry
-Future<void> showParticipantSelectionSheet(BuildContext context) async {
-  final participants = await showModalBottomSheet<List<Person>>(
+/// Opens the participant selection sheet and returns the selected list (or null if dismissed).
+Future<List<Person>?> pickParticipantsSheet(
+  BuildContext context, {
+  List<Person> initialParticipants = const [],
+}) {
+  return showModalBottomSheet<List<Person>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder:
-        (context) => const FractionallySizedBox(
+        (context) => FractionallySizedBox(
           heightFactor: 0.9,
-          child: ParticipantSelectionSheet(),
+          child: ParticipantSelectionSheet(
+            initialParticipants: initialParticipants,
+          ),
         ),
+  );
+}
+
+/// Shows the participant selection sheet and handles navigation to bill entry
+Future<void> showParticipantSelectionSheet(
+  BuildContext context, {
+  List<Person> initialParticipants = const [],
+}) async {
+  final participants = await pickParticipantsSheet(
+    context,
+    initialParticipants: initialParticipants,
   );
 
   if (participants != null && participants.isNotEmpty && context.mounted) {

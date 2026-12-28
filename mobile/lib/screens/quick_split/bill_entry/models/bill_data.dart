@@ -36,7 +36,6 @@ class BillData extends ChangeNotifier {
   static const defaultCurrencyCode = 'USD';
   static const supportedCurrencies = <String, String>{
     'USD': 'US Dollar',
-    'PEN': 'Peruvian Sol',
     'EUR': 'Euro',
     'GBP': 'British Pound',
     'CAD': 'Canadian Dollar',
@@ -163,11 +162,11 @@ class BillData extends ChangeNotifier {
     if (useCustomTipAmount) {
       tipAmount = double.tryParse(customTipController.text) ?? 0.0;
     } else {
-      tipAmount = subtotal * (tipPercentage / 100);
+      tipAmount = ((subtotal * (tipPercentage / 100)) * 100).roundToDouble() / 100;
     }
 
     // Calculate final total
-    total = subtotal + tax + tipAmount;
+    total = ((subtotal + tax + tipAmount) * 100).roundToDouble() / 100;
 
     notifyListeners();
   }
@@ -254,10 +253,14 @@ class BillData extends ChangeNotifier {
       taxController.text = receipt.tax!.toStringAsFixed(2);
     }
 
-    // Set tip if detected
-    if (receipt.tip != null) {
+    // Set tip if detected; otherwise reset to 0% so totals match the receipt
+    if (receipt.tip != null && receipt.tip! > 0) {
       useCustomTipAmount = true;
       customTipController.text = receipt.tip!.toStringAsFixed(2);
+    } else {
+      useCustomTipAmount = false;
+      customTipController.clear();
+      tipPercentage = 0.0;
     }
 
     // Store vendor for bill name pre-fill

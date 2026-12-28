@@ -75,6 +75,7 @@ type Bill struct {
 	Tab                *Tab            `gorm:"foreignKey:TabID" json:"-"`
 	AddedByMemberID    *uint           `gorm:"index" json:"added_by_member_id,omitempty"`
 	PaidByMemberID     *uint           `gorm:"index" json:"paid_by_member_id,omitempty"`
+	PaidByName         string          `gorm:"type:varchar(64)" json:"paid_by_name,omitempty"`
 	Name               string          `gorm:"not null" json:"name"`
 	Subtotal           float64         `gorm:"not null" json:"subtotal"`
 	Tax                float64         `gorm:"not null" json:"tax"`

@@ -18,15 +18,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:checks_frontend/services/api_config.dart';
-import 'package:logger/web.dart';
 import 'package:checks_frontend/services/receipt_parser.dart';
 
 /// Service that sends receipt images to the backend for parsing via Anthropic Claude.
 class ReceiptApiService {
   static const _timeout = Duration(seconds: 45);
-  static final _logger = Logger();
 
   String get _baseUrl => ApiConfig.baseUrl;
 
@@ -58,7 +57,7 @@ class ReceiptApiService {
         serverMessage = body['error'] as String? ?? '';
       } catch (_) {}
 
-      _logger.d('Receipt parse failed: ${response.statusCode}');
+      debugPrint('Receipt parse failed: ${response.statusCode}');
 
       switch (response.statusCode) {
         case 429:
@@ -94,7 +93,7 @@ class ReceiptApiService {
         'Could not connect to server. Check your connection.',
       );
     } catch (_) {
-      _logger.d('Receipt parse error');
+      debugPrint('Receipt parse error');
       throw ReceiptParseException(
         'Could not process the receipt. Please try again.',
       );

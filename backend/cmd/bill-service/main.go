@@ -3,6 +3,7 @@ package main
 import (
 	"backend/internal/bill"
 	"backend/internal/currency"
+	"backend/internal/exchange"
 	"backend/internal/receipt"
 	"backend/internal/tab"
 	"backend/internal/versionpolicy"
@@ -28,14 +29,14 @@ func main() {
 		log.Fatal(err)
 	}
 	repo := bill.NewBillRepository(db)
-	service := bill.NewBillService(repo)
+	service := bill.NewBillService(repo, exchange.NewClient(""))
 	rateService := currency.NewService()
 	handler := bill.NewBillHandler(service, rateService)
 
 	tabRepo := tab.NewTabRepository(db)
 	tabService := tab.NewTabService(tabRepo)
 	tabHandler := tab.NewTabHandler(tabService)
-	currencyHandler := currency.NewHandler(currency.NewService())
+	currencyHandler := currency.NewHandler(rateService)
 
 	// Receipt parsing (optional — degrades gracefully if ANTHROPIC_API_KEY is not set)
 	var receiptHandler *receipt.Handler
@@ -46,6 +47,18 @@ func main() {
 	}
 
 	r := gin.New()
+	trustedProxies := []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.1", "::1"}
+	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw != "" {
+		trustedProxies = nil
+		for _, p := range strings.Split(raw, ",") {
+			if trimmed := strings.TrimSpace(p); trimmed != "" {
+				trustedProxies = append(trustedProxies, trimmed)
+			}
+		}
+	}
+	if err := r.SetTrustedProxies(trustedProxies); err != nil {
+		log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
+	}
 	r.Use(safehttp.RequestLogger(), gin.Recovery())
 
 	// Security headers
@@ -84,6 +97,7 @@ func main() {
 	r.POST("/api/tabs", tabHandler.CreateTab)
 	r.GET("/api/tabs/:id", tabHandler.GetTab)
 	r.POST("/api/tabs/:id/bills", tabHandler.AddBillToTab)
+	r.DELETE("/api/tabs/:id/bills/:billId", tabHandler.RemoveBillFromTab)
 	r.PATCH("/api/tabs/:id/bills/:billId/items/:itemId/assignments", tabHandler.UpdateBillItemAssignments)
 	r.PATCH("/api/tabs/:id/bills/:billId/assignments", tabHandler.UpdateBillItemAssignmentsBatch)
 	r.PATCH("/api/tabs/:id/bills/:billId/shares/:shareId/paid", tabHandler.UpdateBillPersonSharePaid)
@@ -99,16 +113,24 @@ func main() {
 		r.POST("/api/receipts/parse", receiptHandler.ParseReceipt)
 	}
 
-	fmt.Println("Bill service starting on :8080")
-	log.Fatal(http.ListenAndServe(":8080", r))
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+	fmt.Printf("Bill service starting on :%s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, r))
 }
 
 func getHealth(c *gin.Context) {
 	// RENDER_GIT_COMMIT is injected by Render at runtime. Surfacing it lets a
 	// deploy pipeline tell "the new revision is serving" apart from "the old
 	// one is still up", which a bare status string cannot express.
-	c.JSON(http.StatusOK, gin.H{
+	resp := gin.H{
 		"status": "bill service - ok",
 		"commit": os.Getenv("RENDER_GIT_COMMIT"),
-	})
+	}
+	if rev := os.Getenv("K_REVISION"); rev != "" {
+		resp["revision"] = rev
+	}
+	c.JSON(http.StatusOK, resp)
 }

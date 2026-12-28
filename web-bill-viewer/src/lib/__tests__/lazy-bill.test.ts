@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  createLazySplitAssignments,
-  hasPaidLazyAssignment,
+  computeLazyPersonPreview,
   isLazyItemPaid,
   isLazyItemSelectionLocked,
   lazyAssignmentsEqual,
+  lazyBillPaidTotal,
   lazyBillRemainingCurrency,
   lazyBillRemainingTotal,
-  removeLazyAssignment,
   updateLazyAssignmentDraft,
 } from "../lazy-bill";
 
@@ -115,46 +114,13 @@ describe("isLazyItemPaid", () => {
   });
 });
 
-describe("hasPaidLazyAssignment", () => {
-  it("locks a split item as soon as any assigned person has paid", () => {
-    expect(
-      hasPaidLazyAssignment(
-        [
-          { person_name: "Alex", percentage: 40 },
-          { person_name: "Sam", percentage: 60 },
-        ],
-        [
-          { person_name: "Alex", paid: true },
-          { person_name: "Sam", paid: false },
-        ],
-      ),
-    ).toBe(true);
-  });
-});
-
 describe("isLazyItemSelectionLocked", () => {
   it("locks unclaimed items after the current share is paid", () => {
     expect(isLazyItemSelectionLocked(false, true)).toBe(true);
   });
 });
 
-describe("lazy split assignment drafts", () => {
-  it("assigns the chosen viewer percentage and splits the remainder evenly", () => {
-    expect(createLazySplitAssignments("Me", "Alex, Sam", 70)).toEqual([
-      { person_name: "Me", percentage: 70 },
-      { person_name: "Alex", percentage: 15 },
-      { person_name: "Sam", percentage: 15 },
-    ]);
-  });
-
-  it("removes duplicate and self names and requires someone to share with", () => {
-    expect(createLazySplitAssignments("Me", "Me, Alex, alex", 25)).toEqual([
-      { person_name: "Me", percentage: 25 },
-      { person_name: "Alex", percentage: 75 },
-    ]);
-    expect(createLazySplitAssignments("Me", "Me", 50)).toBeNull();
-  });
-
+describe("lazyAssignmentsEqual", () => {
   it("compares shares without depending on participant ordering", () => {
     expect(
       lazyAssignmentsEqual(
@@ -169,25 +135,105 @@ describe("lazy split assignment drafts", () => {
       ),
     ).toBe(true);
   });
+});
 
-  it("redistributes a shared item to the remaining people when one opts out", () => {
-    const remaining = removeLazyAssignment(
-      [
-        { person_name: "Alex", percentage: 35 },
-        { person_name: "Sam", percentage: 25 },
-        { person_name: "Jordan", percentage: 40 },
-      ],
-      "Alex",
-    );
-    expect(remaining[0].person_name).toBe("Sam");
-    expect(remaining[0].percentage).toBeCloseTo(38.4615, 3);
-    expect(remaining[1].person_name).toBe("Jordan");
-    expect(remaining[1].percentage).toBeCloseTo(61.5385, 3);
+describe("lazyBillPaidTotal and computeLazyPersonPreview", () => {
+  const bill37 = {
+    subtotal: 152.6,
+    tax: 15.26,
+    tip_amount: 27.47,
+    total: 195.33,
+    items: [
+      { id: 1, name: "COKE", price: 4.25, assignments: [] },
+      {
+        id: 2,
+        name: "FRIES",
+        price: 6.0,
+        assignments: [{ person_name: "Gurj", percentage: 100 }],
+      },
+      {
+        id: 3,
+        name: "BACON BURGER SOLO",
+        price: 8.65,
+        assignments: [{ person_name: "Gurj", percentage: 100 }],
+      },
+    ],
+    person_shares: [
+      {
+        id: 10,
+        person_name: "Gurj",
+        items: [],
+        subtotal: 14.65,
+        tax_share: 1.47,
+        tip_share: 2.64,
+        total: 18.76,
+        paid: true,
+      },
+    ],
+  };
+
+  it("reconciles paid total plus remaining total to the full bill total", () => {
+    expect(lazyBillPaidTotal(bill37)).toBe(18.76);
+    expect(lazyBillRemainingTotal(bill37)).toBe(176.57);
+    expect(
+      Math.round(
+        (lazyBillPaidTotal(bill37) + lazyBillRemainingTotal(bill37)) * 100,
+      ) / 100,
+    ).toBe(195.33);
   });
 
-  it("clears the item when its only participant opts out", () => {
-    expect(
-      removeLazyAssignment([{ person_name: "Alex", percentage: 100 }], "alex"),
-    ).toEqual([]);
+  it("apportions tax and tip against the full receipt subtotal for new claimants", () => {
+    const preview = computeLazyPersonPreview(bill37, "Sam", {
+      1: {
+        assignments: [{ person_name: "Sam", percentage: 100 }],
+      },
+    });
+    expect(preview).toEqual({
+      id: 0,
+      person_name: "Sam",
+      subtotal: 4.25,
+      tax_share: 0.43,
+      tip_share: 0.77,
+      total: 5.45,
+      paid: false,
+    });
+  });
+
+  it("apportions tax and tip proportionally for Bill #37 paid items", () => {
+    const emptyBill = { ...bill37, person_shares: [] };
+    const preview = computeLazyPersonPreview(emptyBill, "Gurj", null);
+    expect(preview?.subtotal).toBe(14.65);
+    expect(preview?.tax_share).toBe(1.47);
+    expect(preview?.tip_share).toBe(2.64);
+    expect(preview?.total).toBe(18.76);
+  });
+
+  it("updates preview totals immediately when a returning claimant edits drafts", () => {
+    const returningBill = {
+      ...bill37,
+      person_shares: [{ ...bill37.person_shares[0], paid: false }],
+    };
+    const preview = computeLazyPersonPreview(returningBill, "Gurj", {
+      1: {
+        assignments: [{ person_name: "Gurj", percentage: 100 }],
+      },
+    });
+    expect(preview?.subtotal).toBe(18.9);
+    expect(preview?.tax_share).toBe(1.89);
+    expect(preview?.tip_share).toBe(3.4);
+    expect(preview?.total).toBe(24.19);
+  });
+
+  it("returns zeroed totals when draft removes all items", () => {
+    const returningBill = {
+      ...bill37,
+      person_shares: [{ ...bill37.person_shares[0], paid: false }],
+    };
+    const preview = computeLazyPersonPreview(returningBill, "Gurj", {
+      2: { assignments: [] },
+      3: { assignments: [] },
+    });
+    expect(preview?.total).toBe(0);
+    expect(preview?.subtotal).toBe(0);
   });
 });

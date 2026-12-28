@@ -39,3 +39,25 @@ func TestGetRateProviderResponse(t *testing.T) {
 		t.Fatalf("unexpected provider rate: %+v, %v", rate, err)
 	}
 }
+
+func TestGetRateFrankfurterFallbackWhenNoAPIKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rate/USD/EUR" {
+			t.Fatalf("unexpected path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"base":"USD","quote":"EUR","date":"2026-12-28","rate":0.92}`))
+	}))
+	defer server.Close()
+
+	s := &Service{
+		httpClient:         server.Client(),
+		frankfurterBaseURL: server.URL,
+		cache:              make(map[string]Rate),
+	}
+	rate, err := s.GetRate("usd", "eur")
+	if err != nil || rate.Value != 0.92 || rate.Source != "frankfurter-v2" {
+		t.Fatalf("unexpected frankfurter fallback rate: %+v, %v", rate, err)
+	}
+}

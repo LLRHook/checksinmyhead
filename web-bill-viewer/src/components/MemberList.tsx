@@ -2,6 +2,7 @@
 
 import { FaCrown } from "react-icons/fa6";
 import type { TabMember } from "@/lib/api";
+import { firstInitial } from "@/lib/venmo";
 
 interface MemberListProps {
   members: TabMember[];
@@ -25,7 +26,7 @@ export default function MemberList({ members }: MemberListProps) {
               <FaCrown className="text-[var(--accent-warm)]" size={12} />
             ) : (
               <div className="w-6 h-6 rounded-full bg-[var(--secondary)] dark:bg-white/10 flex items-center justify-center text-[var(--text-secondary)] text-xs font-semibold">
-                {member.display_name[0]?.toUpperCase()}
+                {firstInitial(member.display_name)}
               </div>
             )}
             <span className="text-sm font-medium text-[var(--accent)] dark:text-white">

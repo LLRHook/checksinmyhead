@@ -5,7 +5,7 @@ import { FaCheck } from "react-icons/fa6";
 import { SiVenmo } from "react-icons/si";
 import { type TabSettlement, updateSettlementPaid } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
-import { buildVenmoPayUrl } from "@/lib/venmo";
+import { firstInitial, resolveVenmoUrl } from "@/lib/venmo";
 
 interface SettlementCardProps {
   settlements: TabSettlement[];
@@ -13,6 +13,7 @@ interface SettlementCardProps {
   tabId: string;
   token: string;
   currency?: string;
+  displayRate?: number;
   readOnly?: boolean;
 }
 
@@ -22,6 +23,7 @@ export default function SettlementCard({
   tabId,
   token,
   currency = "USD",
+  displayRate = 1,
   readOnly = false,
 }: SettlementCardProps) {
   const [settlements, setSettlements] = useState(initialSettlements);
@@ -93,7 +95,7 @@ export default function SettlementCard({
                   {settlement.paid ? (
                     <FaCheck size={16} />
                   ) : (
-                    settlement.person_name[0]
+                    firstInitial(settlement.person_name)
                   )}
                 </div>
               ) : (
@@ -111,7 +113,7 @@ export default function SettlementCard({
                   {settlement.paid ? (
                     <FaCheck size={16} />
                   ) : (
-                    settlement.person_name[0]
+                    firstInitial(settlement.person_name)
                   )}
                 </button>
               )}
@@ -135,22 +137,23 @@ export default function SettlementCard({
                     : "text-[var(--accent)] dark:text-white"
                 }`}
               >
-                {formatMoney(settlement.amount, currency)}
+                {formatMoney(settlement.amount * displayRate, currency)}
               </div>
               {!settlement.paid && venmoId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.href = buildVenmoPayUrl(
-                      venmoId,
-                      settlement.amount.toFixed(2),
-                      `Tab settlement - ${settlement.person_name}`,
-                    );
-                  }}
-                  className="h-10 px-4 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] text-white font-semibold rounded-xl flex items-center justify-center hover:opacity-90 transition-opacity border-none cursor-pointer"
+                <a
+                  href={resolveVenmoUrl(
+                    venmoId,
+                    settlement.amount.toFixed(2),
+                    `Tab settlement - ${settlement.person_name}`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Pay ${settlement.person_name} on Venmo`}
+                  className="h-9 px-3 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity no-underline"
                 >
-                  <SiVenmo size={32} />
-                </button>
+                  <SiVenmo size={16} />
+                  Pay
+                </a>
               )}
             </div>
           </div>

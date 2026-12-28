@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Bill } from "./api";
+import type { Bill } from "../api";
 import {
   billCurrencyCode,
-  billUSDTotal,
   formatMoney,
   formatOriginalMoney,
-  formatUSDExchangeRate,
   formatUSDMoney,
   toUSD,
-} from "./currency";
+} from "../currency";
 
 function bill(overrides: Partial<Bill> = {}): Bill {
   return {
@@ -45,15 +43,15 @@ describe("bill currency display", () => {
     );
   });
 
-  it("shows the original EUR amount and its frozen USD value", () => {
+  it("shows the original EUR amount and converts shares to USD", () => {
     const eurBill = bill({
       currency_code: "EUR",
       usd_exchange_rate: 1.085,
       usd_total: 108.5,
     });
 
-    expect(formatOriginalMoney(eurBill.total, eurBill)).toBe("EUR 100.00");
-    expect(formatUSDMoney(billUSDTotal(eurBill))).toBe("$108.50 USD");
+    expect(formatOriginalMoney(eurBill.total, eurBill)).toBe("EUR\u00a0100.00");
+    expect(formatUSDMoney(108.5)).toBe("$108.50 USD");
     expect(toUSD(25, eurBill)).toBe(27.13);
   });
 
@@ -64,10 +62,9 @@ describe("bill currency display", () => {
     expect(formatOriginalMoney(legacyBill.total, legacyBill)).toBe(
       "$100.00 USD",
     );
-    expect(billUSDTotal(legacyBill)).toBe(100);
   });
 
-  it("uses the frozen JPY rate for another non-USD currency", () => {
+  it("formats another non-USD currency with its code", () => {
     const jpyBill = bill({
       total: 1000,
       currency_code: "JPY",
@@ -75,8 +72,6 @@ describe("bill currency display", () => {
       usd_total: 6.8,
     });
 
-    expect(formatOriginalMoney(jpyBill.total, jpyBill)).toBe("JPY 1,000");
-    expect(billUSDTotal(jpyBill)).toBe(6.8);
-    expect(formatUSDExchangeRate(0.00627)).toBe("$0.00627 USD");
+    expect(formatOriginalMoney(jpyBill.total, jpyBill)).toBe("JPY\u00a01,000");
   });
 });

@@ -104,11 +104,46 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
     super.dispose();
   }
 
+  String get _currencyPrefix {
+    final symbol = widget.receipt.currencySymbol;
+    if (symbol != null && symbol.isNotEmpty) return symbol;
+    final code = widget.receipt.currencyCode;
+    if (code != null && code.isNotEmpty && code != 'USD') return '$code ';
+    return '\$';
+  }
+
+  double get _itemsSum {
+    var totalCents = 0;
+    for (final item in _items) {
+      final price = double.tryParse(item.priceController.text.trim());
+      if (price != null && price > 0) {
+        totalCents += (price * 100).round();
+      }
+    }
+    return totalCents / 100.0;
+  }
+
+  bool _subtotalMatchesSum(double sum) {
+    final raw = _subtotalController.text.trim();
+    if (raw.isEmpty) return true;
+    final parsed = double.tryParse(raw);
+    if (parsed == null) return false;
+    return (parsed - sum).abs() <= 0.02;
+  }
+
+  void _syncSubtotalIfMatched(double previousSum) {
+    if (!_subtotalMatchesSum(previousSum)) return;
+    final nextSum = _itemsSum;
+    _subtotalController.text = nextSum > 0 ? nextSum.toStringAsFixed(2) : '';
+  }
+
   void _removeItem(int index) {
+    final previousSum = _itemsSum;
     setState(() {
       _items[index].nameController.dispose();
       _items[index].priceController.dispose();
       _items.removeAt(index);
+      _syncSubtotalIfMatched(previousSum);
     });
     HapticFeedback.mediumImpact();
   }
@@ -118,12 +153,14 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
     final price = double.tryParse(_newPriceController.text.trim());
     if (name.isEmpty || price == null || price <= 0) return;
 
+    final previousSum = _itemsSum;
     setState(() {
       _items.add(_EditableItem(
         nameController: TextEditingController(text: name),
         priceController: TextEditingController(
             text: price.toStringAsFixed(2)),
       ));
+      _syncSubtotalIfMatched(previousSum);
     });
     _newNameController.clear();
     _newPriceController.clear();
@@ -154,6 +191,9 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
         tax: (tax != null && tax > 0) ? tax : null,
         tip: (tip != null && tip > 0) ? tip : null,
         total: null,
+        currencyCode: widget.receipt.currencyCode,
+        currencySymbol: widget.receipt.currencySymbol,
+        currencyConfidence: widget.receipt.currencyConfidence,
       ),
     );
   }
@@ -226,7 +266,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
-                'Tap to edit, swipe to delete',
+                'Tap to edit or remove items',
                 style: TextStyle(
                   fontSize: 13,
                   color: colorScheme.onSurfaceVariant,
@@ -257,6 +297,26 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                   _buildSectionLabel('Totals', colorScheme),
                   const SizedBox(height: 8),
                   _buildSummaryField('Subtotal', _subtotalController, colorScheme, brightness),
+                  if (_items.isNotEmpty &&
+                      ((double.tryParse(_subtotalController.text.trim()) ?? 0) -
+                                  _itemsSum)
+                              .abs() >
+                          0.01)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _subtotalController.text =
+                                _itemsSum.toStringAsFixed(2);
+                          });
+                        },
+                        icon: const Icon(Icons.sync, size: 16),
+                        label: Text(
+                          'Set subtotal to items ($_currencyPrefix${_itemsSum.toStringAsFixed(2)})',
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 10),
                   _buildSummaryField('Tax', _taxController, colorScheme, brightness),
                   const SizedBox(height: 10),
@@ -390,7 +450,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                     isDense: true,
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
-                    prefixText: '\$',
+                    prefixText: _currencyPrefix,
                     prefixStyle: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -401,7 +461,21 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [CurrencyFormatter.currencyFormatter],
                   textAlign: TextAlign.right,
+                  onChanged: (_) => setState(() {}),
                 ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                padding: EdgeInsets.zero,
+                tooltip: 'Remove item',
+                icon: Icon(
+                  Icons.close,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                onPressed: () => _removeItem(index),
               ),
             ],
           ),
@@ -454,7 +528,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
             ),
             decoration: InputDecoration(
               hintText: '0.00',
-              prefixText: '\$',
+              prefixText: _currencyPrefix,
               hintStyle: TextStyle(
                 color: colorScheme.onSurfaceVariant.withValues(alpha: .6),
               ),
@@ -488,9 +562,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
             icon: const Icon(Icons.add, size: 18),
             style: IconButton.styleFrom(
               backgroundColor: colorScheme.primary,
-              foregroundColor: brightness == Brightness.dark
-                  ? Colors.black
-                  : Colors.white,
+              foregroundColor: colorScheme.onPrimary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -534,7 +606,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
               color: colorScheme.onSurface,
             ),
             decoration: InputDecoration(
-              prefixText: '\$',
+              prefixText: _currencyPrefix,
               hintText: '0.00',
               isDense: true,
               filled: true,
@@ -555,6 +627,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
             keyboardType:
                 const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [CurrencyFormatter.currencyFormatter],
+            onChanged: (_) => setState(() {}),
           ),
         ),
       ],

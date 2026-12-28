@@ -22,19 +22,21 @@ type Rate struct {
 }
 
 type Service struct {
-	apiKey     string
-	httpClient *http.Client
-	baseURL    string
-	mu         sync.Mutex
-	cache      map[string]Rate
+	apiKey             string
+	httpClient         *http.Client
+	baseURL            string
+	frankfurterBaseURL string
+	mu                 sync.Mutex
+	cache              map[string]Rate
 }
 
 func NewService() *Service {
 	return &Service{
-		apiKey:     strings.TrimSpace(os.Getenv("EXCHANGE_RATE_API_KEY")),
-		httpClient: &http.Client{Timeout: 8 * time.Second},
-		baseURL:    "https://v6.exchangerate-api.com/v6",
-		cache:      make(map[string]Rate),
+		apiKey:             strings.TrimSpace(os.Getenv("EXCHANGE_RATE_API_KEY")),
+		httpClient:         &http.Client{Timeout: 8 * time.Second},
+		baseURL:            "https://v6.exchangerate-api.com/v6",
+		frankfurterBaseURL: "https://api.frankfurter.dev/v2",
+		cache:              make(map[string]Rate),
 	}
 }
 
@@ -56,28 +58,57 @@ func (s *Service) GetRate(from, to string) (Rate, error) {
 	}
 	s.mu.Unlock()
 
+	client := s.httpClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+
+	var rate Rate
 	if s.apiKey == "" {
-		return Rate{}, ErrUnavailable
-	}
-	requestURL := fmt.Sprintf("%s/%s/pair/%s/%s", s.baseURL, s.apiKey, from, to)
-	resp, err := s.httpClient.Get(requestURL)
-	if err != nil {
-		return Rate{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return Rate{}, fmt.Errorf("%w: provider returned %d", ErrUnavailable, resp.StatusCode)
+		if s.frankfurterBaseURL == "" {
+			return Rate{}, ErrUnavailable
+		}
+		requestURL := fmt.Sprintf("%s/rate/%s/%s", strings.TrimRight(s.frankfurterBaseURL, "/"), from, to)
+		resp, err := client.Get(requestURL)
+		if err != nil {
+			return Rate{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return Rate{}, fmt.Errorf("%w: frankfurter returned %d", ErrUnavailable, resp.StatusCode)
+		}
+
+		var payload struct {
+			Base  string  `json:"base"`
+			Quote string  `json:"quote"`
+			Date  string  `json:"date"`
+			Rate  float64 `json:"rate"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil || payload.Rate <= 0 {
+			return Rate{}, ErrUnavailable
+		}
+		rate = Rate{From: from, To: to, Value: payload.Rate, Source: "frankfurter-v2", UpdatedAt: time.Now().UTC()}
+	} else {
+		requestURL := fmt.Sprintf("%s/%s/pair/%s/%s", s.baseURL, s.apiKey, from, to)
+		resp, err := client.Get(requestURL)
+		if err != nil {
+			return Rate{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return Rate{}, fmt.Errorf("%w: provider returned %d", ErrUnavailable, resp.StatusCode)
+		}
+
+		var payload struct {
+			Result         string  `json:"result"`
+			ConversionRate float64 `json:"conversion_rate"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil || payload.Result != "success" || payload.ConversionRate <= 0 {
+			return Rate{}, ErrUnavailable
+		}
+		rate = Rate{From: from, To: to, Value: payload.ConversionRate, Source: "exchangerate-api", UpdatedAt: time.Now().UTC()}
 	}
 
-	var payload struct {
-		Result         string  `json:"result"`
-		ConversionRate float64 `json:"conversion_rate"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil || payload.Result != "success" || payload.ConversionRate <= 0 {
-		return Rate{}, ErrUnavailable
-	}
-
-	rate := Rate{From: from, To: to, Value: payload.ConversionRate, Source: "exchangerate-api", UpdatedAt: time.Now().UTC()}
 	s.mu.Lock()
 	s.cache[key] = rate
 	s.mu.Unlock()

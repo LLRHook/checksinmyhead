@@ -1,6 +1,6 @@
 # Billington
 
-**Privacy-first bill splitting for group trips** — [Demo](https://youtube.com/shorts/T1GHR6JgOX8?feature=share) | [Website](https://getbillington.vercel.app/)
+**Privacy-first bill splitting for group trips** — [Demo](https://youtube.com/shorts/T1GHR6JgOX8?feature=share) | [Website](https://billingtonapp.vercel.app/)
 
 Billington lets groups split bills, track expenses, and settle up — all without creating accounts. Share a link, add bills, and see who owes what.
 
@@ -65,11 +65,12 @@ billington/
 │   │   └── security/         #   Token generation
 │   ├── docker-compose.yml    # PostgreSQL + bill-service
 │   └── Makefile
-├── web-bill-viewer/          # Next.js web client
+├── web-bill-viewer/          # Next.js web client & product site
 │   ├── src/app/              # App Router pages
+│   │   ├── page.tsx          #   Product page (/) with interactive receipt demo
 │   │   ├── b/[id]/           #   Bill viewer (/b/:id?t=token)
-│   │   └── t/[id]/           #   Tab viewer (/t/:id?t=token)
-│   │   └── privacy/          #   Public privacy policy
+│   │   ├── t/[id]/           #   Tab viewer (/t/:id?t=token)
+│   │   └── privacy/          #   Public privacy policy (/privacy)
 │   ├── src/components/       # React components
 │   └── src/lib/api.ts        # API client + types
 ├── mobile/                   # Flutter iOS app

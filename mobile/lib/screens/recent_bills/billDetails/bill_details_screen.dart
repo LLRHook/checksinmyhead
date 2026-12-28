@@ -171,22 +171,7 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
                     if (mounted) {
                       setState(() {
                         // Create a new bill model with updated name
-                        _bill = RecentBillModel(
-                          id: _bill.id,
-                          billName: newName,
-                          participantNames: _bill.participantNames,
-                          participantCount: _bill.participantCount,
-                          total: _bill.total,
-                          date: _bill.date,
-                          subtotal: _bill.subtotal,
-                          tax: _bill.tax,
-                          tipAmount: _bill.tipAmount,
-                          tipPercentage: _bill.tipPercentage,
-                          items: _bill.items,
-                          color: _bill.color,
-                          itemAssignments: _bill.itemAssignments,
-                          shareUrl: _bill.shareUrl,
-                        );
+                        _bill = _bill.copyWith(billName: newName);
 
                         // Mark that bill name was updated to notify previous screen
                         _wasNameUpdated = true;
@@ -995,22 +980,7 @@ class SortedParticipantsCard extends StatelessWidget {
     });
 
     // Create a new bill with sorted participants
-    final sortedBill = RecentBillModel(
-      id: bill.id,
-      billName: bill.billName,
-      participantNames: sortedParticipants,
-      participantCount: bill.participantCount,
-      total: bill.total,
-      date: bill.date,
-      subtotal: bill.subtotal,
-      tax: bill.tax,
-      tipAmount: bill.tipAmount,
-      tipPercentage: bill.tipPercentage,
-      items: bill.items,
-      color: bill.color,
-      itemAssignments: bill.itemAssignments,
-      shareUrl: bill.shareUrl,
-    );
+    final sortedBill = bill.copyWith(participantNames: sortedParticipants);
 
     return ParticipantsCard(bill: sortedBill, calculations: calculations);
   }

@@ -15,6 +15,7 @@
 //     You should have received a copy of the GNU General Public License
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'dart:convert';
 import 'package:checks_frontend/screens/settings/models/payment_method.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +29,8 @@ class PreferencesService {
   static const String _accentColorKey = 'accent_color';
   static const String _tabCurrencyPrefix = 'tab_currency_';
   static const String _showBillTotalsInUSDKey = 'show_bill_totals_in_usd';
+  static const String _billPaidByMapKey = 'bill_paid_by_map';
+  static const String _detachedRemoteBillsPrefix = 'detached_remote_bills_';
 
   Future<bool> isFirstLaunch() async {
     try {
@@ -45,7 +48,12 @@ class PreferencesService {
 
   Future<void> saveDisplayName(String name) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_displayNameKey, name);
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      await prefs.remove(_displayNameKey);
+    } else {
+      await prefs.setString(_displayNameKey, trimmed);
+    }
   }
 
   Future<String?> getDisplayName() async {
@@ -173,5 +181,71 @@ class PreferencesService {
   Future<void> setShowBillTotalsInUSD(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_showBillTotalsInUSDKey, value);
+  }
+
+  Future<Map<int, String>> getBillPaidByMap() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_billPaidByMapKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      final result = <int, String>{};
+      decoded.forEach((key, value) {
+        final id = int.tryParse(key.toString());
+        final name = value?.toString().trim() ?? '';
+        if (id != null && name.isNotEmpty) {
+          result[id] = name;
+        }
+      });
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setBillPaidBy(int billId, String? payerName) async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = await getBillPaidByMap();
+    final trimmed = payerName?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      map.remove(billId);
+    } else {
+      map[billId] = trimmed;
+    }
+    await prefs.setString(
+      _billPaidByMapKey,
+      jsonEncode({for (final e in map.entries) '${e.key}': e.value}),
+    );
+  }
+
+  Future<Set<int>> getDetachedRemoteBillIds(int localTabId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final values = prefs.getStringList('$_detachedRemoteBillsPrefix$localTabId');
+    if (values == null || values.isEmpty) return {};
+    return values.map(int.tryParse).whereType<int>().toSet();
+  }
+
+  Future<void> addDetachedRemoteBillId(int localTabId, int remoteBillId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = await getDetachedRemoteBillIds(localTabId);
+    ids.add(remoteBillId);
+    await prefs.setStringList(
+      '$_detachedRemoteBillsPrefix$localTabId',
+      ids.map((id) => '$id').toList(),
+    );
+  }
+
+  Future<void> removeDetachedRemoteBillId(
+    int localTabId,
+    int remoteBillId,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = await getDetachedRemoteBillIds(localTabId);
+    if (!ids.remove(remoteBillId)) return;
+    await prefs.setStringList(
+      '$_detachedRemoteBillsPrefix$localTabId',
+      ids.map((id) => '$id').toList(),
+    );
   }
 }

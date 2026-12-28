@@ -17,6 +17,7 @@ type TabService interface {
 	GetTabAuth(id uint) (tab *models.Tab, err error)
 	UpdateTab(tab *models.Tab) error
 	AddBillToTab(tabID uint, billID uint, billToken string, memberID *uint) error
+	RemoveBillFromTab(tabID uint, billID uint) error
 	UpdateBillItemAssignments(tabID uint, billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error
 	UpdateBillItemAssignmentsBatch(tabID uint, billID uint, updates []BillItemAssignmentsUpdate) error
 	UpdateBillPersonSharePaid(tabID uint, billID uint, shareID uint, paid bool) error
@@ -70,6 +71,10 @@ func (s *tabService) UpdateTab(tab *models.Tab) error {
 
 func (s *tabService) AddBillToTab(tabID uint, billID uint, billToken string, memberID *uint) error {
 	return s.repo.AddBill(tabID, billID, billToken, memberID)
+}
+
+func (s *tabService) RemoveBillFromTab(tabID uint, billID uint) error {
+	return s.repo.RemoveBill(tabID, billID)
 }
 
 func (s *tabService) UpdateBillItemAssignments(tabID uint, billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error {
@@ -272,15 +277,17 @@ func ComputeNetBalances(tab *models.Tab) []models.NetBalance {
 	nets := make(map[string]int64)
 
 	for _, bill := range tab.Bills {
-		if bill.PaidByMemberID == nil {
-			continue
+		payerName := strings.TrimSpace(bill.PaidByName)
+		if payerName == "" && bill.PaidByMemberID != nil {
+			payerName = memberNames[*bill.PaidByMemberID]
 		}
-		payerName, ok := memberNames[*bill.PaidByMemberID]
-		if !ok {
+		if payerName == "" {
 			continue
 		}
 		payerKey := strings.ToLower(payerName)
-		displayNames[payerKey] = payerName
+		if existing, exists := displayNames[payerKey]; !exists || (existing == payerKey && payerName != payerKey) {
+			displayNames[payerKey] = payerName
+		}
 		shareCents := allocateUSDShareCents(bill)
 		for i, share := range bill.PersonShares {
 			key := strings.ToLower(share.PersonName)

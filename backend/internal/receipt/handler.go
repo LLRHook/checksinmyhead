@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -51,17 +53,58 @@ func (rl *ipLimiter) Allow(ip string) bool {
 	return true
 }
 
+type dailyLimiter struct {
+	mu    sync.Mutex
+	day   string
+	count int
+	limit int
+}
+
+func newDailyLimiter(limit int) *dailyLimiter {
+	return &dailyLimiter{limit: limit}
+}
+
+func (dl *dailyLimiter) Allow() bool {
+	dl.mu.Lock()
+	defer dl.mu.Unlock()
+
+	today := time.Now().UTC().Format("2006-01-02")
+	if dl.day != today {
+		dl.day = today
+		dl.count = 0
+	}
+	if dl.count >= dl.limit {
+		return false
+	}
+	dl.count++
+	return true
+}
+
+func envDailyLimit(fallback int) int {
+	raw := os.Getenv("RECEIPT_DAILY_LIMIT")
+	if raw == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(raw)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+	return parsed
+}
+
 // Handler handles HTTP requests for receipt parsing.
 type Handler struct {
-	service *Service
-	limiter *ipLimiter
+	service      *Service
+	limiter      *ipLimiter
+	dailyLimiter *dailyLimiter
 }
 
 // NewHandler creates a new receipt handler.
 func NewHandler(service *Service) *Handler {
 	return &Handler{
-		service: service,
-		limiter: newIPLimiter(10, time.Minute),
+		service:      service,
+		limiter:      newIPLimiter(10, time.Minute),
+		dailyLimiter: newDailyLimiter(envDailyLimit(250)),
 	}
 }
 
@@ -70,6 +113,10 @@ func NewHandler(service *Service) *Handler {
 func (h *Handler) ParseReceipt(c *gin.Context) {
 	if !h.limiter.Allow(c.ClientIP()) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many scans. Please wait a moment and try again.", "code": "rate_limited"})
+		return
+	}
+	if h.dailyLimiter != nil && !h.dailyLimiter.Allow() {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Daily receipt scan limit reached. You can still enter items manually.", "code": "daily_limit_reached"})
 		return
 	}
 

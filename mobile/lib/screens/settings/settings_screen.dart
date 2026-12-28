@@ -83,7 +83,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Color(0xFF4CAF50), // Green
     Color(0xFF607D8B), // Blue Grey
     Color(0xFF795548), // Brown
-    Color(0xFF000000), // Black
+    Color(0xFF263238), // Slate
   ];
 
   @override
@@ -96,7 +96,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
+    if (_debounceTimer?.isActive ?? false) {
+      _debounceTimer?.cancel();
+      _prefsService.saveDisplayName(_displayNameController.text.trim());
+    }
     _displayNameController.dispose();
     super.dispose();
   }
@@ -177,9 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Saves the display name to preferences
   Future<void> _saveDisplayName() async {
     final name = _displayNameController.text.trim();
-    if (name.isNotEmpty) {
-      await _prefsService.saveDisplayName(name);
-    }
+    await _prefsService.saveDisplayName(name);
   }
 
   /// Shows the payment method selection and configuration sheet
@@ -273,7 +274,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     // Extract theme data for adaptive styling
     final colorScheme = Theme.of(context).colorScheme;
-    final screenHeight = MediaQuery.of(context).size.height;
 
     return Scaffold(
       backgroundColor: colorScheme.primary,
@@ -305,43 +305,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Logo stays fixed
                         Center(
-                          child: Transform.translate(
-                            offset: Offset(0, -screenHeight * 0.06),
-
-                            child: Semantics(
-                              label: 'Billington mascot',
-                              image: true,
-                              child: Image.asset(
-                                'assets/images/billy.png',
-                                width: 150,
-                                height: 150,
-                              ),
+                          child: Semantics(
+                            label: 'Billington mascot',
+                            image: true,
+                            child: Image.asset(
+                              'assets/images/billy.png',
+                              width: 140,
+                              height: 140,
                             ),
                           ),
                         ),
-
-                        // Everything below the logo shifts up responsively
-                        Transform.translate(
-                          offset: Offset(0, -screenHeight * 0.10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 8),
-                              const Center(
-                                child: Text(
-                                  'Made by a few friends tired of using\nspreadsheets to split the bill.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 16,
-                                    height: 1.4,
-                                  ),
+                        const SizedBox(height: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 4),
+                            const Center(
+                              child: Text(
+                                'Made by a few friends tired of using\nspreadsheets to split the bill.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 16,
+                                  height: 1.4,
                                 ),
                               ),
+                            ),
 
-                              const SizedBox(height: 40),
+                            const SizedBox(height: 32),
 
                               // Display name section
                               Container(
@@ -401,7 +393,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                 : Colors.white,
                                         prefixIcon: Icon(
                                           Icons.person_outline,
-                                          color: colorScheme.primary,
+                                          color:
+                                              _selectedAccentColor
+                                                          .computeLuminance() <
+                                                      0.08
+                                                  ? (Theme.of(
+                                                            context,
+                                                          ).brightness ==
+                                                          Brightness.dark
+                                                      ? Colors.white70
+                                                      : Colors.black54)
+                                                  : colorScheme.primary,
                                         ),
                                         border: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(
@@ -875,7 +877,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           onPressed:
                                               () => launchUrl(
                                                 Uri.parse(
-                                                  'https://getbillington.vercel.app/#privacy',
+                                                  'https://billingtonapp.vercel.app/privacy',
                                                 ),
                                                 mode:
                                                     LaunchMode
@@ -1009,7 +1011,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                               const Center(
                                 child: Text(
-                                  'Version 2.0.11',
+                                  'Version 2.1.0',
                                   style: TextStyle(
                                     color: Colors.white60,
                                     fontSize: 14,
@@ -1018,7 +1020,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ],
                           ),
-                        ),
                       ],
                     ),
                   ),

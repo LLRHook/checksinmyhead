@@ -80,15 +80,6 @@ class PulsePainter extends CustomPainter {
 }
 
 /// Custom painter for drawing a percentage arc indicator around an avatar
-///
-/// This painter creates a circular progress indicator that shows what percentage
-/// of a bill item is assigned to a person. The arc starts from the top (12 o'clock)
-/// and proceeds clockwise based on the percentage value.
-///
-/// Parameters:
-///   - color: The color of the arc
-///   - percentage: The percentage to display (0-100)
-///   - strokeWidth: The width of the arc stroke
 class ArcPainter extends CustomPainter {
   final Color color;
   final double percentage;
@@ -105,7 +96,6 @@ class ArcPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width - strokeWidth) / 2;
 
-    // Draw the arc
     final paint =
         Paint()
           ..color = color
@@ -113,7 +103,6 @@ class ArcPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round;
 
-    // Convert percentage to radians (start from top)
     const startAngle = -pi / 2;
     final sweepAngle = (percentage / 100) * 2 * pi;
 

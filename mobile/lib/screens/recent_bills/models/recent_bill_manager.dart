@@ -48,7 +48,15 @@ class RecentBillsManager extends ChangeNotifier {
   Future<List<RecentBillModel>> getRecentBills() async {
     try {
       final recentBillsData = await DatabaseProvider.db.getRecentBills();
-      final bills = recentBillsData.map(RecentBillModel.fromData).toList();
+      final paidByMap = await PreferencesService().getBillPaidByMap();
+      final bills =
+          recentBillsData.map((data) {
+            final model = RecentBillModel.fromData(data);
+            final payer = paidByMap[model.id];
+            return (payer != null && payer.isNotEmpty)
+                ? model.copyWith(paidByName: payer)
+                : model;
+          }).toList();
 
       if (!_billsStreamController.isClosed) {
         _billsStreamController.add(bills);
@@ -78,6 +86,7 @@ class RecentBillsManager extends ChangeNotifier {
     String? exchangeRateDate,
     String exchangeRateSource = 'native-usd',
     bool skipDuplicateCheck = false,
+    String? paidByName,
   }) async {
     try {
       await DatabaseProvider.db.saveBill(
@@ -99,6 +108,14 @@ class RecentBillsManager extends ChangeNotifier {
         skipDuplicateCheck: skipDuplicateCheck,
       );
 
+      final trimmedPayer = paidByName?.trim() ?? '';
+      if (trimmedPayer.isNotEmpty) {
+        final targetId = billId ?? (await DatabaseProvider.db.getMostRecentBill())?.id;
+        if (targetId != null) {
+          await PreferencesService().setBillPaidBy(targetId, trimmedPayer);
+        }
+      }
+
       await getRecentBills();
       notifyListeners();
     } catch (e) {
@@ -110,15 +127,20 @@ class RecentBillsManager extends ChangeNotifier {
   /// the same trip dashboard as the device that added the receipt.
   Future<List<int>> importRemoteTabBills(
     int tabId,
-    List<dynamic> remoteBills,
-  ) async {
+    List<dynamic> remoteBills, {
+    Map<int, String>? memberNamesById,
+    Set<int> detachedRemoteBillIds = const {},
+  }) async {
     final localIds = <int>[];
+    final prefsService = PreferencesService();
+    final existingPaidByMap = await prefsService.getBillPaidByMap();
     var localBills = await DatabaseProvider.db.getRecentBills();
 
     for (final rawBill in remoteBills) {
       if (rawBill is! Map<String, dynamic>) continue;
       final remoteBillId = (rawBill['id'] as num?)?.toInt();
       if (remoteBillId == null || remoteBillId <= 0) continue;
+      if (detachedRemoteBillIds.contains(remoteBillId)) continue;
 
       final marker = _remoteTabBillMarker(tabId, remoteBillId);
       final existing = _findLocalCopy(localBills, remoteBillId, marker);
@@ -153,7 +175,25 @@ class RecentBillsManager extends ChangeNotifier {
       );
       localBills = await DatabaseProvider.db.getRecentBills();
       final imported = _findLocalCopy(localBills, remoteBillId, marker);
-      if (imported != null) localIds.add(imported.id);
+      if (imported != null) {
+        localIds.add(imported.id);
+        final remotePayer = (rawBill['paid_by_name'] as String?)?.trim();
+        final paidByMemberId = (rawBill['paid_by_member_id'] as num?)?.toInt();
+        final memberPayer =
+            paidByMemberId != null && memberNamesById != null
+                ? memberNamesById[paidByMemberId]
+                : null;
+        final existingLocalPayer = existingPaidByMap[imported.id]?.trim();
+        final resolvedPayer =
+            (remotePayer != null && remotePayer.isNotEmpty)
+                ? remotePayer
+                : (existingLocalPayer != null && existingLocalPayer.isNotEmpty)
+                ? existingLocalPayer
+                : memberPayer;
+        if (resolvedPayer != null && resolvedPayer.isNotEmpty) {
+          await prefsService.setBillPaidBy(imported.id, resolvedPayer);
+        }
+      }
     }
 
     return localIds;
@@ -282,21 +322,20 @@ class RecentBillsManager extends ChangeNotifier {
     }
   }
 
-  /// Uses a placeholder payment method when none are configured.
+  /// Loads configured payment methods that have a non-empty identifier.
   Future<List<Map<String, String>>> _getPaymentMethods() async {
     final prefsService = PreferencesService();
     final selectedMethods = await prefsService.getSelectedPaymentMethods();
     final identifiers = await prefsService.getAllPaymentIdentifiers();
-    final paymentMethods =
-        selectedMethods.map((method) {
-          return {'name': method, 'identifier': identifiers[method] ?? ''};
-        }).toList();
-
-    return paymentMethods.isNotEmpty
-        ? paymentMethods
-        : [
-          {'name': 'Venmo', 'identifier': '@username'},
-        ];
+    return selectedMethods
+        .map(
+          (method) => {
+            'name': method,
+            'identifier': (identifiers[method] ?? '').trim(),
+          },
+        )
+        .where((entry) => entry['identifier']!.isNotEmpty)
+        .toList();
   }
 
   /// Retries uploading bills that don't have share URLs yet.

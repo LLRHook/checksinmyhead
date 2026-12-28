@@ -7,11 +7,9 @@ import {
   getTab,
   getTabMembers,
   joinTab,
-  updateLazyBillItemAssignments,
   updateLazyBillItemAssignmentsBatch,
   updatePersonSharePaid,
   updateSettlementPaid,
-  updateTabBillItemAssignments,
   updateTabBillItemAssignmentsBatch,
   updateTabPersonSharePaid,
 } from "../api";
@@ -566,51 +564,6 @@ describe("updateTabPersonSharePaid", () => {
   });
 });
 
-describe("updateTabBillItemAssignments", () => {
-  it("sends PATCH with assignments payload", async () => {
-    const mockFetch = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal("fetch", mockFetch);
-
-    await updateTabBillItemAssignments(
-      "1",
-      2,
-      3,
-      [{ person_name: "Alice", percentage: 100 }],
-      "tab-token",
-    );
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("/api/tabs/1/bills/2/items/3/assignments"),
-      expect.objectContaining({
-        method: "PATCH",
-        body: JSON.stringify({
-          assignments: [{ person_name: "Alice", percentage: 100 }],
-        }),
-      }),
-    );
-  });
-
-  it("includes the member token and keeps conflict handling", async () => {
-    const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 409 });
-    vi.stubGlobal("fetch", mockFetch);
-
-    await expect(
-      updateTabBillItemAssignments(
-        "1",
-        2,
-        3,
-        [{ person_name: "Alice", percentage: 100 }],
-        "tab-token",
-        "2026-10-10T17:30:54.055105Z",
-        "member-token",
-      ),
-    ).rejects.toThrow("item changed; refresh and try again");
-    expect(mockFetch.mock.calls[0][1]).toMatchObject({
-      headers: expect.objectContaining({ "X-Member-Token": "member-token" }),
-    });
-  });
-});
-
 describe("updateTabBillItemAssignmentsBatch", () => {
   it("uses the authorized tab bill batch route", async () => {
     const mockFetch = vi.fn().mockResolvedValue({ ok: true });
@@ -654,35 +607,6 @@ describe("updateTabBillItemAssignmentsBatch", () => {
     await expect(
       updateTabBillItemAssignmentsBatch("19", 27, [], "tab-token"),
     ).rejects.toThrow("item changed; refresh and try again");
-  });
-});
-
-describe("updateLazyBillItemAssignments", () => {
-  it("writes claims to the standalone bill route with its share token", async () => {
-    const mockFetch = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal("fetch", mockFetch);
-
-    await updateLazyBillItemAssignments(
-      27,
-      159,
-      [{ person_name: "Alex", percentage: 100 }],
-      "bill-token",
-      "2026-10-10T17:30:54.055105Z",
-    );
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("/api/bills/27/items/159/assignments"),
-      expect.objectContaining({
-        method: "PATCH",
-        headers: expect.objectContaining({
-          Authorization: "Bearer bill-token",
-        }),
-        body: JSON.stringify({
-          assignments: [{ person_name: "Alex", percentage: 100 }],
-          expected_updated_at: "2026-10-10T17:30:54.055105Z",
-        }),
-      }),
-    );
   });
 });
 

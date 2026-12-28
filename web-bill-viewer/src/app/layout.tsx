@@ -15,8 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Billington",
-  description: "View your shared bill breakdown with Billington",
+  title: "Billington — Split the check. Nothing else.",
+  description:
+    "Scan a receipt, send one link, and let friends tap what they had. Cent-accurate tax and tip math with zero accounts.",
 };
 
 export default function RootLayout({

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type assignmentValidationService struct {
@@ -202,6 +203,62 @@ func TestRequireCreatorKeepsLegacyTabsAndRestrictsCollaborativeActions(t *testin
 			}
 			if test.wantError != "" && !strings.Contains(recorder.Body.String(), test.wantError) {
 				t.Fatalf("error = %q, want %q", recorder.Body.String(), test.wantError)
+			}
+		})
+	}
+}
+
+type removeBillTestService struct {
+	TabService
+	finalized  bool
+	removeErr  error
+	removedTab uint
+	removedID  uint
+}
+
+func (s *removeBillTestService) GetTabAuth(id uint) (*models.Tab, error) {
+	return &models.Tab{ID: id, AccessToken: "secret", Finalized: s.finalized}, nil
+}
+
+func (s *removeBillTestService) GetMembers(uint) ([]models.TabMember, error) {
+	return nil, nil
+}
+
+func (s *removeBillTestService) RemoveBillFromTab(tabID uint, billID uint) error {
+	s.removedTab = tabID
+	s.removedID = billID
+	return s.removeErr
+}
+
+func TestRemoveBillFromTabHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	for _, test := range []struct {
+		name       string
+		finalized  bool
+		removeErr  error
+		wantStatus int
+		wantCalled bool
+	}{
+		{name: "detaches bill", wantStatus: 200, wantCalled: true},
+		{name: "rejects finalized tab", finalized: true, wantStatus: 400, wantCalled: false},
+		{name: "returns 404 when missing", removeErr: gorm.ErrRecordNotFound, wantStatus: 404, wantCalled: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := &removeBillTestService{finalized: test.finalized, removeErr: test.removeErr}
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Params = gin.Params{{Key: "id", Value: "7"}, {Key: "billId", Value: "99"}}
+			ctx.Request = httptest.NewRequest("DELETE", "/tabs/7/bills/99?t=secret", nil)
+
+			NewTabHandler(service).RemoveBillFromTab(ctx)
+
+			if recorder.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d, body = %s", recorder.Code, test.wantStatus, recorder.Body.String())
+			}
+			called := service.removedID != 0
+			if called != test.wantCalled {
+				t.Fatalf("called = %t, want %t", called, test.wantCalled)
 			}
 		})
 	}

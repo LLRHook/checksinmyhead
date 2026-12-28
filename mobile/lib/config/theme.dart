@@ -54,12 +54,23 @@ class AppTheme {
   /// Dark theme configuration
   static ThemeData get darkTheme => _buildDarkTheme();
 
+  static Color get _onPrimaryColor =>
+      ThemeData.estimateBrightnessForColor(_primaryColor) == Brightness.dark
+          ? Colors.white
+          : const Color(0xFF1A1A1A);
+
+  static Color get _darkReadablePrimary =>
+      _primaryColor.computeLuminance() < 0.08
+          ? const Color(0xFF80CBC4)
+          : _primaryColor;
+
   static ThemeData _buildLightTheme() {
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.light(
         // Light theme color definitions
         primary: _primaryColor,
+        onPrimary: _onPrimaryColor,
         primaryContainer: Color(0xFFE3EAF0),
         onPrimaryContainer: _primaryColor,
         secondary: _secondaryColor,
@@ -144,7 +155,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
-          foregroundColor: Color(0xFFFFFFFF),
+          foregroundColor: _onPrimaryColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           elevation: 0,
@@ -205,6 +216,7 @@ class AppTheme {
   }
 
   static ThemeData _buildDarkTheme() {
+    final readablePrimary = _darkReadablePrimary;
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -212,6 +224,7 @@ class AppTheme {
         primary: _primaryColor.withAlpha(
           255,
         ), // Make sure primary is fully opaque
+        onPrimary: _onPrimaryColor,
         primaryContainer: Color(0xFF4C5E6A),
         onPrimaryContainer: Color(0xFFFFFFFF),
         secondary: _secondaryColor,
@@ -301,16 +314,16 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: _primaryColor, width: 2),
+          borderSide: BorderSide(color: readablePrimary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: _errorColor, width: 2),
         ),
-        prefixIconColor: _primaryColor,
+        prefixIconColor: readablePrimary,
         suffixIconColor: Colors.grey.shade400,
         labelStyle: TextStyle(color: Colors.grey.shade400),
-        floatingLabelStyle: TextStyle(color: _primaryColor),
+        floatingLabelStyle: TextStyle(color: readablePrimary),
         errorStyle: TextStyle(color: _errorColor, fontSize: 12),
         hintStyle: TextStyle(color: Colors.grey.shade500),
       ),
@@ -319,7 +332,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
-          foregroundColor: Colors.white,
+          foregroundColor: _onPrimaryColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           elevation: 0,
@@ -334,8 +347,8 @@ class AppTheme {
       // Outlined button for dark mode
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: _primaryColor,
-          side: BorderSide(color: _primaryColor),
+          foregroundColor: readablePrimary,
+          side: BorderSide(color: readablePrimary),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           textStyle: const TextStyle(
@@ -348,7 +361,7 @@ class AppTheme {
 
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: _primaryColor,
+          foregroundColor: readablePrimary,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: const TextStyle(
             fontSize: 14,

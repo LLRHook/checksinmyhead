@@ -311,12 +311,7 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
                         onPressed: _nextStep,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: colorScheme.primary,
-                          foregroundColor:
-                              brightness == Brightness.dark
-                                  ? Colors.black.withValues(
-                                    alpha: 0.9,
-                                  ) // Better contrast in dark mode
-                                  : Colors.white,
+                          foregroundColor: colorScheme.onPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),

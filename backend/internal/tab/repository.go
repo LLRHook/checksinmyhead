@@ -29,6 +29,7 @@ type TabRepository interface {
 	GetForFinalization(id uint) (tab *models.Tab, err error)
 	Update(tab *models.Tab) error
 	AddBill(tabID uint, billID uint, billToken string, memberID *uint) error
+	RemoveBill(tabID uint, billID uint) error
 	UpdateBillItemAssignments(tabID uint, billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error
 	UpdateBillItemAssignmentsBatch(tabID uint, billID uint, updates []BillItemAssignmentsUpdate) error
 	UpdateBillPersonSharePaid(tabID uint, billID uint, shareID uint, paid bool) error
@@ -96,6 +97,23 @@ func (r *tabRepository) AddBill(tabID uint, billID uint, billToken string, membe
 		query = query.Where("access_token = ?", billToken)
 	}
 	result := query.Updates(updates)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *tabRepository) RemoveBill(tabID uint, billID uint) error {
+	result := r.db.Model(&models.Bill{}).
+		Where("id = ? AND tab_id = ?", billID, tabID).
+		Updates(map[string]interface{}{
+			"tab_id":             nil,
+			"added_by_member_id": nil,
+			"paid_by_member_id":  nil,
+		})
 	if result.Error != nil {
 		return result.Error
 	}

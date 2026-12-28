@@ -124,22 +124,34 @@ class ApiService {
   }
 
   Future<double> getCurrencyRate(String from, String to) async {
+    final normalizedFrom = from.toUpperCase();
+    final normalizedTo = to.toUpperCase();
+    if (normalizedFrom == normalizedTo) return 1.0;
+
     final uri = Uri.parse(
-      '$baseUrl/api/currency/rate?from=${from.toUpperCase()}&to=${to.toUpperCase()}',
+      '$baseUrl/api/currency/rate?from=$normalizedFrom&to=$normalizedTo',
     );
-    final response = await http.get(uri).timeout(_timeout);
-    if (response.statusCode != 200) {
-      throw ApiException(
-        'Exchange rate unavailable',
-        statusCode: response.statusCode,
-      );
+    try {
+      final response = await http.get(uri).timeout(_timeout);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final rate = (data['rate'] as num? ?? data['value'] as num?)?.toDouble();
+        if (rate != null && rate > 0) {
+          return rate;
+        }
+      }
+    } catch (_) {
+      // Fall through to daily USD quote fallback below.
     }
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final rate = (data['value'] as num?)?.toDouble();
-    if (rate == null || rate <= 0) {
-      throw ApiException('Invalid exchange rate response');
+
+    if (normalizedFrom == 'USD') {
+      final quote = await getExchangeRate(normalizedTo);
+      if (quote.usdRate > 0) {
+        return 1.0 / quote.usdRate;
+      }
     }
-    return rate;
+
+    throw ApiException('Exchange rate unavailable');
   }
 
   /// Uploads a completed bill to the backend
@@ -157,6 +169,8 @@ class ApiService {
     String currencyCode = 'USD',
     String? displayCurrency,
     bool lazyMode = false,
+    Set<String> paidPersonNames = const {},
+    String? paidByName,
   }) async {
     return _withStandardErrors(() async {
       final requestBody = buildBillRequest(
@@ -173,6 +187,8 @@ class ApiService {
         currencyCode: currencyCode,
         displayCurrency: displayCurrency,
         lazyMode: lazyMode,
+        paidPersonNames: paidPersonNames,
+        paidByName: paidByName,
       );
 
       final response = await http
@@ -255,29 +271,37 @@ class ApiService {
     required String currencyCode,
     String? displayCurrency,
     bool lazyMode = false,
+    Set<String> paidPersonNames = const {},
+    String? paidByName,
   }) {
+    final trimmedPayer = paidByName?.trim() ?? '';
     return {
       'name': billName,
-      'subtotal': subtotal,
-      'tax': tax,
-      'tip_amount': tipAmount,
+      'subtotal': _roundCents(subtotal),
+      'tax': _roundCents(tax),
+      'tip_amount': _roundCents(tipAmount),
       'tip_percentage': tipPercentage,
-      'total': total,
+      'total': _roundCents(total),
       'currency_code': currencyCode,
       'display_currency': displayCurrency ?? currencyCode,
       'lazy_mode': lazyMode,
+      if (trimmedPayer.isNotEmpty) 'paid_by_name': trimmedPayer,
       'participants': participants.map((p) => {'name': p.name}).toList(),
       'items': _buildItemsJson(items),
       'person_shares': _buildPersonSharesJson(
         personShares,
         items,
+        subtotal,
         tax,
         tipAmount,
         total,
+        paidPersonNames: paidPersonNames,
       ),
       'payment_methods': paymentMethods,
     };
   }
+
+  static double _roundCents(double value) => (value * 100).roundToDouble() / 100;
 
   List<Map<String, dynamic>> _buildItemsJson(List<BillItem> items) {
     return items.map((item) {
@@ -398,6 +422,37 @@ class ApiService {
       if (response.statusCode != 200) {
         throw ApiException(
           'Failed to add bill to tab',
+          statusCode: response.statusCode,
+        );
+      }
+    });
+  }
+
+  /// Removes (detaches) a bill from a tab on the backend
+  Future<void> removeBillFromTab(
+    int tabId,
+    int billId,
+    String accessToken, {
+    String? memberToken,
+  }) async {
+    await _withStandardErrors(() async {
+      final headers = <String, String>{
+        'Authorization': 'Bearer $accessToken',
+      };
+      if (memberToken != null && memberToken.isNotEmpty) {
+        headers['X-Member-Token'] = memberToken;
+      }
+
+      final response = await http
+          .delete(
+            Uri.parse('$baseUrl/api/tabs/$tabId/bills/$billId'),
+            headers: headers,
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode != 200 && response.statusCode != 404) {
+        throw ApiException(
+          'Failed to remove bill from tab',
           statusCode: response.statusCode,
         );
       }
@@ -633,11 +688,15 @@ class ApiService {
   List<Map<String, dynamic>> _buildPersonSharesJson(
     Map<Person, double> personShares,
     List<BillItem> items,
+    double subtotal,
     double tax,
     double tipAmount,
-    double total,
-  ) {
+    double total, {
+    Set<String> paidPersonNames = const {},
+  }) {
     final personSharesList = <Map<String, dynamic>>[];
+    final normalizedPaid =
+        paidPersonNames.map((name) => name.trim().toLowerCase()).toSet();
 
     personShares.forEach((person, totalAmount) {
       // Calculate this person's share of items
@@ -652,26 +711,27 @@ class ApiService {
 
           personItems.add({
             'name': item.name,
-            'amount': itemAmount,
+            'amount': _roundCents(itemAmount),
             'is_shared': percentage < 99.99,
           });
         }
       }
 
-      // Calculate proportional tax and tip
-      final denominator = total - tax - tipAmount;
+      // Calculate proportional tax and tip against the full bill subtotal
+      final denominator = subtotal > 0 ? subtotal : (total - tax - tipAmount);
       final proportion =
           denominator > 0 ? subtotalForPerson / denominator : 0.0;
-      final taxShare = tax * proportion;
-      final tipShare = tipAmount * proportion;
+      final taxShare = _roundCents(tax * proportion);
+      final tipShare = _roundCents(tipAmount * proportion);
 
       personSharesList.add({
         'person_name': person.name,
         'items': personItems,
-        'subtotal': subtotalForPerson,
+        'subtotal': _roundCents(subtotalForPerson),
         'tax_share': taxShare,
         'tip_share': tipShare,
-        'total': totalAmount,
+        'total': _roundCents(totalAmount),
+        'paid': normalizedPaid.contains(person.name.trim().toLowerCase()),
       });
     });
 

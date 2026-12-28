@@ -7,6 +7,11 @@ import 'package:checks_frontend/screens/recent_bills/models/recent_bill_model.da
 import 'package:checks_frontend/screens/recent_bills/billDetails/bill_details_screen.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/bill_entry_screen.dart';
+import 'package:checks_frontend/screens/quick_split/item_assignment/utils/color_utils.dart';
+import 'package:checks_frontend/screens/quick_split/participant_selection/participant_selection_sheet.dart';
+import 'package:checks_frontend/screens/tabs/utils/tab_balance_calculator.dart';
+import 'package:checks_frontend/screens/tabs/widgets/tab_cards.dart';
+import 'package:checks_frontend/screens/tabs/widgets/tab_sheets.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/services/api_service.dart';
 import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
@@ -32,6 +37,8 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
   List<RecentBillModel> _tabBills = [];
   List<SettlementResponse> _settlements = [];
   List<TabMemberResponse> _members = [];
+  List<TabNetBalance> _remoteNetBalances = [];
+  String? _savedDisplayName;
   bool _isLoading = true;
   bool _isFinalizing = false;
   bool _isRetryingInvite = false;
@@ -64,9 +71,25 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
     );
   }
 
+  List<TabNetBalance> get _effectiveNetBalances {
+    if (_remoteNetBalances.isNotEmpty) return _remoteNetBalances;
+    final creatorMember =
+        _members.where((m) => m.role == 'creator').firstOrNull;
+    final fallbackPayer =
+        creatorMember?.displayName ??
+        (_currentTab.isCreator ? _savedDisplayName : null);
+    return TabBalanceCalculator.compute(
+      _tabBills,
+      fallbackPayerName: fallbackPayer,
+    );
+  }
+
   Future<void> _loadBills() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
+
+    final prefsService = PreferencesService();
+    _savedDisplayName = (await prefsService.getDisplayName())?.trim();
 
     // Refresh tab from DB to get latest data (e.g. shareUrl after sync)
     if (_currentTab.id != null) {
@@ -76,6 +99,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
       }
     }
 
+    var remoteBalances = <TabNetBalance>[];
     if (_currentTab.id != null &&
         _currentTab.backendId != null &&
         _currentTab.accessToken != null) {
@@ -84,11 +108,39 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
           _currentTab.backendId!,
           _currentTab.accessToken!,
         );
+        final rawBalances = remoteTab['net_balances'];
+        if (rawBalances is List) {
+          remoteBalances =
+              rawBalances
+                  .whereType<Map<String, dynamic>>()
+                  .map(TabNetBalance.fromJson)
+                  .where(
+                    (b) =>
+                        b.from.isNotEmpty && b.to.isNotEmpty && b.amount >= 0.01,
+                  )
+                  .toList();
+        }
+        final memberNamesById = <int, String>{};
+        final rawMembers = remoteTab['members'];
+        if (rawMembers is List) {
+          for (final m in rawMembers.whereType<Map<String, dynamic>>()) {
+            final id = (m['id'] as num?)?.toInt();
+            final name = (m['display_name'] as String?)?.trim() ?? '';
+            if (id != null && name.isNotEmpty) {
+              memberNamesById[id] = name;
+            }
+          }
+        }
         final remoteBills = remoteTab['bills'];
         if (remoteBills is List) {
+          final detachedIds = await prefsService.getDetachedRemoteBillIds(
+            _currentTab.id!,
+          );
           final syncedBillIds = await _billsManager.importRemoteTabBills(
             _currentTab.backendId!,
             remoteBills,
+            memberNamesById: memberNamesById,
+            detachedRemoteBillIds: detachedIds,
           );
           await DatabaseProvider.db.updateTab(
             _currentTab.id!,
@@ -117,6 +169,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
       setState(() {
         _allBills = allBills;
         _tabBills = tabBills;
+        _remoteNetBalances = remoteBalances;
         _isLoading = false;
       });
     }
@@ -196,7 +249,11 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => _FinalizeConfirmSheet(personTotals: personTotals),
+      builder:
+          (context) => TabFinalizeConfirmSheet(
+            personTotals: personTotals,
+            netBalances: _effectiveNetBalances,
+          ),
     );
 
     if (confirmed != true || !mounted) return;
@@ -260,7 +317,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _BillSelectorSheet(bills: availableBills),
+      builder: (context) => TabBillSelectorSheet(bills: availableBills),
     );
 
     if (selectedBills != null &&
@@ -319,18 +376,47 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
 
   Future<void> _addReceiptToTab() async {
     HapticFeedback.mediumImpact();
-    final participants =
-        _members
-            .map(
-              (member) => Person(name: member.displayName, color: Colors.blue),
-            )
-            .toList();
+    final colors = ColorUtils.getParticipantColors();
+    final seen = <String>{};
+    final seededParticipants = <Person>[];
+    void addSeed(String rawName) {
+      final name = rawName.trim();
+      if (name.isEmpty || !seen.add(name.toLowerCase())) return;
+      seededParticipants.add(
+        Person(name: name, color: colors[seededParticipants.length % colors.length]),
+      );
+    }
+
+    for (final member in _members) {
+      addSeed(member.displayName);
+    }
+    for (final bill in _tabBills) {
+      for (final name in bill.participantNames) {
+        addSeed(name);
+      }
+      if (bill.paidByName != null) {
+        addSeed(bill.paidByName!);
+      }
+    }
+
+    final selectedParticipants = await pickParticipantsSheet(
+      context,
+      initialParticipants: seededParticipants,
+    );
+    if (selectedParticipants == null ||
+        selectedParticipants.isEmpty ||
+        !mounted) {
+      return;
+    }
+
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder:
-            (context) =>
-                BillEntryScreen(participants: participants, tab: _currentTab),
+            (context) => BillEntryScreen(
+              participants: selectedParticipants,
+              tab: _currentTab,
+            ),
       ),
     );
     if (mounted) await _loadBills();
@@ -346,7 +432,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
     if (_currentTab.id == null) return;
     const currencies = {
       'USD': 'US Dollar',
-      'PEN': 'Peruvian Sol',
       'EUR': 'Euro',
       'GBP': 'British Pound',
       'CAD': 'Canadian Dollar',
@@ -590,6 +675,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               onSelected: (value) {
                 if (value == 'existing') _addBillsToTab();
                 if (value == 'currency') _chooseDisplayCurrency();
+                if (value == 'finalize') _finalizeTab();
                 if (value == 'leave') _leaveTab();
               },
               itemBuilder:
@@ -602,6 +688,11 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                       value: 'existing',
                       child: Text('Add existing bill'),
                     ),
+                    if (_canFinalize)
+                      PopupMenuItem(
+                        value: 'finalize',
+                        child: Text('Finalize tab'),
+                      ),
                     if (_currentTab.isRemote && !_currentTab.isCreator)
                       PopupMenuItem(value: 'leave', child: Text('Leave tab')),
                   ],
@@ -624,13 +715,34 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.only(bottom: 100),
                         children: [
-                          if (_tabBills.isNotEmpty) _buildTotalCard(),
-                          if (_members.isNotEmpty) _buildMembersCard(),
+                          if (_tabBills.isNotEmpty)
+                            TabTotalCard(
+                              total: _calculateTotal(),
+                              billCount: _tabBills.length,
+                              formatCurrency: _formatCurrency,
+                              canFinalize: _canFinalize,
+                              isFinalizing: _isFinalizing,
+                              onFinalize: _finalizeTab,
+                            ),
+                          if (_members.isNotEmpty)
+                            TabMembersCard(members: _members),
+                          if (_effectiveNetBalances.isNotEmpty)
+                            TabNetBalancesCard(
+                              balances: _effectiveNetBalances,
+                              formatCurrency: _formatCurrency,
+                            ),
                           if (_currentTab.isFinalized &&
                               _settlements.isNotEmpty)
-                            _buildSettlementsCard()
+                            TabSettlementsCard(
+                              settlements: _settlements,
+                              formatCurrency: _formatCurrency,
+                              onTogglePaid: _toggleSettlementPaid,
+                            )
                           else if (_calculatePersonTotals().isNotEmpty)
-                            _buildPersonTotalsCard(),
+                            TabPersonTotalsCard(
+                              personTotals: _calculatePersonTotals(),
+                              formatCurrency: _formatCurrency,
+                            ),
                           if (_tabBills.isNotEmpty) ..._buildBillCards(),
                         ],
                       ),
@@ -678,7 +790,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Add bills from your recent history\nto track this ${_currentTab.name.toLowerCase()}',
+              'Scan a dinner receipt or log a shared trip expense — friends don\'t need an account.',
               textAlign: TextAlign.center,
               style: textTheme.bodyLarge?.copyWith(
                 height: 1.5,
@@ -686,6 +798,20 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: _addReceiptToTab,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add First Expense'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
             if (_currentTab.shareUrl != null) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -733,489 +859,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
     );
   }
 
-  Widget _buildTotalCard() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final total = _calculateTotal();
-
-    return Semantics(
-      label:
-          'Tab total: ${_formatCurrency(total)}, ${_tabBills.length} bill${_tabBills.length == 1 ? '' : 's'}',
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              colorScheme.primary,
-              colorScheme.primary.withValues(alpha: 0.85),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.primary.withValues(
-                alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-              ),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Text(
-              'Total',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.9),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _formatCurrency(total),
-              style: TextStyle(
-                color:
-                    brightness == Brightness.dark
-                        ? Colors.black.withValues(alpha: 0.9)
-                        : Colors.white,
-                fontSize: 36,
-                fontWeight: FontWeight.bold,
-                letterSpacing: -1,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '${_tabBills.length} bill${_tabBills.length == 1 ? '' : 's'}',
-                style: TextStyle(
-                  color:
-                      brightness == Brightness.dark
-                          ? Colors.black.withValues(alpha: 0.8)
-                          : Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMembersCard() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color:
-                brightness == Brightness.dark
-                    ? Colors.black.withValues(alpha: 0.2)
-                    : Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.group, size: 18, color: colorScheme.primary),
-              const SizedBox(width: 8),
-              Text(
-                'Members',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${_members.length}',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: colorScheme.onSurface.withValues(alpha: 0.5),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children:
-                _members.map((member) {
-                  final isCreator = member.role == 'creator';
-                  return Semantics(
-                    label:
-                        '${member.displayName}${isCreator ? ', creator' : ', member'}',
-                    child: Chip(
-                      avatar:
-                          isCreator
-                              ? Icon(
-                                Icons.star,
-                                size: 16,
-                                color: Colors.amber.shade700,
-                              )
-                              : CircleAvatar(
-                                radius: 12,
-                                backgroundColor: colorScheme.primary.withValues(
-                                  alpha: 0.15,
-                                ),
-                                child: Text(
-                                  member.displayName.isNotEmpty
-                                      ? member.displayName[0].toUpperCase()
-                                      : '?',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                      label: Text(member.displayName),
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: colorScheme.onSurface,
-                      ),
-                      backgroundColor:
-                          brightness == Brightness.dark
-                              ? colorScheme.surfaceContainerHighest
-                              : Colors.grey.shade50,
-                      side: BorderSide.none,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                  );
-                }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSettlementsCard() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
-    final paidCount = _settlements.where((s) => s.paid).length;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color:
-                brightness == Brightness.dark
-                    ? Colors.black.withValues(alpha: 0.2)
-                    : Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: Colors.green,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Settlements',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$paidCount/${_settlements.length} paid',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.green.shade700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: colorScheme.outline.withValues(alpha: 0.2)),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-            itemCount: _settlements.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final settlement = _settlements[index];
-              return Semantics(
-                label:
-                    '${settlement.personName}, ${_formatCurrency(settlement.amount)}, ${settlement.paid ? 'paid' : 'unpaid'}. Tap to toggle',
-                button: true,
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    _toggleSettlementPaid(settlement);
-                  },
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor:
-                            settlement.paid
-                                ? Colors.green.withValues(alpha: 0.15)
-                                : colorScheme.primaryContainer,
-                        child:
-                            settlement.paid
-                                ? Icon(
-                                  Icons.check,
-                                  size: 18,
-                                  color: Colors.green.shade700,
-                                )
-                                : Text(
-                                  settlement.personName[0].toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          settlement.personName,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color:
-                                settlement.paid
-                                    ? colorScheme.onSurface.withValues(
-                                      alpha: 0.5,
-                                    )
-                                    : colorScheme.onSurface,
-                            decoration:
-                                settlement.paid
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              settlement.paid
-                                  ? Colors.green.withValues(alpha: 0.1)
-                                  : colorScheme.primaryContainer.withValues(
-                                    alpha: 0.6,
-                                  ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          _formatCurrency(settlement.amount),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color:
-                                settlement.paid
-                                    ? Colors.green.shade700
-                                    : colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPersonTotalsCard() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final personTotals = _calculatePersonTotals();
-    final sortedEntries =
-        personTotals.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color:
-                brightness == Brightness.dark
-                    ? Colors.black.withValues(alpha: 0.2)
-                    : Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.people_alt,
-                    color: colorScheme.primary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Per Person',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: colorScheme.outline.withValues(alpha: 0.2)),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-            itemCount: sortedEntries.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final entry = sortedEntries[index];
-              return Semantics(
-                label: '${entry.key}: ${_formatCurrency(entry.value)}',
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: colorScheme.primaryContainer,
-                      child: Text(
-                        entry.key[0].toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        entry.key,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer.withValues(
-                          alpha: 0.6,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _formatCurrency(entry.value),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _buildBillCards() {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
@@ -1249,7 +892,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
           final confirmed = await showModalBottomSheet<bool>(
             context: context,
             backgroundColor: Colors.transparent,
-            builder: (context) => _RemoveBillSheet(billName: bill.billName),
+            builder: (context) => TabRemoveBillSheet(billName: bill.billName),
           );
 
           return confirmed ?? false;
@@ -1336,7 +979,10 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              bill.participantSummary,
+                              (bill.paidByName != null &&
+                                      bill.paidByName!.trim().isNotEmpty)
+                                  ? 'Paid by ${bill.paidByName!.trim()} · ${bill.participantSummary}'
+                                  : bill.participantSummary,
                               style: TextStyle(
                                 color: colorScheme.onSurface.withValues(
                                   alpha: 0.5,
@@ -1382,53 +1028,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
 
-    // Show finalize button when ready
-    if (_canFinalize) {
-      return Container(
-        height: 56,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.green.withValues(
-                alpha: brightness == Brightness.dark ? 0.2 : 0.3,
-              ),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: FloatingActionButton.extended(
-          onPressed: _isFinalizing ? null : _finalizeTab,
-          elevation: 0,
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
-          icon:
-              _isFinalizing
-                  ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                  : const Icon(Icons.check_circle_outline, size: 22),
-          label: Text(
-            _isFinalizing ? 'Finalizing...' : 'Finalize',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-        ),
-      );
-    }
-
     return Container(
       height: 56,
       decoration: BoxDecoration(
@@ -1447,10 +1046,7 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
         onPressed: _addReceiptToTab,
         elevation: 0,
         backgroundColor: colorScheme.primary,
-        foregroundColor:
-            brightness == Brightness.dark
-                ? Colors.black.withValues(alpha: 0.9)
-                : Colors.white,
+        foregroundColor: colorScheme.onPrimary,
         icon: const Icon(Icons.add, size: 22),
         label: const Text(
           'Add Receipt',
@@ -1461,368 +1057,6 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
           ),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-    );
-  }
-}
-
-// Finalize confirmation sheet
-class _FinalizeConfirmSheet extends StatelessWidget {
-  final Map<String, double> personTotals;
-
-  const _FinalizeConfirmSheet({required this.personTotals});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final sortedEntries =
-        personTotals.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
-      ),
-      decoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.check_circle_outline,
-                color: Colors.green,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Finalize Tab',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'This will lock the tab from further edits.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color:
-                    brightness == Brightness.dark
-                        ? colorScheme.surfaceContainerHighest
-                        : Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    'Settlement Preview',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface.withValues(alpha: 0.6),
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ...sortedEntries.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: colorScheme.primaryContainer,
-                            child: Text(
-                              entry.key[0].toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              entry.key,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            CurrencyFormatter.formatCurrency(entry.value),
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.pop(context, false);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      side: BorderSide(
-                        color: colorScheme.outline.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      Navigator.pop(context, true);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Finalize',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BillSelectorSheet extends StatefulWidget {
-  final List<RecentBillModel> bills;
-
-  const _BillSelectorSheet({required this.bills});
-
-  @override
-  State<_BillSelectorSheet> createState() => _BillSelectorSheetState();
-}
-
-class _BillSelectorSheetState extends State<_BillSelectorSheet> {
-  final Set<int> _selectedBillIds = {};
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      child: Material(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Add Bills to Tab',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children:
-                      widget.bills.map((bill) {
-                        return CheckboxListTile(
-                          value: _selectedBillIds.contains(bill.id),
-                          title: Text(bill.billName),
-                          subtitle: Text(
-                            '${bill.formattedDate} • ${CurrencyFormatter.formatCurrency(bill.total)}',
-                          ),
-                          onChanged:
-                              (selected) => setState(() {
-                                if (selected == true) {
-                                  _selectedBillIds.add(bill.id);
-                                } else {
-                                  _selectedBillIds.remove(bill.id);
-                                }
-                              }),
-                        );
-                      }).toList(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed:
-                          _selectedBillIds.isEmpty
-                              ? null
-                              : () => Navigator.pop(
-                                context,
-                                _selectedBillIds.toList(),
-                              ),
-                      child: Text('Add ${_selectedBillIds.length}'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// Remove Bill Confirmation Sheet
-class _RemoveBillSheet extends StatelessWidget {
-  final String billName;
-
-  const _RemoveBillSheet({required this.billName});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-
-    return Container(
-      decoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.remove_circle_outline,
-                color: Colors.orange,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Remove from Tab',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Remove "$billName" from this tab? The bill will not be deleted.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                color: colorScheme.onSurface.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.pop(context, false);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      side: BorderSide(
-                        color: colorScheme.outline.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      Navigator.pop(context, true);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.orange,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Remove',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

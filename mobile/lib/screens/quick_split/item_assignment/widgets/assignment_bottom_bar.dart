@@ -133,13 +133,7 @@ class AssignmentBottomBar extends StatelessWidget {
               onPressed: onContinueTap,
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.primary,
-                // Button text color adapts to provide better contrast in different themes
-                foregroundColor:
-                    brightness == Brightness.dark
-                        ? Colors.black.withValues(
-                          alpha: .9,
-                        ) // Better contrast in dark mode
-                        : Colors.white,
+                foregroundColor: colorScheme.onPrimary,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 12,

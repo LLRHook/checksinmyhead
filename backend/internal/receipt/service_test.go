@@ -149,8 +149,8 @@ func TestServiceParse_MockAnthropic(t *testing.T) {
 			t.Errorf("decode request: %v", err)
 			return nil, err
 		}
-		if request.Model != "claude-sonnet-5-5" {
-			t.Errorf("model = %q, want claude-sonnet-5-5", request.Model)
+		if request.Model != defaultAnthropicModel {
+			t.Errorf("model = %q, want %s", request.Model, defaultAnthropicModel)
 		}
 		if request.OutputConfig.Format.Type != "json_schema" {
 			t.Errorf("output format = %q, want json_schema", request.OutputConfig.Format.Type)
@@ -248,5 +248,75 @@ func TestTruncate(t *testing.T) {
 	}
 	if got := truncate("hello world", 5); got != "hello..." {
 		t.Errorf("truncate long = %q, want %q", got, "hello...")
+	}
+}
+
+func TestServiceParse_FallbackOnEmptyItems(t *testing.T) {
+	var modelsCalled []string
+	client := &http.Client{Transport: roundTripFunc(func(httpReq *http.Request) (*http.Response, error) {
+		var request messagesRequest
+		if err := json.NewDecoder(httpReq.Body).Decode(&request); err != nil {
+			return nil, err
+		}
+		modelsCalled = append(modelsCalled, request.Model)
+
+		var payload map[string]any
+		if request.Model == defaultAnthropicModel {
+			payload = map[string]any{
+				"vendor": "", "currency_code": nil, "currency_symbol": nil,
+				"currency_confidence": nil, "items": []map[string]any{},
+				"subtotal": nil, "tax": nil, "tip": nil, "total": nil,
+			}
+		} else {
+			payload = map[string]any{
+				"vendor": "Fallback Diner", "currency_code": "USD", "currency_symbol": "$",
+				"currency_confidence": 0.98,
+				"items":               []map[string]any{{"name": "Burger", "price": 12.0, "quantity": 1}},
+				"subtotal":            12.0, "tax": 1.0, "tip": nil, "total": 13.0,
+			}
+		}
+		receiptJSON, _ := json.Marshal(payload)
+		responseBody, _ := json.Marshal(messagesResponse{
+			Content: []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			}{{Type: "text", Text: string(receiptJSON)}},
+		})
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader(string(responseBody))),
+			Request:    httpReq,
+		}, nil
+	})}
+
+	svc := &Service{
+		apiKey:        "test-key",
+		model:         defaultAnthropicModel,
+		fallbackModel: defaultFallbackAnthropicModel,
+		httpClient:    client,
+	}
+	result, err := svc.Parse([]byte("img"), "image/jpeg")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(modelsCalled) != 2 || modelsCalled[0] != defaultAnthropicModel || modelsCalled[1] != defaultFallbackAnthropicModel {
+		t.Fatalf("models called = %v, want [%s %s]", modelsCalled, defaultAnthropicModel, defaultFallbackAnthropicModel)
+	}
+	if result.Vendor != "Fallback Diner" || len(result.Items) != 1 {
+		t.Fatalf("unexpected fallback result: %#v", result)
+	}
+}
+
+func TestDailyLimiter_BlocksAfterCap(t *testing.T) {
+	limiter := newDailyLimiter(2)
+	if !limiter.Allow() {
+		t.Fatal("first call should be allowed")
+	}
+	if !limiter.Allow() {
+		t.Fatal("second call should be allowed")
+	}
+	if limiter.Allow() {
+		t.Fatal("third call should be blocked after reaching daily cap")
 	}
 }

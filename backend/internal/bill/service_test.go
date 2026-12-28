@@ -231,3 +231,55 @@ func TestCreateBill_LegacyUSDUsesStableIdentityConversion(t *testing.T) {
 		t.Fatalf("unexpected USD defaults: %+v", b)
 	}
 }
+
+func TestCreateBill_LazyModePreservesItemsAndRecomputesPaidHostShare(t *testing.T) {
+	repo := newMockRepo()
+	svc := NewBillService(repo, nil)
+	b := &models.Bill{
+		LazyMode:  true,
+		Subtotal:  152.60,
+		Tax:       15.26,
+		TipAmount: 27.468,
+		Total:     195.328,
+		Items: []models.BillItem{
+			{Name: "COKE", Price: 4.25},
+			{
+				Name:  "FRIES",
+				Price: 6.00,
+				Assignments: []models.ItemAssignment{
+					{PersonName: "Gurj", Percentage: 100},
+				},
+			},
+			{
+				Name:  "BACON BURGER SOLO",
+				Price: 8.65,
+				Assignments: []models.ItemAssignment{
+					{PersonName: "Gurj", Percentage: 100},
+				},
+			},
+		},
+		PersonShares: []models.PersonShare{
+			{PersonName: "Gurj", Paid: true},
+		},
+	}
+
+	if err := svc.CreateBill(context.Background(), b); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if len(b.Items) != 3 {
+		t.Fatalf("expected all 3 items preserved, got %d", len(b.Items))
+	}
+	if b.TipAmount != 27.47 || b.Total != 195.33 || b.USDTotal != 195.33 {
+		t.Fatalf("expected rounded totals (tip=27.47, total=195.33), got tip=%.4f total=%.4f usd=%.4f", b.TipAmount, b.Total, b.USDTotal)
+	}
+	if len(b.PersonShares) != 1 {
+		t.Fatalf("expected 1 recomputed person share, got %d", len(b.PersonShares))
+	}
+	share := b.PersonShares[0]
+	if share.PersonName != "Gurj" || !share.Paid {
+		t.Fatalf("expected Gurj paid=true, got %+v", share)
+	}
+	if share.Subtotal != 14.65 || share.TaxShare != 1.47 || share.TipShare != 2.64 || share.Total != 18.76 {
+		t.Fatalf("unexpected share math: %+v", share)
+	}
+}

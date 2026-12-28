@@ -56,6 +56,23 @@ class _TabsScreenState extends State<TabsScreen> {
     }
   }
 
+  Future<String?> _ensureDisplayName() async {
+    final existing = (await _prefsService.getDisplayName())?.trim() ?? '';
+    if (existing.isNotEmpty) return existing;
+    if (!mounted) return null;
+
+    final entered = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const _PromptDisplayNameSheet(),
+    );
+    final trimmed = entered?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    await _prefsService.saveDisplayName(trimmed);
+    return trimmed;
+  }
+
   void _createNewTab() async {
     HapticFeedback.mediumImpact();
 
@@ -67,13 +84,11 @@ class _TabsScreenState extends State<TabsScreen> {
     );
 
     if (tabName != null && tabName.trim().isNotEmpty && mounted) {
-      final displayName = await _prefsService.getDisplayName();
+      final displayName = await _ensureDisplayName();
+      if (displayName == null || !mounted) return;
       final newTab = await _tabManager.createTab(
         tabName.trim(),
-        creatorDisplayName:
-            (displayName != null && displayName.isNotEmpty)
-                ? displayName
-                : null,
+        creatorDisplayName: displayName,
       );
 
       if (newTab != null && mounted) {
@@ -81,7 +96,10 @@ class _TabsScreenState extends State<TabsScreen> {
 
         final navResult = await Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => TabDetailScreen(tab: newTab)),
+          MaterialPageRoute(
+            settings: const RouteSettings(name: '/tab-detail'),
+            builder: (context) => TabDetailScreen(tab: newTab),
+          ),
         );
 
         if (navResult == true) _loadTabs();
@@ -105,18 +123,8 @@ class _TabsScreenState extends State<TabsScreen> {
     );
 
     if (url != null && url.isNotEmpty && mounted) {
-      final displayName = await _prefsService.getDisplayName();
-      if (displayName == null || displayName.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please set your name in Settings first.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-        return;
-      }
+      final displayName = await _ensureDisplayName();
+      if (displayName == null || !mounted) return;
 
       AppTab? tab;
       String? joinError;
@@ -135,6 +143,7 @@ class _TabsScreenState extends State<TabsScreen> {
         final navResult = await Navigator.push(
           context,
           MaterialPageRoute(
+            settings: const RouteSettings(name: '/tab-detail'),
             builder: (context) => TabDetailScreen(tab: joinedTab),
           ),
         );
@@ -401,10 +410,7 @@ class _TabsScreenState extends State<TabsScreen> {
         onPressed: _createNewTab,
         elevation: 0,
         backgroundColor: colorScheme.primary,
-        foregroundColor:
-            brightness == Brightness.dark
-                ? Colors.black.withValues(alpha: 0.9)
-                : Colors.white,
+        foregroundColor: colorScheme.onPrimary,
         icon: const Icon(Icons.add, size: 22),
         label: const Text(
           'New Tab',
@@ -710,10 +716,7 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
                 onPressed: _submit,
                 style: FilledButton.styleFrom(
                   backgroundColor: colorScheme.primary,
-                  foregroundColor:
-                      brightness == Brightness.dark
-                          ? Colors.black.withValues(alpha: 0.9)
-                          : Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -872,10 +875,7 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
                 onPressed: _isLoading ? null : _submit,
                 style: FilledButton.styleFrom(
                   backgroundColor: colorScheme.primary,
-                  foregroundColor:
-                      brightness == Brightness.dark
-                          ? Colors.black.withValues(alpha: 0.9)
-                          : Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -1001,6 +1001,100 @@ class _DeleteConfirmationSheet extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PromptDisplayNameSheet extends StatefulWidget {
+  const _PromptDisplayNameSheet();
+
+  @override
+  State<_PromptDisplayNameSheet> createState() =>
+      _PromptDisplayNameSheetState();
+}
+
+class _PromptDisplayNameSheetState extends State<_PromptDisplayNameSheet> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) return;
+    HapticFeedback.mediumImpact();
+    Navigator.pop(context, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
+      decoration: BoxDecoration(
+        color:
+            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'What\'s your name?',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Friends on this trip will see this name — no account needed.',
+            style: TextStyle(
+              fontSize: 14,
+              color: colorScheme.onSurface.withValues(alpha: 0.65),
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              hintText: 'Your first name',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              prefixIcon: const Icon(Icons.person_outline),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _submit,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: const Text(
+              'Continue',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }

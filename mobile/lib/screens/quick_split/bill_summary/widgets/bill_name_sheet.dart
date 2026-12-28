@@ -236,10 +236,7 @@ class BillNameSheet {
                                   vertical: 16,
                                 ),
                                 backgroundColor: colorScheme.primary,
-                                foregroundColor:
-                                    brightness == Brightness.dark
-                                        ? Colors.black.withValues(alpha: 0.9)
-                                        : Colors.white,
+                                foregroundColor: colorScheme.onPrimary,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),

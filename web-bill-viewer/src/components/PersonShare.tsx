@@ -15,7 +15,7 @@ import {
   formatUSDMoney,
   toUSD,
 } from "@/lib/currency";
-import { buildVenmoPayUrl } from "@/lib/venmo";
+import { firstInitial, resolveVenmoUrl } from "@/lib/venmo";
 
 interface PersonShareProps {
   personShare: PersonShareType;
@@ -25,6 +25,7 @@ interface PersonShareProps {
   token: string;
   readOnly?: boolean;
   currency?: string;
+  onPaidChange?: (shareId: number, paid: boolean) => void;
 }
 
 export default function PersonShare({
@@ -35,6 +36,7 @@ export default function PersonShare({
   token,
   readOnly = false,
   currency = "USD",
+  onPaidChange,
 }: PersonShareProps) {
   const { isOpen, toggle, contentRef, height } = useCollapsible();
   const [paid, setPaid] = useState(personShare.paid);
@@ -51,8 +53,10 @@ export default function PersonShare({
 
     try {
       await updatePersonSharePaid(billId, personShare.id, newPaid, token);
+      onPaidChange?.(personShare.id, newPaid);
     } catch {
       setPaid(!newPaid);
+      onPaidChange?.(personShare.id, !newPaid);
     } finally {
       setToggling(false);
     }
@@ -73,7 +77,11 @@ export default function PersonShare({
               className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base ${paid ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400" : "bg-[var(--secondary)] dark:bg-white/10 text-[var(--text-secondary)]"}`}
               aria-hidden="true"
             >
-              {paid ? <FaCheck size={16} /> : personShare.person_name[0]}
+              {paid ? (
+                <FaCheck size={16} />
+              ) : (
+                firstInitial(personShare.person_name)
+              )}
             </div>
           ) : (
             <button
@@ -87,7 +95,11 @@ export default function PersonShare({
               } ${toggling ? "opacity-50" : ""}`}
               aria-label={`Mark ${personShare.person_name} as ${paid ? "unpaid" : "paid"}`}
             >
-              {paid ? <FaCheck size={16} /> : personShare.person_name[0]}
+              {paid ? (
+                <FaCheck size={16} />
+              ) : (
+                firstInitial(personShare.person_name)
+              )}
             </button>
           )}
           <div className="text-left">
@@ -169,7 +181,7 @@ export default function PersonShare({
               </div>
               {hasVenmo && (
                 <a
-                  href={buildVenmoPayUrl(
+                  href={resolveVenmoUrl(
                     hasVenmo,
                     usdTotal.toFixed(2),
                     `Split bill - ${personShare.person_name}`,
@@ -177,11 +189,11 @@ export default function PersonShare({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full mt-3 h-11 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] text-white font-semibold rounded-xl flex items-center justify-center hover:opacity-90 transition-opacity no-underline"
+                  className="w-full mt-3 h-11 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] text-white font-semibold text-sm rounded-xl flex items-center justify-center hover:opacity-90 transition-opacity no-underline"
                 >
-                  <span className="flex items-center gap-1.5">
-                    Pay with
-                    <SiVenmo size={44} className="mt-0.5" />
+                  <span className="flex items-center gap-2">
+                    <SiVenmo size={18} />
+                    Pay {formatUSDMoney(usdTotal)} on Venmo
                   </span>
                 </a>
               )}

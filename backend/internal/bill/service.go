@@ -26,8 +26,13 @@ var supportedCurrencyCodes = map[string]struct{}{
 	"EUR": {},
 	"GBP": {},
 	"CAD": {},
-	"JPY": {},
+	"AUD": {},
 	"MXN": {},
+	"BRL": {},
+	"JPY": {},
+	"CNY": {},
+	"INR": {},
+	"CHF": {},
 }
 
 type ExchangeRateProvider interface {
@@ -48,17 +53,50 @@ type billService struct {
 	rateProvider ExchangeRateProvider
 }
 
+func roundCents(value float64) float64 {
+	return math.Round(value*100) / 100
+}
+
 func (b *billService) CreateBill(ctx context.Context, bill *models.Bill) error {
 	quote, err := b.GetUSDExchangeRate(ctx, bill.CurrencyCode)
 	if err != nil {
 		return err
 	}
+	bill.Subtotal = roundCents(bill.Subtotal)
+	bill.Tax = roundCents(bill.Tax)
+	bill.TipAmount = roundCents(bill.TipAmount)
+	bill.Total = roundCents(bill.Total)
 	bill.CurrencyCode = quote.Base
 	bill.USDExchangeRate = quote.Rate
 	bill.ExchangeRateDate = quote.Date
 	bill.ExchangeRateSource = quote.Source
-	bill.USDTotal = math.Round(bill.Total*quote.Rate*100) / 100
+	bill.USDTotal = roundCents(bill.Total * quote.Rate)
+
+	if bill.LazyMode && hasItemAssignments(bill.Items) {
+		paidByName := make(map[string]bool, len(bill.PersonShares))
+		for _, share := range bill.PersonShares {
+			key := strings.ToLower(strings.TrimSpace(share.PersonName))
+			if key != "" && share.Paid {
+				paidByName[key] = true
+			}
+		}
+		shares := BuildLazyPersonShares(bill)
+		for i := range shares {
+			shares[i].Paid = paidByName[strings.ToLower(strings.TrimSpace(shares[i].PersonName))]
+		}
+		bill.PersonShares = shares
+	}
+
 	return b.repo.Create(bill)
+}
+
+func hasItemAssignments(items []models.BillItem) bool {
+	for _, item := range items {
+		if len(item.Assignments) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *billService) GetUSDExchangeRate(ctx context.Context, currency string) (models.ExchangeRateQuote, error) {

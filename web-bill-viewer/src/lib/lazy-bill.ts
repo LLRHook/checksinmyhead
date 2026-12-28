@@ -1,4 +1,4 @@
-import type { ItemAssignment, PersonShare } from "./api";
+import type { Bill, ItemAssignment, PersonShare } from "./api";
 
 type LazyBillBalance = {
   total: number;
@@ -8,6 +8,21 @@ type LazyBillBalance = {
   display_currency?: string;
   currency_code?: string;
 };
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function billDisplayRate(bill: LazyBillBalance): number {
+  const exchangeRate = bill.exchange_rate;
+  return typeof exchangeRate === "number" &&
+    Number.isFinite(exchangeRate) &&
+    exchangeRate > 0
+    ? exchangeRate
+    : bill.total > 0 && bill.display_total != null
+      ? bill.display_total / bill.total
+      : 1;
+}
 
 export type LazyAssignmentDraft = {
   assignments: ItemAssignment[];
@@ -32,21 +47,89 @@ export function updateLazyAssignmentDraft(
   };
 }
 
+export function lazyBillPaidTotal(bill: LazyBillBalance): number {
+  const paidTotal = bill.person_shares
+    .filter((share) => share.paid)
+    .reduce((sum, share) => sum + share.total, 0);
+  return roundMoney(paidTotal * billDisplayRate(bill));
+}
+
 export function lazyBillRemainingTotal(bill: LazyBillBalance): number {
   const paidTotal = bill.person_shares
     .filter((share) => share.paid)
     .reduce((sum, share) => sum + share.total, 0);
   const remaining = Math.max(0, bill.total - paidTotal);
-  const exchangeRate = bill.exchange_rate;
-  const rate =
-    typeof exchangeRate === "number" &&
-    Number.isFinite(exchangeRate) &&
-    exchangeRate > 0
-      ? exchangeRate
-      : bill.total > 0 && bill.display_total != null
-        ? bill.display_total / bill.total
-        : 1;
-  return Math.round((remaining * rate + Number.EPSILON) * 100) / 100;
+  return roundMoney(remaining * billDisplayRate(bill));
+}
+
+export function computeLazyPersonPreview(
+  bill: Pick<
+    Bill,
+    "items" | "person_shares" | "subtotal" | "tax" | "tip_amount"
+  >,
+  personName: string,
+  draftAssignments: Record<number, LazyAssignmentDraft> | null,
+): Pick<
+  PersonShare,
+  | "id"
+  | "person_name"
+  | "subtotal"
+  | "tax_share"
+  | "tip_share"
+  | "total"
+  | "paid"
+> | null {
+  const trimmedName = personName.trim();
+  if (!trimmedName) return null;
+  const key = trimmedName.toLowerCase();
+
+  const currentShare = bill.person_shares.find(
+    (share) => share.person_name.trim().toLowerCase() === key,
+  );
+  const getAssignments = (item: Bill["items"][number]) =>
+    draftAssignments?.[item.id]?.assignments ?? item.assignments ?? [];
+
+  const selectionChanged = bill.items.some(
+    (item) => !lazyAssignmentsEqual(getAssignments(item), item.assignments),
+  );
+  if (!selectionChanged && currentShare) {
+    return currentShare;
+  }
+
+  const rawSubtotal = bill.items.reduce((sum, item) => {
+    const mine = getAssignments(item).find(
+      (entry) => entry.person_name.trim().toLowerCase() === key,
+    );
+    return sum + (mine ? (item.price * mine.percentage) / 100 : 0);
+  }, 0);
+  const subtotal = roundMoney(rawSubtotal);
+  if (subtotal <= 0) {
+    return {
+      id: currentShare?.id ?? 0,
+      person_name: trimmedName,
+      subtotal: 0,
+      tax_share: 0,
+      tip_share: 0,
+      total: 0,
+      paid: currentShare?.paid ?? false,
+    };
+  }
+
+  const itemsSum = bill.items.reduce((sum, item) => sum + item.price, 0);
+  const proportionBase = bill.subtotal > 0 ? bill.subtotal : itemsSum;
+  const proportion = proportionBase > 0 ? rawSubtotal / proportionBase : 0;
+  const taxShare = roundMoney(bill.tax * proportion);
+  const tipShare = roundMoney(bill.tip_amount * proportion);
+
+  return {
+    id: currentShare?.id ?? 0,
+    person_name: trimmedName,
+    subtotal,
+    tax_share: taxShare,
+    tip_share: tipShare,
+    total: roundMoney(subtotal + taxShare + tipShare),
+    paid: currentShare?.paid ?? false,
+  };
 }
 
 export function lazyBillRemainingCurrency(bill: LazyBillBalance): string {
@@ -69,20 +152,6 @@ export function isLazyItemPaid(
       .map((share) => share.person_name.trim().toLowerCase()),
   );
   return assignments.every((assignment) =>
-    paidPeople.has(assignment.person_name.trim().toLowerCase()),
-  );
-}
-
-export function hasPaidLazyAssignment(
-  assignments: ItemAssignment[] | undefined,
-  shares: Pick<PersonShare, "person_name" | "paid">[],
-): boolean {
-  const paidPeople = new Set(
-    shares
-      .filter((share) => share.paid)
-      .map((share) => share.person_name.trim().toLowerCase()),
-  );
-  return (assignments ?? []).some((assignment) =>
     paidPeople.has(assignment.person_name.trim().toLowerCase()),
   );
 }
@@ -117,28 +186,6 @@ export function lazyAssignmentsEqual(
         Math.abs(assignment.percentage - b[index].percentage) < 0.01,
     )
   );
-}
-
-export function removeLazyAssignment(
-  assignments: ItemAssignment[],
-  personName: string,
-): ItemAssignment[] {
-  const remaining = assignments.filter(
-    (assignment) =>
-      assignment.person_name.toLowerCase() !== personName.toLowerCase(),
-  );
-  if (!remaining.length) return [];
-  const total = remaining.reduce((sum, entry) => sum + entry.percentage, 0);
-  if (total <= 0) return [];
-  let assigned = 0;
-  return remaining.map((entry, index) => {
-    const percentage =
-      index === remaining.length - 1
-        ? 100 - assigned
-        : (entry.percentage / total) * 100;
-    assigned += percentage;
-    return { ...entry, percentage };
-  });
 }
 
 export function remainingLazyPercentage(
@@ -178,33 +225,4 @@ export function removeLazyAssignmentLeavingRemainder(
     (assignment) =>
       assignment.person_name.toLowerCase() !== personName.toLowerCase(),
   );
-}
-
-export function createLazySplitAssignments(
-  personName: string,
-  otherNames: string,
-  personPercentage: number,
-): ItemAssignment[] | null {
-  const names = new Map<string, string>();
-  for (const part of otherNames.split(",")) {
-    const person = part.trim().slice(0, 30);
-    const key = person.toLowerCase();
-    if (person && key !== personName.toLowerCase() && !names.has(key)) {
-      names.set(key, person);
-    }
-  }
-  if (!names.size || !Number.isFinite(personPercentage)) return null;
-  const percentage = Math.min(99, Math.max(1, Math.round(personPercentage)));
-  const people = [...names.values()];
-  const eachOtherPercentage = (100 - percentage) / people.length;
-  return [
-    { person_name: personName, percentage },
-    ...people.map((person, index) => ({
-      person_name: person,
-      percentage:
-        index === people.length - 1
-          ? 100 - percentage - eachOtherPercentage * (people.length - 1)
-          : eachOtherPercentage,
-    })),
-  ];
 }

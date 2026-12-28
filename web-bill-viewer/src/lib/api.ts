@@ -57,6 +57,7 @@ export interface Bill {
   items: BillItem[];
   person_shares: PersonShare[];
   paid_by_member_id?: number;
+  paid_by_name?: string;
 }
 
 export interface Tab {
@@ -249,24 +250,6 @@ async function patchPaidStatus(
   }
 }
 
-export async function updateTabBillItemAssignments(
-  tabId: string,
-  billId: number,
-  itemId: number,
-  assignments: ItemAssignment[],
-  token: string,
-  expectedUpdatedAt?: string,
-  memberToken?: string,
-): Promise<void> {
-  await updateItemAssignments(
-    `/api/tabs/${tabId}/bills/${billId}/items/${itemId}/assignments`,
-    assignments,
-    token,
-    expectedUpdatedAt,
-    memberToken,
-  );
-}
-
 export async function updateTabBillItemAssignmentsBatch(
   tabId: string,
   billId: number,
@@ -297,21 +280,6 @@ export async function updateTabBillItemAssignmentsBatch(
   if (!response.ok) throw new Error("Failed to update item assignments");
 }
 
-export async function updateLazyBillItemAssignments(
-  billId: number,
-  itemId: number,
-  assignments: ItemAssignment[],
-  token: string,
-  expectedUpdatedAt?: string,
-): Promise<void> {
-  await updateItemAssignments(
-    `/api/bills/${billId}/items/${itemId}/assignments`,
-    assignments,
-    token,
-    expectedUpdatedAt,
-  );
-}
-
 export async function updateLazyBillItemAssignmentsBatch(
   billId: number,
   updates: {
@@ -337,35 +305,6 @@ export async function updateLazyBillItemAssignmentsBatch(
   }
   if (!response.ok) throw new Error("Failed to update item assignments");
   return response.json() as Promise<Bill>;
-}
-
-async function updateItemAssignments(
-  path: string,
-  assignments: ItemAssignment[],
-  token: string,
-  expectedUpdatedAt: string | undefined,
-  memberToken?: string,
-): Promise<void> {
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
-  if (memberToken) headers["X-Member-Token"] = memberToken;
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify({
-      assignments,
-      expected_updated_at: expectedUpdatedAt,
-    }),
-  });
-
-  if (response.status === 409) {
-    throw new Error("item changed; refresh and try again");
-  }
-  if (!response.ok) {
-    throw new Error("Failed to update item assignments");
-  }
 }
 
 export function computeTabPersonTotals(tab: Tab): TabPersonTotal[] {
@@ -406,4 +345,132 @@ export function computeTabPersonTotals(tab: Tab): TabPersonTotal[] {
         sensitivity: "base",
       }),
     );
+}
+
+export async function getTabDisplayRate(
+  displayCurrency?: string,
+): Promise<{ currency: string; rate: number }> {
+  const code = displayCurrency?.trim().toUpperCase() || "USD";
+  if (code === "USD" || code.length !== 3) {
+    return { currency: "USD", rate: 1 };
+  }
+
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/currency/rate?from=USD&to=${encodeURIComponent(code)}`,
+      { next: { revalidate: 3600 } },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { rate?: number; value?: number };
+      const value = data.rate ?? data.value;
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        return { currency: code, rate: value };
+      }
+    }
+  } catch {
+    // Fall through to keyless Frankfurter fallback.
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.frankfurter.dev/v2/rate/USD/${encodeURIComponent(code)}`,
+      { next: { revalidate: 3600 } },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { rate?: number };
+      if (
+        typeof data.rate === "number" &&
+        Number.isFinite(data.rate) &&
+        data.rate > 0
+      ) {
+        return { currency: code, rate: data.rate };
+      }
+    }
+  } catch {
+    // Safe fallback to USD so we never relabel USD amounts with another symbol.
+  }
+
+  return { currency: "USD", rate: 1 };
+}
+
+export function resolveBillPayerName(
+  bill: Bill,
+  members: TabMember[],
+): string | null {
+  const explicit = bill.paid_by_name?.trim();
+  if (explicit) return explicit;
+  if (bill.paid_by_member_id != null) {
+    const match = members.find((m) => m.id === bill.paid_by_member_id);
+    if (match?.display_name?.trim()) return match.display_name.trim();
+  }
+  return null;
+}
+
+export function computeFallbackTabNetBalances(
+  tab: Tab,
+  members: TabMember[],
+): NetBalance[] {
+  if ((tab.net_balances ?? []).length > 0) {
+    return tab.net_balances;
+  }
+
+  const nets = new Map<string, number>();
+  const displayNames = new Map<string, string>();
+
+  const rememberName = (name: string) => {
+    const key = name.toLowerCase();
+    const existing = displayNames.get(key);
+    if (!existing || (existing === key && name !== key)) {
+      displayNames.set(key, name);
+    }
+    return key;
+  };
+
+  for (const bill of tab.bills) {
+    const payerName = resolveBillPayerName(bill, members);
+    if (!payerName) continue;
+
+    const payerKey = rememberName(payerName);
+    const usdShares = allocateBillUSDShareAmounts(bill);
+    for (const [index, share] of bill.person_shares.entries()) {
+      const cents = Math.round((usdShares[index] ?? 0) * 100);
+      if (cents <= 0) continue;
+      const personKey = rememberName(share.person_name);
+      nets.set(payerKey, (nets.get(payerKey) ?? 0) + cents);
+      nets.set(personKey, (nets.get(personKey) ?? 0) - cents);
+    }
+  }
+
+  const creditors: { name: string; amount: number }[] = [];
+  const debtors: { name: string; amount: number }[] = [];
+  for (const [key, net] of nets.entries()) {
+    if (net >= 1) {
+      creditors.push({ name: displayNames.get(key) ?? key, amount: net });
+    } else if (net <= -1) {
+      debtors.push({ name: displayNames.get(key) ?? key, amount: -net });
+    }
+  }
+
+  creditors.sort((a, b) => b.amount - a.amount);
+  debtors.sort((a, b) => b.amount - a.amount);
+
+  const balances: NetBalance[] = [];
+  let ci = 0;
+  let di = 0;
+  while (ci < creditors.length && di < debtors.length) {
+    const amt = Math.min(creditors[ci].amount, debtors[di].amount);
+    if (amt > 0) {
+      balances.push({
+        from: debtors[di].name,
+        to: creditors[ci].name,
+        amount: amt / 100,
+      });
+    }
+    creditors[ci].amount -= amt;
+    debtors[di].amount -= amt;
+    if (creditors[ci].amount === 0) ci++;
+    if (debtors[di].amount === 0) di++;
+  }
+
+  return balances;
 }

@@ -19,7 +19,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/settings/widgets/hsv_color_wheel_painter.dart';
-import 'package:checks_frontend/screens/settings/utils/animation_utils.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/utils/color_utils.dart';
 
 /// Bottom sheet color picker with an HSV color wheel.
@@ -98,7 +97,7 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
     _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
       CurvedAnimation(
         parent: _entranceController,
-        curve: BouncyEntranceCurve(),
+        curve: Curves.easeOutBack,
       ),
     );
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(

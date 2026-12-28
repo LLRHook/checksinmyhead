@@ -142,6 +142,7 @@ class _LandingScreenState extends State<LandingScreen>
 
     return Scaffold(
       backgroundColor: colorScheme.primary,
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -159,12 +160,19 @@ class _LandingScreenState extends State<LandingScreen>
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: FadeTransition(
-            opacity: _fadeInAnimation,
-            child: Column(
-              children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: FadeTransition(
+                      opacity: _fadeInAnimation,
+                      child: Column(
+                        children: [
                 // Logo — prominent brand moment at top
                 SizedBox(height: size.height * 0.04),
                 Semantics(
@@ -342,8 +350,13 @@ class _LandingScreenState extends State<LandingScreen>
 
                 SizedBox(height: size.height * 0.08),
               ],
-            ),
-          ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -42,6 +42,7 @@ class RecentBillModel {
   final double usdExchangeRate;
   final String? exchangeRateDate;
   final String exchangeRateSource;
+  final String? paidByName;
 
   RecentBillModel({
     required this.id,
@@ -62,7 +63,37 @@ class RecentBillModel {
     this.usdExchangeRate = 1,
     this.exchangeRateDate,
     this.exchangeRateSource = 'native-usd',
+    this.paidByName,
   });
+
+  RecentBillModel copyWith({
+    String? billName,
+    List<String>? participantNames,
+    String? paidByName,
+    String? shareUrl,
+  }) {
+    return RecentBillModel(
+      id: id,
+      billName: billName ?? this.billName,
+      participantNames: participantNames ?? this.participantNames,
+      participantCount: participantCount,
+      total: total,
+      date: date,
+      subtotal: subtotal,
+      tax: tax,
+      tipAmount: tipAmount,
+      tipPercentage: tipPercentage,
+      items: items,
+      color: color,
+      itemAssignments: itemAssignments,
+      shareUrl: shareUrl ?? this.shareUrl,
+      currencyCode: currencyCode,
+      usdExchangeRate: usdExchangeRate,
+      exchangeRateDate: exchangeRateDate,
+      exchangeRateSource: exchangeRateSource,
+      paidByName: paidByName ?? this.paidByName,
+    );
+  }
 
   factory RecentBillModel.fromData(RecentBill data) {
     List<String> names = [];
@@ -81,7 +112,8 @@ class RecentBillModel {
         itemsList = decodedItems.cast<Map<String, dynamic>>();
 
         assignmentsMap = {};
-        for (var item in itemsList) {
+        for (var index = 0; index < itemsList.length; index++) {
+          final item = itemsList[index];
           final itemName = item['name'] as String? ?? 'Unknown Item';
           final assignments = item['assignments'] as Map<String, dynamic>?;
 
@@ -94,7 +126,11 @@ class RecentBillModel {
             });
 
             if (personAssignments.isNotEmpty) {
-              assignmentsMap[itemName] = personAssignments;
+              final mapKey =
+                  assignmentsMap.containsKey(itemName)
+                      ? '$itemName (${index + 1})'
+                      : itemName;
+              assignmentsMap[mapKey] = personAssignments;
             }
           }
         }
@@ -343,11 +379,15 @@ class RecentBillModel {
           (sum, entry) => sum + entry.value,
         );
 
-        if (calculatedTotal > 0) {
+        final denominator =
+            (subtotal > 0 && calculatedTotal < subtotal - 0.01)
+                ? subtotal
+                : calculatedTotal;
+        if (denominator > 0) {
           // Distribute tax & tip proportionally to what each person is paying for items
           shares.forEach((person, amount) {
             // Calculate proportion of item costs
-            final proportion = amount / calculatedTotal;
+            final proportion = amount / denominator;
 
             // Apply that proportion to tax and tip
             final taxTipPortion = proportion * totalTaxAndTip;

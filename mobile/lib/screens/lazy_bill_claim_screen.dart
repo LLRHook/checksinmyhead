@@ -3,6 +3,7 @@ import 'package:checks_frontend/services/api_service.dart';
 import 'package:checks_frontend/screens/lazy_bill_claim_state.dart';
 import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,27 +12,32 @@ class LazyBillClaimScreen extends StatefulWidget {
     super.key,
     required this.billId,
     required this.token,
+    this.apiService,
   });
 
   final String billId;
   final String token;
+  final ApiService? apiService;
 
   @override
   State<LazyBillClaimScreen> createState() => _LazyBillClaimScreenState();
 }
 
 class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
-  final ApiService _api = ApiService();
+  late final ApiService _api = widget.apiService ?? ApiService();
   Map<String, dynamic>? _bill;
   String _name = '';
   bool _loading = true;
   bool _saving = false;
   bool _paying = false;
+  int? _togglingShareId;
   String? _error;
   bool _showPayment = false;
   Map<int, List<Map<String, dynamic>>>? _draftAssignments;
 
   String get _nameKey => 'lazy_bill_name_${widget.billId}';
+
+  bool get _isLazyMode => _bill?['lazy_mode'] == true;
 
   @override
   void initState() {
@@ -44,9 +50,6 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
       final prefs = await SharedPreferences.getInstance();
       final bill = await _api.getSharedBill(widget.billId, widget.token);
       final profileName = await PreferencesService().getDisplayName();
-      if (bill['lazy_mode'] != true) {
-        throw ApiException('This link is not a lazy bill');
-      }
       if (!mounted) return;
       setState(() {
         _bill = bill;
@@ -357,30 +360,338 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     }
   }
 
-  Future<void> _payWithVenmo(double amount) async {
-    final methods = (_bill?['payment_methods'] as List<dynamic>?) ?? const [];
-    Map<String, dynamic>? venmo;
-    for (final method in methods.whereType<Map<String, dynamic>>()) {
+  List<Map<String, dynamic>> get _paymentMethods =>
+      ((_bill?['payment_methods'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+  Map<String, dynamic>? get _venmoMethod {
+    for (final method in _paymentMethods) {
       if ((method['name'] as String? ?? '').toLowerCase().contains('venmo')) {
-        venmo = method;
-        break;
+        return method;
       }
     }
+    return null;
+  }
+
+  String _formatMoney(double amount) =>
+      CurrencyFormatter.formatCurrency(amount, currencyCode: _currency);
+
+  void _copyPaymentHandle(String label, String identifier) {
+    Clipboard.setData(ClipboardData(text: identifier));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Copied $label: $identifier'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _toggleSharePaid(Map<String, dynamic> share) async {
+    final shareId = share['id'] as int?;
+    if (shareId == null || _togglingShareId != null) return;
+    final nextPaid = share['paid'] != true;
+    setState(() {
+      _togglingShareId = shareId;
+      _error = null;
+    });
+    try {
+      await _api.updateSharedBillPaid(
+        billId: widget.billId,
+        shareId: shareId,
+        token: widget.token,
+        paid: nextPaid,
+      );
+      if (!mounted || _bill == null) return;
+      final updatedShares =
+          _shares
+              .map(
+                (candidate) =>
+                    candidate['id'] == shareId
+                        ? {...candidate, 'paid': nextPaid}
+                        : candidate,
+              )
+              .toList();
+      setState(() {
+        _bill = {..._bill!, 'person_shares': updatedShares};
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not update payment status. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _togglingShareId = null);
+    }
+  }
+
+  Future<void> _payWithVenmo(double amount) async {
+    final venmo = _venmoMethod;
     if (venmo == null) return;
-    final uri = Uri(
+    final handle = (venmo['identifier'] as String? ?? '').trim();
+    if (handle.isEmpty) return;
+
+    double usdAmount = amount;
+    var note = _bill?['name'] as String? ?? 'Billington bill';
+    if (_currency != 'USD') {
+      final usdRate = (_bill?['usd_exchange_rate'] as num?)?.toDouble();
+      if (usdRate == null || usdRate <= 0) {
+        _copyPaymentHandle('Venmo', handle);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Venmo only accepts USD. Copied $handle so you can convert ${_formatMoney(amount)}.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+      usdAmount = ((amount * usdRate) * 100).round() / 100;
+      note = '$note (${_formatMoney(amount)})';
+    }
+
+    final queryParameters = {
+      'txn': 'pay',
+      'recipients': handle.replaceFirst('@', ''),
+      'amount': usdAmount.toStringAsFixed(2),
+      'note': note,
+    };
+    final appUri = Uri(
       scheme: 'venmo',
       host: 'paycharge',
-      queryParameters: {
-        'txn': 'pay',
-        'recipients': (venmo['identifier'] as String? ?? '').replaceFirst(
-          '@',
-          '',
-        ),
-        'amount': amount.toStringAsFixed(2),
-        'note': _bill?['name'] as String? ?? 'Billington bill',
-      },
+      queryParameters: queryParameters,
     );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final webUri = Uri.https('account.venmo.com', '/pay', {
+      'recipients': handle.replaceFirst('@', ''),
+      'amount': usdAmount.toStringAsFixed(2),
+      'note': note,
+    });
+
+    try {
+      if (await canLaunchUrl(appUri)) {
+        final launched = await launchUrl(
+          appUri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (launched) return;
+      }
+    } catch (_) {
+      // Fall through to web checkout link.
+    }
+
+    try {
+      final launchedWeb = await launchUrl(
+        webUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (launchedWeb) return;
+    } catch (_) {
+      // Fall through to clipboard fallback.
+    }
+
+    if (mounted) {
+      _copyPaymentHandle('Venmo', handle);
+    }
+  }
+
+  Widget _buildPaymentMethodsCard(ThemeData theme) {
+    final methods =
+        _paymentMethods
+            .where(
+              (method) =>
+                  ((method['identifier'] as String?) ?? '').trim().isNotEmpty,
+            )
+            .toList();
+    if (methods.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Text(
+          'How to pay',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final method in methods)
+                ListTile(
+                  title: Text(method['name'] as String? ?? 'Payment'),
+                  subtitle: Text((method['identifier'] as String).trim()),
+                  trailing: IconButton(
+                    tooltip: 'Copy ${method['name'] ?? 'payment'} handle',
+                    icon: const Icon(Icons.content_copy_outlined),
+                    onPressed:
+                        () => _copyPaymentHandle(
+                          method['name'] as String? ?? 'Payment',
+                          (method['identifier'] as String).trim(),
+                        ),
+                  ),
+                  onTap:
+                      () => _copyPaymentHandle(
+                        method['name'] as String? ?? 'Payment',
+                        (method['identifier'] as String).trim(),
+                      ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSharedBillBody(ThemeData theme, Map<String, dynamic> bill) {
+    final billTotal = (bill['total'] as num?)?.toDouble() ?? 0;
+    final subtotal = (bill['subtotal'] as num?)?.toDouble() ?? 0;
+    final tax = (bill['tax'] as num?)?.toDouble() ?? 0;
+    final tip = (bill['tip_amount'] as num?)?.toDouble() ?? 0;
+    final hasVenmo = _venmoMethod != null;
+    final paidCount = _shares.where((share) => share['paid'] == true).length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: [
+        Text(
+          'Total',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _formatMoney(billTotal),
+          style: theme.textTheme.displaySmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (_shares.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            '$paidCount of ${_shares.length} paid',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: const Text('Subtotal'),
+                trailing: Text(_formatMoney(subtotal)),
+              ),
+              ListTile(
+                title: const Text('Tax'),
+                trailing: Text(_formatMoney(tax)),
+              ),
+              ListTile(
+                title: const Text('Tip'),
+                trailing: Text(_formatMoney(tip)),
+              ),
+            ],
+          ),
+        ),
+        if (_shares.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(
+            'Shares',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final share in _shares)
+                  Builder(
+                    builder: (context) {
+                      final shareId = share['id'] as int?;
+                      final personName =
+                          share['person_name'] as String? ?? 'Friend';
+                      final shareTotal =
+                          (share['total'] as num?)?.toDouble() ?? 0;
+                      final isPaid = share['paid'] == true;
+                      final isUpdating =
+                          shareId != null && _togglingShareId == shareId;
+                      final claimedItems = _items
+                          .where(
+                            (item) => _originalAssignments(item).any(
+                              (assignment) =>
+                                  (assignment['person_name'] as String? ?? '')
+                                      .toLowerCase() ==
+                                  personName.toLowerCase(),
+                            ),
+                          )
+                          .map((item) => item['name'] as String? ?? 'Item')
+                          .toList();
+                      return ListTile(
+                        title: Text(personName),
+                        subtitle: Text(
+                          claimedItems.isEmpty
+                              ? _formatMoney(shareTotal)
+                              : '${_formatMoney(shareTotal)} · ${claimedItems.join(', ')}',
+                        ),
+                        trailing: Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (hasVenmo && !isPaid && shareTotal > 0)
+                              IconButton(
+                                tooltip: 'Pay $personName\'s share with Venmo',
+                                icon: const Icon(Icons.open_in_new),
+                                onPressed: () => _payWithVenmo(shareTotal),
+                              ),
+                            isPaid
+                                ? ActionChip(
+                                  avatar: const Icon(
+                                    Icons.check_circle,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Paid'),
+                                  onPressed:
+                                      isUpdating
+                                          ? null
+                                          : () => _toggleSharePaid(share),
+                                )
+                                : OutlinedButton(
+                                  onPressed:
+                                      isUpdating
+                                          ? null
+                                          : () => _toggleSharePaid(share),
+                                  child: Text(
+                                    isUpdating ? 'Saving…' : 'Mark paid',
+                                  ),
+                                ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _error!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        _buildPaymentMethodsCard(theme),
+      ],
+    );
   }
 
   @override
@@ -401,15 +712,18 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
       );
     }
     final bill = _bill!;
+    if (!_isLazyMode) {
+      return Scaffold(
+        appBar: AppBar(title: Text(bill['name'] as String? ?? 'Shared bill')),
+        body: _buildSharedBillBody(theme, bill),
+      );
+    }
+
     final total = (_myShare?['total'] as num?)?.toDouble() ?? 0;
     final isPaid = _myShare?['paid'] == true;
-    final venmoExists = ((_bill?['payment_methods'] as List<dynamic>?) ??
-            const [])
-        .whereType<Map<String, dynamic>>()
-        .any(
-          (method) =>
-              (method['name'] as String? ?? '').toLowerCase().contains('venmo'),
-        );
+    final venmoExists = _venmoMethod != null;
+    final showReviewButton =
+        (_selectionChanged || (_myShare != null && total > 0)) && !isPaid;
 
     return Scaffold(
       appBar: AppBar(
@@ -426,14 +740,31 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              isPaid
-                  ? 'Your share is marked paid. Your items are locked.'
-                  : _name.isEmpty
-                  ? 'Tap an item to get started.'
-                  : 'Picking as $_name',
-              style: theme.textTheme.bodyMedium,
-            ),
+            if (isPaid)
+              Text(
+                'Your share is marked paid. Your items are locked.',
+                style: theme.textTheme.bodyMedium,
+              )
+            else if (_name.isEmpty)
+              Text(
+                'Tap an item to get started.',
+                style: theme.textTheme.bodyMedium,
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Picking as $_name',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _saving ? null : _chooseName,
+                    child: const Text('Change'),
+                  ),
+                ],
+              ),
             const SizedBox(height: 18),
             Card(
               clipBehavior: Clip.antiAlias,
@@ -517,18 +848,24 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
-            if (_selectionChanged && !isPaid) ...[
+            if (showReviewButton) ...[
               const SizedBox(height: 18),
               FilledButton(
                 onPressed: _saving ? null : _reviewSelection,
-                child: Text(_saving ? 'Saving selection…' : 'Review total'),
+                child: Text(
+                  _saving
+                      ? 'Saving selection…'
+                      : _selectionChanged
+                      ? 'Save & view total'
+                      : 'View total & pay (${_formatMoney(total)})',
+                ),
               ),
             ],
           ] else ...[
             Text('Your total', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
-              CurrencyFormatter.formatCurrency(total, currencyCode: _currency),
+              _formatMoney(total),
               style: theme.textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -540,40 +877,40 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
                   ListTile(
                     title: const Text('Your items'),
                     trailing: Text(
-                      CurrencyFormatter.formatCurrency(
+                      _formatMoney(
                         (_myShare?['subtotal'] as num?)?.toDouble() ?? 0,
-                        currencyCode: _currency,
                       ),
                     ),
                   ),
                   ListTile(
                     title: const Text('Tax'),
                     trailing: Text(
-                      CurrencyFormatter.formatCurrency(
+                      _formatMoney(
                         (_myShare?['tax_share'] as num?)?.toDouble() ?? 0,
-                        currencyCode: _currency,
                       ),
                     ),
                   ),
                   ListTile(
                     title: const Text('Tip'),
                     trailing: Text(
-                      CurrencyFormatter.formatCurrency(
+                      _formatMoney(
                         (_myShare?['tip_share'] as num?)?.toDouble() ?? 0,
-                        currencyCode: _currency,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            if (venmoExists)
+            if (venmoExists) ...[
+              const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => _payWithVenmo(total),
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Pay with Venmo'),
               ),
-            const SizedBox(height: 8),
+            ],
+            _buildPaymentMethodsCard(theme),
+            const SizedBox(height: 12),
             FilledButton(
               onPressed: _paying ? null : _markPaid,
               child: Text(_paying ? 'Saving…' : 'Mark as paid'),

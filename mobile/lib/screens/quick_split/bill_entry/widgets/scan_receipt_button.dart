@@ -47,13 +47,32 @@ class _ScanReceiptButtonState extends State<ScanReceiptButton> {
 
     if (source == null || !mounted) return;
 
-    final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(
-      source: source,
-      maxWidth: 1500,
-      imageQuality: 75,
-      preferredCameraDevice: CameraDevice.rear,
-    );
+    final XFile? pickedFile;
+    try {
+      final picker = ImagePicker();
+      pickedFile = await picker.pickImage(
+        source: source,
+        maxWidth: 1500,
+        imageQuality: 75,
+        preferredCameraDevice: CameraDevice.rear,
+      );
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'camera_access_denied') {
+        _showError(
+          'Camera access is turned off. Enable it in iOS Settings or choose from library.',
+        );
+      } else if (e.code == 'photo_access_denied') {
+        _showError(
+          'Photo library access is turned off. Enable it in iOS Settings.',
+        );
+      } else {
+        _showError(
+          'Camera is unavailable on this device. Try choosing a photo from library.',
+        );
+      }
+      return;
+    }
 
     if (pickedFile == null || !mounted) return;
 

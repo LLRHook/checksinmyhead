@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FaTriangleExclamation } from "react-icons/fa6";
-import BillAppHandoff from "@/components/BillAppHandoff";
+import AppHandoff from "@/components/AppHandoff";
 import BillBreakdown from "@/components/BillBreakdown";
 import BillHeader from "@/components/BillHeader";
 import DesktopLayout from "@/components/DesktopLayout";
@@ -265,7 +265,7 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
               totalLabel="Remaining"
             />
             <PaymentDetails paymentMethods={bill.payment_methods} />
-            <BillAppHandoff billId={bill.id} token={token} />
+            <AppHandoff kind="bill" id={bill.id} token={token} />
           </>
         }
       >
@@ -283,6 +283,24 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     );
   }
 
+  const handlePaidChange = (shareId: number, paid: boolean) => {
+    setState((current) =>
+      current.status === "success"
+        ? {
+            status: "success",
+            bill: {
+              ...current.bill,
+              person_shares: current.bill.person_shares.map((share) =>
+                share.id === shareId ? { ...share, paid } : share,
+              ),
+            },
+          }
+        : current,
+    );
+  };
+
+  const paidCount = bill.person_shares.filter((s) => s.paid).length;
+
   const sidebar = (
     <>
       <BillHeader
@@ -290,6 +308,11 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
         total={bill.display_total ?? bill.total}
         currency={bill.display_currency ?? bill.currency_code ?? "USD"}
       />
+      {bill.paid_by_name && (
+        <p className="mb-4 px-1 text-center text-xs font-medium text-[var(--text-secondary)]">
+          Paid by {bill.paid_by_name}
+        </p>
+      )}
       <PaymentDetails paymentMethods={bill.payment_methods} />
     </>
   );
@@ -298,9 +321,16 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     <DesktopLayout sidebar={sidebar}>
       <div className="mb-6">
         <div className="mb-3 px-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-            Individual Shares
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Individual Shares
+            </h2>
+            {bill.person_shares.length > 0 && (
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                {paidCount}/{bill.person_shares.length} paid
+              </span>
+            )}
+          </div>
           <p className="text-xs text-[var(--text-secondary)] opacity-60 mt-0.5">
             Tap an avatar to mark as paid
           </p>
@@ -320,8 +350,8 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
                 hasVenmo={hasVenmo}
                 billId={bill.id}
                 token={token}
-                readOnly
                 currency={bill.display_currency ?? bill.currency_code ?? "USD"}
+                onPaidChange={handlePaidChange}
               />
             ))}
         </div>

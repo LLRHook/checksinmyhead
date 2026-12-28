@@ -26,7 +26,6 @@ import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/screens/tabs/tab_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:logger/logger.dart';
 
 /// BottomBar - Fixed navigation bar at bottom of bill screens
 ///
@@ -195,11 +194,17 @@ class DoneButtonHandler {
       final selectedMethods = await _prefsService.getSelectedPaymentMethods();
       final identifiers = await _prefsService.getAllPaymentIdentifiers();
 
-      // Convert to the format expected by the API
+      // Convert to the format expected by the API (only keep configured handles)
       final paymentMethods =
-          selectedMethods.map((method) {
-            return {'name': method, 'identifier': identifiers[method] ?? ''};
-          }).toList();
+          selectedMethods
+              .map(
+                (method) => {
+                  'name': method,
+                  'identifier': (identifiers[method] ?? '').trim(),
+                },
+              )
+              .where((entry) => entry['identifier']!.isNotEmpty)
+              .toList();
 
       // Create updated data with bill name and payment methods
       final updatedData = BillSummaryData(
@@ -216,68 +221,46 @@ class DoneButtonHandler {
         billName: billName,
         paymentMethods: paymentMethods,
         currencyCode: data.currencyCode,
+        paidByName: data.paidByName,
       );
 
-      // Save locally first (always works even if backend fails)
-      await _billsManager.saveBill(
-        participants: updatedData.participants,
-        personShares: updatedData.personShares,
-        items: updatedData.items,
-        subtotal: updatedData.subtotal,
-        tax: updatedData.tax,
-        tipAmount: updatedData.tipAmount,
-        total: updatedData.total,
-        tipPercentage: updatedData.tipPercentage,
-        billName: updatedData.billName,
-      );
-
-      // Try to upload to backend
+      // Try to upload to backend first so we only save locally once with the
+      // authoritative share URL and frozen exchange rate.
       String? shareUrl;
-      var logger = Logger();
       try {
-        // Use payment methods from settings, or provide defaults
-        final apiPaymentMethods =
-            paymentMethods.isNotEmpty
-                ? paymentMethods
-                : [
-                  {'name': 'Venmo', 'identifier': '@username'},
-                ];
+        final paidPersonNames =
+            lazyMode
+                ? updatedData.participants
+                    .map((p) => p.name.trim().toLowerCase())
+                    .toSet()
+                : const <String>{};
 
         final response = await _apiService.uploadBill(
           billName: billName,
-          participants: lazyMode ? const [] : updatedData.participants,
-          personShares: lazyMode ? const {} : updatedData.personShares,
+          participants: updatedData.participants,
+          personShares: updatedData.personShares,
           items: updatedData.items,
           subtotal: updatedData.subtotal,
           tax: updatedData.tax,
           tipAmount: updatedData.tipAmount,
           tipPercentage: updatedData.tipPercentage,
           total: updatedData.total,
-          paymentMethods: apiPaymentMethods,
+          paymentMethods: paymentMethods,
           currencyCode: updatedData.currencyCode,
           displayCurrency: lazyMode ? null : tab?.displayCurrency,
           lazyMode: lazyMode,
+          paidPersonNames: paidPersonNames,
+          paidByName: updatedData.paidByName,
         );
 
-        if (lazyMode) {
-          shareUrl = response.shareUrl;
-          logger.d('Lazy bill uploaded successfully: $shareUrl');
-        } else {
-          shareUrl = response.shareUrl;
-          logger.d('Bill uploaded successfully: $shareUrl');
+        shareUrl = response.shareUrl;
+        debugPrint(
+          lazyMode
+              ? 'Lazy bill uploaded successfully: $shareUrl'
+              : 'Bill uploaded successfully: $shareUrl',
+        );
 
-          // Persist the share URL to the most recently saved bill
-          final mostRecent = await DatabaseProvider.db.getMostRecentBill();
-          if (mostRecent != null) {
-            await _billsManager.updateBillShareUrl(mostRecent.id, shareUrl);
-            if (tab?.id != null) {
-              await TabManager().addBillsToTab(tab!.id!, [mostRecent.id]);
-            }
-          }
-        }
-
-        // Persist the backend's authoritative frozen rate, never the preview
-        // quote alone. This makes saved totals stable if rates change later.
+        // Persist once with the backend's authoritative frozen rate and share URL.
         await _billsManager.saveBill(
           participants: updatedData.participants,
           personShares: updatedData.personShares,
@@ -293,17 +276,27 @@ class DoneButtonHandler {
           usdExchangeRate: response.exchangeRateQuote.usdRate,
           exchangeRateDate: response.exchangeRateQuote.rateDate,
           exchangeRateSource: response.exchangeRateQuote.source,
+          paidByName: updatedData.paidByName,
         );
+
+        if (!lazyMode && tab?.id != null) {
+          final mostRecent = await DatabaseProvider.db.getMostRecentBill();
+          if (mostRecent != null) {
+            await TabManager().addBillsToTab(tab!.id!, [mostRecent.id]);
+          }
+        }
       } on ApiException catch (e) {
-        logger.d('Failed to upload to backend: $e');
-        if (updatedData.currencyCode != 'USD') {
+        debugPrint('Failed to upload to backend: $e');
+        if (lazyMode || updatedData.currencyCode != 'USD') {
           if (navigator.mounted) navigator.pop();
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Could not verify the daily ${updatedData.currencyCode} rate. '
-                  'Nothing was saved; retry or use USD.',
+                  updatedData.currencyCode != 'USD'
+                      ? 'Could not verify the daily ${updatedData.currencyCode} rate. '
+                          'Nothing was saved; retry or use USD.'
+                      : 'Could not create your shared bill link. Please retry.',
                 ),
               ),
             );
@@ -312,15 +305,17 @@ class DoneButtonHandler {
         }
         await _saveUSDLocally(updatedData);
       } catch (e) {
-        logger.d('Failed to upload to backend: $e');
-        if (updatedData.currencyCode != 'USD') {
+        debugPrint('Failed to upload to backend: $e');
+        if (lazyMode || updatedData.currencyCode != 'USD') {
           if (navigator.mounted) navigator.pop();
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
+              SnackBar(
                 content: Text(
-                  'Could not save this converted bill. Nothing was saved; '
-                  'please retry.',
+                  updatedData.currencyCode != 'USD'
+                      ? 'Could not save this converted bill. Nothing was saved; '
+                          'please retry.'
+                      : 'Could not create your shared bill link. Please retry.',
                 ),
               ),
             );
@@ -340,6 +335,23 @@ class DoneButtonHandler {
       }
 
       HapticFeedback.mediumImpact();
+
+      if (tab != null) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Added "$billName" to ${tab.name}'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        if (navigator.mounted) {
+          navigator.popUntil(
+            (route) => route.settings.name == '/tab-detail' || route.isFirst,
+          );
+        }
+        return;
+      }
 
       // Show EnhancedShareSheet instead of snackbar
       if (context.mounted) {
@@ -370,6 +382,7 @@ class DoneButtonHandler {
       total: data.total,
       tipPercentage: data.tipPercentage,
       billName: data.billName,
+      paidByName: data.paidByName,
     );
   }
 }

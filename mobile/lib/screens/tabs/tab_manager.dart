@@ -114,6 +114,10 @@ class TabManager extends ChangeNotifier {
               billToken: backendBill.token,
               memberToken: tabData.memberToken,
             );
+            await PreferencesService().removeDetachedRemoteBillId(
+              tabId,
+              backendBill.id,
+            );
             attachedIds.add(localBillId);
           } on ApiException {
             syncSucceeded = false;
@@ -199,6 +203,24 @@ class TabManager extends ChangeNotifier {
       final tabData = await DatabaseProvider.db.getTabById(tabId);
       if (tabData == null) return;
 
+      final billData = await DatabaseProvider.db.getBillById(billId);
+      final remoteBillId = _parseRemoteBillId(billData?.shareUrl);
+      if (remoteBillId != null) {
+        await PreferencesService().addDetachedRemoteBillId(tabId, remoteBillId);
+        if (tabData.backendId != null && tabData.accessToken != null) {
+          try {
+            await ApiService().removeBillFromTab(
+              tabData.backendId!,
+              remoteBillId,
+              tabData.accessToken!,
+              memberToken: tabData.memberToken,
+            );
+          } on ApiException {
+            // Keep local detach marker so offline removal doesn't resurrect immediately.
+          }
+        }
+      }
+
       final existingIds = AppTab.parseBillIds(tabData.billIds);
       existingIds.remove(billId);
 
@@ -211,6 +233,21 @@ class TabManager extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error removing bill from tab');
     }
+  }
+
+  int? _parseRemoteBillId(String? shareUrl) {
+    if (shareUrl == null || shareUrl.isEmpty) return null;
+    final parsed = _parseBillShareUrl(shareUrl);
+    if (parsed != null) return parsed.id;
+    final uri = Uri.tryParse(shareUrl);
+    if (uri != null &&
+        uri.scheme == 'billington' &&
+        uri.host == 'tab' &&
+        uri.pathSegments.length >= 3 &&
+        uri.pathSegments[1] == 'bill') {
+      return int.tryParse(uri.pathSegments[2]);
+    }
+    return null;
   }
 
   Future<AppTab?> getTabById(int id) async {

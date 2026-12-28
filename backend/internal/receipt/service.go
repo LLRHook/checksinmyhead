@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -58,19 +59,31 @@ func (e *ParseError) Error() string {
 
 // Service handles receipt parsing via the Anthropic Messages API.
 type Service struct {
-	apiKey     string
-	httpClient *http.Client
+	apiKey        string
+	model         string
+	fallbackModel string
+	httpClient    *http.Client
 }
 
 // NewService creates a new receipt parsing service.
-// Reads ANTHROPIC_API_KEY from environment.
+// Reads ANTHROPIC_API_KEY, and optional RECEIPT_MODEL / RECEIPT_FALLBACK_MODEL from environment.
 func NewService() (*Service, error) {
 	apiKey := os.Getenv("ANTHROPIC_API_KEY")
 	if apiKey == "" {
 		return nil, fmt.Errorf("ANTHROPIC_API_KEY environment variable is required")
 	}
+	model := strings.TrimSpace(os.Getenv("RECEIPT_MODEL"))
+	if model == "" {
+		model = defaultAnthropicModel
+	}
+	fallbackModel := strings.TrimSpace(os.Getenv("RECEIPT_FALLBACK_MODEL"))
+	if fallbackModel == "" {
+		fallbackModel = defaultFallbackAnthropicModel
+	}
 	return &Service{
-		apiKey: apiKey,
+		apiKey:        apiKey,
+		model:         model,
+		fallbackModel: fallbackModel,
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
@@ -98,7 +111,8 @@ Return only the schema-constrained receipt object. Do not include analysis or ex
 
 const anthropicEndpoint = "https://api.anthropic.com/v1/messages"
 
-const anthropicModel = "claude-sonnet-5-5"
+const defaultAnthropicModel = "claude-haiku-4-5"
+const defaultFallbackAnthropicModel = "claude-sonnet-5-5"
 const anthropicVersion = "2023-06-01"
 
 var receiptOutputSchema = map[string]any{
@@ -180,11 +194,53 @@ type messagesResponse struct {
 }
 
 // Parse sends a receipt image to Anthropic and returns structured receipt data.
+// Uses the cheaper primary model first and retries once with fallbackModel when
+// the primary call returns empty receipt data or a transient/parse error.
 func (s *Service) Parse(imageData []byte, mimeType string) (*ParsedReceipt, error) {
+	primaryModel := s.model
+	if primaryModel == "" {
+		primaryModel = defaultAnthropicModel
+	}
+
+	result, err := s.parseWithModel(imageData, mimeType, primaryModel)
+	if s.fallbackModel == "" || s.fallbackModel == primaryModel {
+		return result, err
+	}
+
+	shouldFallback := false
+	if err != nil {
+		var parseErr *ParseError
+		if errors.As(err, &parseErr) {
+			switch parseErr.Code {
+			case ErrAuthFailed, ErrRateLimited, ErrImageTooLarge:
+				return nil, err
+			}
+		}
+		shouldFallback = true
+	} else if len(result.Items) == 0 && result.Subtotal == nil && result.Total == nil {
+		shouldFallback = true
+	}
+
+	if !shouldFallback {
+		return result, nil
+	}
+
+	log.Printf("[receipt] retrying with fallback model %s after primary %s", s.fallbackModel, primaryModel)
+	fallbackResult, fallbackErr := s.parseWithModel(imageData, mimeType, s.fallbackModel)
+	if fallbackErr != nil {
+		if err != nil {
+			return nil, fallbackErr
+		}
+		return result, nil
+	}
+	return fallbackResult, nil
+}
+
+func (s *Service) parseWithModel(imageData []byte, mimeType string, model string) (*ParsedReceipt, error) {
 	b64Image := base64.StdEncoding.EncodeToString(imageData)
 
 	reqBody := messagesRequest{
-		Model:     anthropicModel,
+		Model:     model,
 		MaxTokens: 4096,
 		OutputConfig: outputConfig{
 			Format: outputFormat{Type: "json_schema", Schema: receiptOutputSchema},

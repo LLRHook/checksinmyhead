@@ -38,6 +38,11 @@ void main() {
 
     final checkboxes = tester.widgetList<Checkbox>(find.byType(Checkbox));
     expect(checkboxes.map((checkbox) => checkbox.value), [true, false, false]);
+    expect(find.text('Create Link'), findsOneWidget);
+    expect(find.textContaining('Your share (marked paid):'), findsOneWidget);
+    expect(find.textContaining('\$6.00'), findsWidgets);
+    expect(find.textContaining('\$12.00'), findsOneWidget);
+    expect(find.text('Beer'), findsNWidgets(6));
 
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

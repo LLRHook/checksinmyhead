@@ -146,7 +146,7 @@ class ContinueButton extends StatelessWidget {
             // No items added yet
             else ...[
               Text(
-                'Add Items & Continue',
+                billData.subtotal > 0 ? 'Split Evenly & Continue' : 'Continue',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,

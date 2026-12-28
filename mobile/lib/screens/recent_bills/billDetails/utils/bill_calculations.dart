@@ -119,12 +119,16 @@ class BillCalculations {
         results[name] = equalShare;
       }
     } else {
+      final denominator =
+          (bill.subtotal > 0 && assignedItemsTotal < bill.subtotal - 0.01)
+              ? bill.subtotal
+              : assignedItemsTotal;
       // Calculate each person's proportion of the total based on their item assignments
       for (final entry in personItemTotals.entries) {
         // Calculate proportion (or default to equal share if items total is somehow 0)
         final proportion =
-            assignedItemsTotal > 0
-                ? entry.value / assignedItemsTotal
+            denominator > 0
+                ? entry.value / denominator
                 : 1.0 / bill.participantNames.length;
 
         // Assign tax and tip proportionally based on their item amounts

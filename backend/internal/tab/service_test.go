@@ -19,6 +19,7 @@ type mockTabRepository struct {
 	getByIdErr           error
 	updateErr            error
 	addBillErr           error
+	removeBillErr        error
 	finalizeErr          error
 	getSettlementsErr    error
 	createSettlementsErr error
@@ -35,6 +36,8 @@ type mockTabRepository struct {
 	addBillBillToken      string
 	addBillMemberID       *uint
 	addBillPaidByMemberID *uint
+	removedBillTabID      uint
+	removedBillID         uint
 	finalizedID           uint
 	createdSettlements    []models.TabSettlement
 	updatedAssignments    []models.ItemAssignment
@@ -82,6 +85,12 @@ func (m *mockTabRepository) AddBill(tabID uint, billID uint, billToken string, m
 	m.addBillMemberID = memberID
 	m.addBillPaidByMemberID = memberID
 	return m.addBillErr
+}
+
+func (m *mockTabRepository) RemoveBill(tabID uint, billID uint) error {
+	m.removedBillTabID = tabID
+	m.removedBillID = billID
+	return m.removeBillErr
 }
 
 func (m *mockTabRepository) UpdateBillItemAssignments(tabID uint, billID uint, itemID uint, assignments []models.ItemAssignment, _ *time.Time) error {
@@ -819,6 +828,48 @@ func TestComputeNetBalances_DoesNotScalePartialAssignmentsToFullBill(t *testing.
 	balances := ComputeNetBalances(tab)
 	if len(balances) != 1 || balances[0].From != "Bob" || balances[0].To != "Alice" || balances[0].Amount != 10 {
 		t.Fatalf("expected only the assigned USD 10 to be owed, got %#v", balances)
+	}
+}
+
+func TestComputeNetBalances_MultiPayerWithPaidByNameAndNonAppFriends(t *testing.T) {
+	tab := &models.Tab{
+		ID: 1,
+		Members: []models.TabMember{
+			{ID: 1, TabID: 1, DisplayName: "Alice"},
+		},
+		Bills: []models.Bill{
+			{
+				ID:             1,
+				Total:          120,
+				PaidByMemberID: ptrUint(1),
+				PersonShares: []models.PersonShare{
+					{PersonName: "Alice", Total: 40},
+					{PersonName: "Bob", Total: 40},
+					{PersonName: "Carlos", Total: 40},
+				},
+			},
+			{
+				ID:         2,
+				Total:      60,
+				PaidByName: "Carlos",
+				PersonShares: []models.PersonShare{
+					{PersonName: "Alice", Total: 20},
+					{PersonName: "Bob", Total: 20},
+					{PersonName: "Carlos", Total: 20},
+				},
+			},
+		},
+	}
+
+	// Alice net: +120 - 40 - 20 = +60
+	// Carlos net: +60 - 40 - 20 = 0
+	// Bob net: -40 - 20 = -60
+	balances := ComputeNetBalances(tab)
+	if len(balances) != 1 {
+		t.Fatalf("expected 1 simplified balance, got %d: %+v", len(balances), balances)
+	}
+	if balances[0].From != "Bob" || balances[0].To != "Alice" || balances[0].Amount != 60 {
+		t.Fatalf("unexpected simplified balance: %+v", balances[0])
 	}
 }
 

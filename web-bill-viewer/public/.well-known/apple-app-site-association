@@ -4,7 +4,8 @@
       {
         "appIDs": ["D9QD5DUKNC.com.checksinmyhead-vng.app"],
         "components": [
-          { "/": "/t/*", "comment": "Billington tab invites" }
+          { "/": "/t/*", "comment": "Billington tab invites" },
+          { "/": "/b/*", "comment": "Billington shared bills" }
         ]
       }
     ]

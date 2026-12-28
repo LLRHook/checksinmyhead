@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { FaCircleCheck, FaReceipt } from "react-icons/fa6";
+import BrandLogo from "@/components/BrandLogo";
 import { formatMoney } from "@/lib/currency";
 
 interface TabHeaderProps {
@@ -23,15 +23,8 @@ export default function TabHeader({
 }: TabHeaderProps) {
   return (
     <div className="text-center lg:text-left mb-8">
-      <div className="mb-3">
-        <Image
-          src="/logo.png"
-          alt="Billington"
-          width={192}
-          height={64}
-          className="h-16 mx-auto lg:mx-0"
-          priority
-        />
+      <div className="mb-4 flex justify-center lg:justify-start">
+        <BrandLogo size="md" />
       </div>
       <h1 className="text-2xl font-bold text-[var(--accent)] dark:text-white mb-1">
         {name}
