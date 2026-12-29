@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { FaCheck, FaChevronDown } from "react-icons/fa6";
+import { FaChevronDown } from "react-icons/fa6";
 import { SiVenmo } from "react-icons/si";
+import { PixelCheck } from "@/components/PixelIcons";
 import { useCollapsible } from "@/hooks/useCollapsible";
 import {
   type Bill,
@@ -64,19 +65,23 @@ export default function PersonShare({
 
   return (
     <div
-      className={`pixel-card rounded-xl overflow-hidden transition-all duration-200 ${
-        paid ? "border-emerald-700/60 opacity-80" : ""
+      className={`pixel-inset overflow-hidden transition-opacity ${
+        paid ? "opacity-85" : ""
       }`}
     >
-      <div className="w-full px-5 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="w-full px-4 py-3.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3.5 min-w-0">
           {readOnly ? (
             <div
-              className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base ${paid ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400" : "bg-[var(--secondary)] dark:bg-white/10 text-[var(--text-secondary)]"}`}
+              className={`w-10 h-10 shrink-0 rounded-[3px] border-2 border-[var(--ink-border)] flex items-center justify-center font-pixel text-sm font-bold ${
+                paid
+                  ? "bg-[var(--stamp-paid-bg)] text-[var(--stamp-paid)]"
+                  : "bg-[var(--secondary)] text-[var(--accent)]"
+              }`}
               aria-hidden="true"
             >
               {paid ? (
-                <FaCheck size={16} />
+                <PixelCheck size={14} />
               ) : (
                 firstInitial(personShare.person_name)
               )}
@@ -86,35 +91,36 @@ export default function PersonShare({
               type="button"
               onClick={togglePaid}
               disabled={toggling}
-              className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base transition-colors cursor-pointer border-none ${
+              className={`w-10 h-10 shrink-0 rounded-[3px] border-2 border-[var(--ink-border)] flex items-center justify-center font-pixel text-sm font-bold transition-colors cursor-pointer ${
                 paid
-                  ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400"
-                  : "bg-[var(--secondary)] dark:bg-white/10 text-[var(--text-secondary)] hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:text-emerald-500"
+                  ? "bg-[var(--stamp-paid-bg)] text-[var(--stamp-paid)]"
+                  : "bg-[var(--secondary)] text-[var(--accent)] hover:bg-[var(--stamp-paid-bg)] hover:text-[var(--stamp-paid)]"
               } ${toggling ? "opacity-50" : ""}`}
               aria-label={`Mark ${personShare.person_name} as ${paid ? "unpaid" : "paid"}`}
             >
               {paid ? (
-                <FaCheck size={16} />
+                <PixelCheck size={14} />
               ) : (
                 firstInitial(personShare.person_name)
               )}
             </button>
           )}
-          <div className="text-left">
-            <h3
-              className={`font-semibold text-base ${
-                paid
-                  ? "text-[var(--text-secondary)] line-through"
-                  : "text-[var(--accent)] dark:text-white"
-              }`}
-            >
-              {personShare.person_name}
-            </h3>
+          <div className="text-left min-w-0">
+            <div className="flex items-center gap-2">
+              <h3
+                className={`font-semibold text-base truncate ${
+                  paid
+                    ? "text-[var(--text-secondary)] line-through"
+                    : "text-[var(--accent)]"
+                }`}
+              >
+                {personShare.person_name}
+              </h3>
+              {paid && <span className="pixel-stamp stamp-paid">Paid</span>}
+            </div>
             <div
-              className={`text-xl font-bold font-mono ${
-                paid
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-[var(--accent)] dark:text-white"
+              className={`text-lg font-bold font-mono ${
+                paid ? "text-[var(--stamp-paid)]" : "text-[var(--accent)]"
               }`}
             >
               {formatMoney(personShare.total, currency)}
@@ -130,11 +136,12 @@ export default function PersonShare({
           type="button"
           onClick={toggle}
           aria-expanded={isOpen}
-          className="p-2 cursor-pointer bg-transparent border-none"
+          aria-label={`Toggle items for ${personShare.person_name}`}
+          className="p-2 cursor-pointer bg-transparent border-none text-[var(--text-secondary)]"
         >
           <FaChevronDown
-            className={`text-[var(--text-secondary)] transition-transform duration-200 ease-out ${isOpen ? "rotate-180" : ""}`}
-            size={14}
+            className={`transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+            size={13}
           />
         </button>
       </div>
@@ -142,20 +149,20 @@ export default function PersonShare({
       <div
         ref={contentRef}
         style={{ maxHeight: height }}
-        className="overflow-hidden transition-all duration-200 ease-out"
+        className="overflow-hidden transition-all duration-150"
       >
-        <div className="px-5 pb-5 pt-2 border-t border-[var(--border-light)] dark:border-[var(--border-dark)]">
-          <div className="space-y-3">
+        <div className="px-4 pb-4 pt-3 border-t-2 border-dashed border-[var(--border-light)]">
+          <div className="space-y-2">
             {personShare.items.map((item) => (
               <div
                 key={`${item.name}-${item.amount}-${item.is_shared}`}
                 className="flex justify-between items-center text-sm"
               >
-                <span className="text-[var(--accent)] dark:text-gray-300">
+                <span className="text-[var(--accent)]">
                   {item.name}
                   {item.is_shared && (
-                    <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                      (shared)
+                    <span className="ml-2 font-pixel text-[9px] uppercase text-[var(--text-secondary)]">
+                      Shared
                     </span>
                   )}
                 </span>
@@ -164,14 +171,14 @@ export default function PersonShare({
                 </span>
               </div>
             ))}
-            <div className="pt-3 mt-3 border-t border-[var(--border-light)] dark:border-[var(--border-dark)] space-y-2">
-              <div className="flex justify-between text-sm">
+            <div className="pt-2.5 mt-2 border-t-2 border-dashed border-[var(--border-light)] space-y-1.5">
+              <div className="flex justify-between text-xs">
                 <span className="text-[var(--text-secondary)]">Tax</span>
                 <span className="font-mono text-[var(--text-secondary)]">
                   {formatMoney(personShare.tax_share, currency)}
                 </span>
               </div>
-              <div className="flex justify-between text-sm">
+              <div className="flex justify-between text-xs">
                 <span className="text-[var(--text-secondary)]">Tip</span>
                 <span className="font-mono text-[var(--text-secondary)]">
                   {formatMoney(personShare.tip_share, currency)}
@@ -187,10 +194,10 @@ export default function PersonShare({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="pixel-btn w-full mt-3 h-11 bg-[var(--primary)] text-white font-bold text-sm rounded-lg flex items-center justify-center no-underline"
+                  className="pixel-btn w-full mt-3 h-10 bg-[var(--primary)] text-white font-pixel text-[11px] font-bold uppercase flex items-center justify-center no-underline"
                 >
                   <span className="flex items-center gap-2">
-                    <SiVenmo size={18} />
+                    <SiVenmo size={16} />
                     Pay {formatUSDMoney(usdTotal)} on Venmo
                   </span>
                 </a>

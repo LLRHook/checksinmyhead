@@ -33,6 +33,7 @@ import {
   clearSavedTapperName,
   formatItemClaimSubtitle,
   formatShortNames,
+  formatSplitLabel,
   isLazyItemPaid,
   itemSlotSummary,
   readSavedTapperName,
@@ -355,7 +356,6 @@ export default function TripPageClient({
         description={tab.description}
         total={tab.total_amount}
         billCount={tab.bills.length}
-        finalized={false}
         currency={currency}
       />
 
@@ -473,7 +473,7 @@ export default function TripPageClient({
             <p className="text-sm text-[var(--accent)] dark:text-white">
               Tapping as <span className="font-bold">{name}</span>
               <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                — no signup needed
+                (no signup needed)
               </span>
             </p>
             <button
@@ -556,10 +556,7 @@ export default function TripPageClient({
               const isEditing = editingBillId === bill.id;
 
               return (
-                <div
-                  key={bill.id}
-                  className="pixel-card overflow-hidden rounded-xl"
-                >
+                <div key={bill.id} className="pixel-card overflow-hidden">
                   <button
                     type="button"
                     onClick={() => toggleExpand(bill.id)}
@@ -568,15 +565,15 @@ export default function TripPageClient({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate font-bold text-sm text-[var(--accent)] dark:text-white">
+                        <h3 className="truncate font-bold text-sm text-[var(--accent)]">
                           {bill.name}
                         </h3>
                         {billUnclaimed > 0 ? (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                          <span className="pixel-stamp stamp-gold">
                             {billUnclaimed} open
                           </span>
                         ) : bill.items.length > 0 ? (
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                          <span className="pixel-stamp stamp-paid">
                             Claimed
                           </span>
                         ) : null}
@@ -678,13 +675,13 @@ export default function TripPageClient({
                                         )
                                       }
                                       aria-label={`Set split count for ${item.name}`}
-                                      className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold cursor-pointer ${
+                                      className={`shrink-0 rounded-[2px] border-[1.5px] px-1.5 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer whitespace-nowrap ${
                                         summary.effectiveSlots > 1 || splitOpen
-                                          ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary-dark)] dark:text-[var(--primary-light)]"
-                                          : "border-[var(--border-light)] text-[var(--text-secondary)] dark:border-[var(--border-dark)]"
+                                          ? "border-[var(--ink-border)] bg-[var(--stamp-gold-bg)] text-[var(--stamp-gold)]"
+                                          : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--text-secondary)]"
                                       }`}
                                     >
-                                      ÷{summary.effectiveSlots}
+                                      {formatSplitLabel(summary.effectiveSlots)}
                                     </button>
                                   )}
 
@@ -707,13 +704,13 @@ export default function TripPageClient({
                                             ways,
                                           )
                                         }
-                                        className={`rounded border px-2 py-0.5 font-mono text-[11px] font-bold cursor-pointer ${
+                                        className={`rounded-[2px] border-[1.5px] px-2 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
                                           (item.split_ways ?? 1) === ways
-                                            ? "border-[#1e2d30] bg-[var(--primary)] text-white"
-                                            : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white"
+                                            ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
+                                            : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--accent)]"
                                         }`}
                                       >
-                                        ÷{ways}
+                                        {formatSplitLabel(ways)}
                                       </button>
                                     ))}
                                   </div>
@@ -825,13 +822,13 @@ export default function TripPageClient({
       </div>
 
       {/* Retention + 1-tap delete footer */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-secondary)]">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#dcebe8]">
         <span>Auto-deletes 60 days after last activity</span>
         {!confirmDeleteTrip ? (
           <button
             type="button"
             onClick={() => setConfirmDeleteTrip(true)}
-            className="inline-flex items-center gap-1 font-medium hover:text-red-600 cursor-pointer"
+            className="inline-flex items-center gap-1 font-medium hover:text-[#ffe3a4] cursor-pointer"
           >
             <FaTrash size={10} /> Delete trip link
           </button>

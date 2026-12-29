@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatItemClaimSubtitle,
   formatShortNames,
+  formatSplitBadge,
+  formatSplitLabel,
   isLazyItemPaid,
   itemSlotSummary,
   lazyBillPaidTotal,
@@ -159,5 +161,36 @@ describe("itemSlotSummary and formatItemClaimSubtitle", () => {
         "Tap to claim",
       ),
     ).toBe("Split evenly · Alex & Maya");
+  });
+
+  it("formats casual split labels without math symbols", () => {
+    expect(formatSplitLabel(1)).toBe("Just me");
+    expect(formatSplitLabel(3)).toBe("3 ways");
+    expect(formatSplitBadge(3)).toBe("Split 3 ways");
+    expect(
+      formatItemClaimSubtitle(
+        itemSlotSummary({ price: 45, split_ways: 3, assignments: [] }, "USD"),
+        "",
+        "$15.00",
+        false,
+        "Tap to claim",
+      ),
+    ).toBe("0 of 3 claimed · $15.00 each");
+    expect(
+      formatItemClaimSubtitle(
+        itemSlotSummary(
+          {
+            price: 45,
+            split_ways: 3,
+            assignments: [{ person_name: "Alex", percentage: 33.33 }],
+          },
+          "USD",
+        ),
+        "Alex",
+        "$15.00",
+        false,
+        "Tap to claim",
+      ),
+    ).toBe("Alex (1 of 3 · $15.00 each)");
   });
 });

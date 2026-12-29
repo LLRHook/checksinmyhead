@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import AppHandoff from "@/components/AppHandoff";
 import BillBreakdown from "@/components/BillBreakdown";
 import BillHeader from "@/components/BillHeader";
-import DesktopLayout from "@/components/DesktopLayout";
 import LazyBillBoard from "@/components/LazyBillBoard";
 import PaymentDetails from "@/components/PaymentDetails";
 import PersonShare from "@/components/PersonShare";
@@ -73,12 +72,10 @@ export default function BillPageClient({
 
   if (deleted) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--light-bg)] dark:bg-[var(--dark-bg)]">
-        <div className="pixel-card rounded-xl p-10 text-center max-w-md">
-          <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-secondary)]">
-            Deleted
-          </p>
-          <h1 className="mt-2 text-xl font-bold text-[var(--accent)] dark:text-white">
+      <div className="pixel-canvas min-h-screen flex items-center justify-center px-4">
+        <div className="pixel-card p-10 text-center max-w-md w-full">
+          <span className="pixel-stamp stamp-gold">Deleted</span>
+          <h1 className="mt-3 text-xl font-bold text-[var(--accent)]">
             This shared bill has been removed.
           </h1>
         </div>
@@ -92,31 +89,32 @@ export default function BillPageClient({
 
   if (bill.lazy_mode) {
     return (
-      <DesktopLayout
-        sidebar={
-          <>
-            <BillHeader
-              name={bill.name}
-              total={lazyBillRemainingTotal(bill)}
-              currency={bill.display_currency ?? bill.currency_code ?? "USD"}
-              totalLabel="Remaining"
-            />
-            <PaymentDetails paymentMethods={bill.payment_methods} />
-            <AppHandoff kind="bill" id={bill.id} token={token} />
-          </>
-        }
-      >
-        <LazyBillBoard bill={bill} token={token} refreshBill={refreshBill} />
-        <p className="mt-5 text-center text-xs text-[var(--text-secondary)]">
-          Bill better with Billington ·{" "}
-          <a
-            href="https://apps.apple.com/app/id6746379502"
-            className="underline"
-          >
-            Get the app
-          </a>
-        </p>
-      </DesktopLayout>
+      <div className="pixel-canvas min-h-screen px-4 py-8 sm:py-10">
+        <div className="mx-auto max-w-xl space-y-5">
+          <div className="receipt-scroll">
+            <div className="receipt-teeth-top" aria-hidden="true" />
+            <div className="receipt-scroll-body px-5 py-6 text-[var(--accent)] sm:px-6">
+              <BillHeader
+                name={bill.name}
+                total={lazyBillRemainingTotal(bill)}
+                currency={bill.display_currency ?? bill.currency_code ?? "USD"}
+                totalLabel="Remaining"
+                paidByName={bill.paid_by_name}
+              />
+              <div className="pt-5">
+                <LazyBillBoard
+                  bill={bill}
+                  token={token}
+                  refreshBill={refreshBill}
+                />
+              </div>
+            </div>
+            <div className="receipt-teeth-bottom" aria-hidden="true" />
+          </div>
+
+          <AppHandoff kind="bill" id={bill.id} token={token} />
+        </div>
+      </div>
     );
   }
 
@@ -131,96 +129,111 @@ export default function BillPageClient({
 
   const paidCount = bill.person_shares.filter((s) => s.paid).length;
 
-  const sidebar = (
-    <>
-      <BillHeader
-        name={bill.name}
-        total={bill.display_total ?? bill.total}
-        currency={bill.display_currency ?? bill.currency_code ?? "USD"}
-      />
-      {bill.paid_by_name && (
-        <p className="mb-4 px-1 text-center text-xs font-medium text-[var(--text-secondary)]">
-          Paid by {bill.paid_by_name}
-        </p>
-      )}
-      <PaymentDetails paymentMethods={bill.payment_methods} />
-    </>
-  );
-
   return (
-    <DesktopLayout sidebar={sidebar}>
-      <div className="mb-6">
-        <div className="mb-3 px-1">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Individual Shares
-            </h2>
-            {bill.person_shares.length > 0 && (
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
-                {paidCount}/{bill.person_shares.length} paid
-              </span>
-            )}
+    <div className="pixel-canvas min-h-screen px-4 py-8 sm:py-10">
+      <div className="mx-auto max-w-xl space-y-5">
+        <div className="receipt-scroll">
+          <div className="receipt-teeth-top" aria-hidden="true" />
+          <div className="receipt-scroll-body px-5 py-6 text-[var(--accent)] sm:px-6 space-y-6">
+            <BillHeader
+              name={bill.name}
+              total={bill.display_total ?? bill.total}
+              currency={bill.display_currency ?? bill.currency_code ?? "USD"}
+              paidByName={bill.paid_by_name}
+            />
+
+            {bill.payment_methods?.some(
+              (m) => m.identifier?.trim().length > 0,
+            ) && <PaymentDetails paymentMethods={bill.payment_methods} />}
+
+            <div>
+              <div className="mb-3 flex items-end justify-between gap-2">
+                <div>
+                  <h2 className="font-pixel text-[11px] font-bold uppercase text-[var(--accent)]">
+                    Who owes what
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Tap a badge to mark paid
+                  </p>
+                </div>
+                {bill.person_shares.length > 0 && (
+                  <span
+                    className={`pixel-stamp ${
+                      paidCount === bill.person_shares.length
+                        ? "stamp-paid"
+                        : "stamp-gold"
+                    }`}
+                  >
+                    {paidCount} of {bill.person_shares.length} paid
+                  </span>
+                )}
+              </div>
+              <div className="space-y-2.5">
+                {[...bill.person_shares]
+                  .sort((a, b) =>
+                    a.person_name.localeCompare(b.person_name, undefined, {
+                      sensitivity: "base",
+                    }),
+                  )
+                  .map((share) => (
+                    <PersonShare
+                      key={share.id}
+                      personShare={share}
+                      bill={bill}
+                      hasVenmo={hasVenmo}
+                      billId={bill.id}
+                      token={token}
+                      currency={
+                        bill.display_currency ?? bill.currency_code ?? "USD"
+                      }
+                      onPaidChange={handlePaidChange}
+                    />
+                  ))}
+              </div>
+            </div>
+
+            <div className="receipt-rule pt-5">
+              <BillBreakdown bill={bill} />
+            </div>
+
+            <div className="receipt-rule flex flex-wrap items-center justify-between gap-2 pt-4 text-[11px] text-[var(--text-secondary)]">
+              <span>Auto-deletes 60 days after last activity</span>
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="font-medium hover:text-red-500 cursor-pointer"
+                >
+                  Delete shared bill
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await deleteBill(bill.id, token);
+                      setDeleted(true);
+                    }}
+                    className="font-bold text-red-500 hover:underline cursor-pointer"
+                  >
+                    Confirm delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="hover:underline cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              )}
+            </div>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] opacity-60 mt-0.5">
-            Tap an avatar to mark as paid
-          </p>
+          <div className="receipt-teeth-bottom" aria-hidden="true" />
         </div>
-        <div className="space-y-3">
-          {[...bill.person_shares]
-            .sort((a, b) =>
-              a.person_name.localeCompare(b.person_name, undefined, {
-                sensitivity: "base",
-              }),
-            )
-            .map((share) => (
-              <PersonShare
-                key={share.id}
-                personShare={share}
-                bill={bill}
-                hasVenmo={hasVenmo}
-                billId={bill.id}
-                token={token}
-                currency={bill.display_currency ?? bill.currency_code ?? "USD"}
-                onPaidChange={handlePaidChange}
-              />
-            ))}
-        </div>
-      </div>
 
-      <BillBreakdown bill={bill} />
-
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-secondary)]">
-        <span>Auto-deletes 60 days after last activity</span>
-        {!confirmDelete ? (
-          <button
-            type="button"
-            onClick={() => setConfirmDelete(true)}
-            className="font-medium hover:text-red-600 cursor-pointer"
-          >
-            Delete shared bill
-          </button>
-        ) : (
-          <span className="inline-flex items-center gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                await deleteBill(bill.id, token);
-                setDeleted(true);
-              }}
-              className="font-bold text-red-600 hover:underline cursor-pointer"
-            >
-              Confirm delete
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(false)}
-              className="hover:underline cursor-pointer"
-            >
-              Cancel
-            </button>
-          </span>
-        )}
+        <AppHandoff kind="bill" id={bill.id} token={token} />
       </div>
-    </DesktopLayout>
+    </div>
   );
 }

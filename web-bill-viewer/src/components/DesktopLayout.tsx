@@ -10,13 +10,13 @@ export default function DesktopLayout({
   children,
 }: DesktopLayoutProps) {
   return (
-    <div className="min-h-screen bg-[var(--light-bg)] dark:bg-[var(--dark-bg)]">
-      <div className="max-w-6xl mx-auto px-4 py-8 lg:px-8">
-        <div className="lg:flex lg:gap-8">
-          <aside className="lg:w-80 lg:flex-shrink-0 mb-8 lg:mb-0">
+    <div className="pixel-canvas min-h-screen">
+      <div className="max-w-5xl mx-auto px-4 py-8 lg:px-6 lg:py-10">
+        <div className="lg:grid lg:grid-cols-12 lg:gap-7">
+          <aside className="lg:col-span-4 mb-7 lg:mb-0">
             <div className="lg:sticky lg:top-8">{sidebar}</div>
           </aside>
-          <main className="flex-1 min-w-0">{children}</main>
+          <main className="lg:col-span-8 min-w-0">{children}</main>
         </div>
       </div>
     </div>

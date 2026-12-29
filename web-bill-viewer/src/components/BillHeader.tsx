@@ -1,6 +1,7 @@
 "use client";
 
 import BrandLogo from "@/components/BrandLogo";
+import { PixelCoin } from "@/components/PixelIcons";
 import { formatMoney } from "@/lib/currency";
 
 interface BillHeaderProps {
@@ -8,6 +9,7 @@ interface BillHeaderProps {
   total: number;
   currency?: string;
   totalLabel?: string;
+  paidByName?: string;
 }
 
 export default function BillHeader({
@@ -15,20 +17,27 @@ export default function BillHeader({
   total,
   currency = "USD",
   totalLabel = "Total",
+  paidByName,
 }: BillHeaderProps) {
   return (
-    <div className="text-center lg:text-left mb-8">
-      <div className="mb-4 flex justify-center lg:justify-start">
-        <BrandLogo size="md" />
+    <div className="text-center pb-5 border-b-2 border-dashed border-[var(--border-light)]">
+      <div className="mb-3 flex justify-center">
+        <BrandLogo size="sm" />
       </div>
-      <h1 className="text-2xl font-bold text-[var(--accent)] dark:text-white mb-3 leading-tight">
+      <h1 className="text-2xl font-bold text-[var(--accent)] leading-tight">
         {name}
       </h1>
-      <div className="pixel-card inline-flex items-center gap-2.5 rounded-lg px-4 py-2">
-        <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+      {paidByName && (
+        <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
+          Paid by {paidByName}
+        </p>
+      )}
+      <div className="pixel-inset mt-3 inline-flex items-center gap-2.5 px-4 py-2">
+        <PixelCoin size={16} />
+        <span className="font-pixel text-[10px] uppercase text-[var(--text-secondary)]">
           {totalLabel}
         </span>
-        <span className="text-lg font-bold font-mono text-[var(--accent)] dark:text-white">
+        <span className="text-xl font-bold font-mono text-[var(--accent)]">
           {formatMoney(total, currency)}
         </span>
       </div>

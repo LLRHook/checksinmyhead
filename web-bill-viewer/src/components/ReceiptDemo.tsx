@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { FaArrowRight, FaCheck } from "react-icons/fa6";
+import { FaArrowRight } from "react-icons/fa6";
 import BillyMark from "@/components/BillyMark";
+import { PixelCheck, PixelCoin, PixelKnight } from "@/components/PixelIcons";
 import { formatMoney } from "@/lib/currency";
+import { formatSplitBadge, formatSplitLabel } from "@/lib/lazy-bill";
 
 type DemoItem = {
   id: number;
@@ -53,9 +55,7 @@ export default function ReceiptDemo() {
     3: 3,
     5: 2,
   });
-  const [tripMode, setTripMode] = useState<"simplified" | "direct">(
-    "simplified",
-  );
+  const [tripMode, setTripMode] = useState<"fewer" | "receipt">("fewer");
 
   const toggleItem = (id: number) => {
     setSelectedIds((current) =>
@@ -85,18 +85,17 @@ export default function ReceiptDemo() {
   const myTotal = roundCents(mySubtotal + myTax + myTip);
 
   return (
-    <div className="mx-auto w-full max-w-md">
+    <div className="receipt-scroll mx-auto w-full max-w-md text-[var(--accent)]">
       <div className="receipt-teeth-top" aria-hidden="true" />
-      <div className="pixel-card rounded-none px-4 py-4 sm:px-5 sm:py-5 border-y-0">
-        {/* Top mode switch */}
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded border border-[var(--border-light)] bg-[var(--secondary)] p-1 dark:border-[var(--border-dark)] dark:bg-[#0c0f0f]">
+      <div className="receipt-scroll-body px-4 py-4 sm:px-5 sm:py-5">
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-[3px] border-2 border-[var(--ink-border)] bg-[var(--secondary)] p-1">
           <button
             type="button"
             onClick={() => setTab("dinner")}
-            className={`rounded-sm py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer ${
+            className={`rounded-[2px] py-1.5 font-pixel text-[10px] font-bold uppercase cursor-pointer ${
               tab === "dinner"
                 ? "bg-[var(--primary)] text-white"
-                : "text-[var(--text-secondary)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--accent)]"
             }`}
           >
             Dinner Check
@@ -104,10 +103,10 @@ export default function ReceiptDemo() {
           <button
             type="button"
             onClick={() => setTab("trip")}
-            className={`rounded-sm py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer ${
+            className={`rounded-[2px] py-1.5 font-pixel text-[10px] font-bold uppercase cursor-pointer ${
               tab === "trip"
                 ? "bg-[var(--primary)] text-white"
-                : "text-[var(--text-secondary)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--accent)]"
             }`}
           >
             Group Trip
@@ -116,24 +115,25 @@ export default function ReceiptDemo() {
 
         {tab === "dinner" ? (
           <>
-            <div className="flex items-center justify-between gap-2 pb-3 border-b-[1.5px] border-dashed border-[var(--border-light)] dark:border-[var(--border-dark)]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[var(--border-light)]">
               <div className="flex items-center gap-2.5">
-                <BillyMark size={20} className="shrink-0" />
+                <BillyMark size={24} className="shrink-0" />
                 <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--primary)]">
+                  <p className="font-pixel text-[9px] uppercase text-[var(--primary)]">
                     Receipt #042
                   </p>
-                  <p className="text-sm font-bold text-[var(--accent)] dark:text-white">
+                  <p className="text-sm font-bold text-[var(--accent)]">
                     Patsy&apos;s Dinner
                   </p>
                 </div>
               </div>
-              <span className="rounded border border-[var(--border-light)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/10 dark:text-white">
+              <span className="inline-flex items-center gap-1 rounded-[3px] border-2 border-[var(--ink-border)] bg-[var(--card-bg)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent)]">
+                <PixelCoin size={13} />
                 {formatMoney(DEMO_TOTAL)}
               </span>
             </div>
 
-            <div className="divide-y divide-dashed divide-[var(--border-light)] dark:divide-[var(--border-dark)]">
+            <div className="divide-y-2 divide-dashed divide-[var(--border-light)]">
               {DEMO_ITEMS.map((item) => {
                 const isPaid = Boolean(item.paidBy);
                 const isSelected = selectedIds.includes(item.id);
@@ -144,7 +144,7 @@ export default function ReceiptDemo() {
                   <div
                     key={item.id}
                     className={`flex items-center gap-2 py-2.5 ${
-                      isPaid ? "opacity-55" : ""
+                      isPaid ? "opacity-60" : ""
                     }`}
                   >
                     <button
@@ -156,17 +156,17 @@ export default function ReceiptDemo() {
                       }`}
                     >
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border-[1.5px] transition-colors ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border-2 transition-colors ${
                           isSelected
-                            ? "border-[#1e2d30] bg-[var(--primary)] text-white"
-                            : "border-[var(--border-light)] dark:border-[var(--border-dark)]"
+                            ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
+                            : "border-[var(--ink-border)] bg-[var(--card-bg)]"
                         }`}
                       >
-                        {isSelected && <FaCheck size={10} />}
+                        {isSelected && <PixelCheck size={11} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span
-                          className={`block truncate text-sm text-[var(--accent)] dark:text-white ${
+                          className={`block truncate text-sm text-[var(--accent)] ${
                             isPaid ? "line-through" : "font-medium"
                           }`}
                         >
@@ -174,32 +174,31 @@ export default function ReceiptDemo() {
                         </span>
                         {!isPaid && ways > 1 && (
                           <span className="block font-mono text-[10px] text-[var(--text-secondary)]">
-                            1/{ways} spot · {formatMoney(slotPrice)} ea
+                            {formatSplitBadge(ways)} · {formatMoney(slotPrice)}{" "}
+                            each
                           </span>
                         )}
                       </span>
                     </button>
 
                     {isPaid ? (
-                      <span className="rounded border border-emerald-500/40 bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                        {item.paidBy} · Paid
-                      </span>
+                      <span className="pixel-stamp stamp-paid">Paid</span>
                     ) : item.canSplit ? (
                       <button
                         type="button"
                         onClick={() => cycleWays(item.id)}
-                        aria-label={`Change split ways for ${item.name}`}
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold cursor-pointer ${
+                        aria-label={`Change split for ${item.name}`}
+                        className={`rounded-[2px] border-[1.5px] px-1.5 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer whitespace-nowrap ${
                           ways > 1
-                            ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary-dark)] dark:text-[var(--primary-light)]"
-                            : "border-[var(--border-light)] text-[var(--text-secondary)] dark:border-[var(--border-dark)]"
+                            ? "border-[var(--ink-border)] bg-[var(--stamp-gold-bg)] text-[var(--stamp-gold)]"
+                            : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--text-secondary)]"
                         }`}
                       >
-                        ÷{ways}
+                        {formatSplitLabel(ways)}
                       </button>
                     ) : null}
 
-                    <span className="w-14 shrink-0 text-right font-mono text-xs font-semibold text-[var(--accent)] dark:text-white">
+                    <span className="w-14 shrink-0 text-right font-mono text-xs font-semibold text-[var(--accent)]">
                       {formatMoney(item.price)}
                     </span>
                   </div>
@@ -213,64 +212,67 @@ export default function ReceiptDemo() {
                 <span className="font-mono">{formatMoney(mySubtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Tax share</span>
+                <span>Your tax</span>
                 <span className="font-mono">{formatMoney(myTax)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Tip share (18%)</span>
+                <span>Your tip (18%)</span>
                 <span className="font-mono">{formatMoney(myTip)}</span>
               </div>
-              <div className="flex justify-between border-t border-[var(--border-light)] pt-2 text-base font-bold text-[var(--accent)] dark:border-[var(--border-dark)] dark:text-white">
-                <span>You owe</span>
-                <span className="font-mono text-[var(--primary-dark)] dark:text-[var(--primary-light)]">
+              <div className="flex items-center justify-between border-t-2 border-[var(--ink-border)] pt-2 text-base font-bold text-[var(--accent)]">
+                <span className="font-pixel text-[11px] uppercase">
+                  You owe
+                </span>
+                <span className="font-mono text-lg text-[var(--primary)]">
                   {formatMoney(myTotal)}
                 </span>
               </div>
             </div>
 
-            <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-              Tap items or ÷N spots · Live math preview
+            <p className="mt-3 text-center font-pixel text-[9px] uppercase text-[var(--text-secondary)]">
+              Try tapping items or split buttons
             </p>
           </>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2 pb-3 border-b-[1.5px] border-dashed border-[var(--border-light)] dark:border-[var(--border-dark)]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[var(--border-light)]">
               <div className="flex items-center gap-2.5">
-                <BillyMark size={20} className="shrink-0" />
+                <PixelKnight size={24} className="shrink-0" />
                 <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--primary)]">
-                    Trip Tab · USD
+                  <p className="font-pixel text-[9px] uppercase text-[var(--primary)]">
+                    Trip · USD
                   </p>
-                  <p className="text-sm font-bold text-[var(--accent)] dark:text-white">
+                  <p className="text-sm font-bold text-[var(--accent)]">
                     Zurich &amp; Lima
                   </p>
                 </div>
               </div>
-              <span className="rounded border border-[var(--border-light)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/10 dark:text-white">
+              <span className="inline-flex items-center gap-1 rounded-[3px] border-2 border-[var(--ink-border)] bg-[var(--card-bg)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent)]">
+                <PixelCoin size={13} />
                 $85.34
               </span>
             </div>
 
-            <div className="space-y-2 py-3 text-xs border-b-[1.5px] border-dashed border-[var(--border-light)] dark:border-[var(--border-dark)]">
-              <div className="flex items-center justify-between rounded border border-[var(--border-light)] bg-[var(--secondary)] px-2.5 py-2 dark:border-[var(--border-dark)] dark:bg-white/5">
+            <div className="space-y-2 py-3 text-xs border-b-2 border-dashed border-[var(--border-light)]">
+              <div className="pixel-inset flex items-center justify-between px-2.5 py-2">
                 <div>
-                  <p className="font-bold text-[var(--accent)] dark:text-white">
+                  <p className="font-bold text-[var(--accent)]">
                     Zurich Uber{" "}
-                    <span className="font-mono text-[10px] text-[var(--primary)]">
-                      ÷3
+                    <span className="font-pixel text-[9px] text-[var(--stamp-gold)]">
+                      3 ways
                     </span>
                   </p>
                   <p className="font-mono text-[10px] text-[var(--text-secondary)]">
-                    Alex paid CHF 45.00 · Card override
+                    Alex paid CHF 45.00 · Card charge
                   </p>
                 </div>
                 <span className="font-mono font-bold">$51.00</span>
               </div>
-              <div className="flex items-center justify-between rounded border border-[var(--border-light)] bg-[var(--secondary)] px-2.5 py-2 dark:border-[var(--border-dark)] dark:bg-white/5">
+              <div className="pixel-inset flex items-center justify-between px-2.5 py-2">
                 <div>
-                  <p className="font-bold text-[var(--accent)] dark:text-white">
+                  <p className="font-bold text-[var(--accent)]">
                     Lima Ceviche{" "}
-                    <span className="rounded border border-[var(--border-light)] px-1 font-mono text-[9px] dark:border-[var(--border-dark)]">
+                    <span className="pixel-stamp stamp-gold ml-1">
                       Tax incl.
                     </span>
                   </p>
@@ -284,42 +286,42 @@ export default function ReceiptDemo() {
 
             <div className="pt-3">
               <div className="flex items-center justify-between gap-2 pb-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                <span className="font-pixel text-[10px] uppercase text-[var(--text-secondary)]">
                   Who owes whom
                 </span>
-                <div className="inline-flex rounded border border-[var(--border-light)] p-0.5 dark:border-[var(--border-dark)]">
+                <div className="inline-flex rounded-[3px] border-[1.5px] border-[var(--ink-border)] bg-[var(--secondary)] p-0.5">
                   <button
                     type="button"
-                    onClick={() => setTripMode("simplified")}
-                    className={`rounded-sm px-2 py-0.5 font-mono text-[10px] font-bold cursor-pointer ${
-                      tripMode === "simplified"
+                    onClick={() => setTripMode("fewer")}
+                    className={`rounded-[2px] px-2 py-0.5 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
+                      tripMode === "fewer"
                         ? "bg-[var(--primary)] text-white"
                         : "text-[var(--text-secondary)]"
                     }`}
                   >
-                    Simplified
+                    Fewer payments
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTripMode("direct")}
-                    className={`rounded-sm px-2 py-0.5 font-mono text-[10px] font-bold cursor-pointer ${
-                      tripMode === "direct"
+                    onClick={() => setTripMode("receipt")}
+                    className={`rounded-[2px] px-2 py-0.5 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
+                      tripMode === "receipt"
                         ? "bg-[var(--primary)] text-white"
                         : "text-[var(--text-secondary)]"
                     }`}
                   >
-                    Direct
+                    By receipt
                   </button>
                 </div>
               </div>
 
-              {tripMode === "simplified" ? (
-                <div className="rounded border border-[var(--border-light)] bg-white p-2.5 dark:border-[var(--border-dark)] dark:bg-[#0c0f0f]">
+              {tripMode === "fewer" ? (
+                <div className="pixel-inset p-2.5">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="inline-flex items-center gap-1.5">
                       Sam <FaArrowRight size={9} /> Alex
                     </span>
-                    <span className="font-mono text-[var(--primary-dark)] dark:text-[var(--primary-light)]">
+                    <span className="font-mono text-[var(--primary)]">
                       $17.00
                     </span>
                   </div>
@@ -329,13 +331,13 @@ export default function ReceiptDemo() {
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between rounded border border-[var(--border-light)] bg-white px-2.5 py-2 text-xs font-bold dark:border-[var(--border-dark)] dark:bg-[#0c0f0f]">
+                  <div className="pixel-inset flex items-center justify-between px-2.5 py-2 text-xs font-bold">
                     <span className="inline-flex items-center gap-1.5">
                       Sam <FaArrowRight size={9} /> Maya
                     </span>
                     <span className="font-mono">$17.00</span>
                   </div>
-                  <div className="flex items-center justify-between rounded border border-[var(--border-light)] bg-white px-2.5 py-2 text-xs font-bold dark:border-[var(--border-dark)] dark:bg-[#0c0f0f]">
+                  <div className="pixel-inset flex items-center justify-between px-2.5 py-2 text-xs font-bold">
                     <span className="inline-flex items-center gap-1.5">
                       Maya <FaArrowRight size={9} /> Alex
                     </span>
@@ -344,8 +346,8 @@ export default function ReceiptDemo() {
                 </div>
               )}
 
-              <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                Same exact net totals · Zero guesswork
+              <p className="mt-3 text-center font-pixel text-[9px] uppercase text-[var(--text-secondary)]">
+                Exact same totals · Less back and forth
               </p>
             </div>
           </>

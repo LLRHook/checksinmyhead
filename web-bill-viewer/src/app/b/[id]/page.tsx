@@ -1,10 +1,21 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AccessErrorCard from "@/components/AccessErrorCard";
 import BillPageClient from "@/components/BillPageClient";
 import { type Bill, getBill } from "@/lib/api";
-import { sharePreview } from "@/lib/share-preview";
+import { resolveSharePreview } from "@/lib/share-preview";
 
-export const metadata = sharePreview("bill").metadata;
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ t?: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { t: token } = await searchParams;
+  return (await resolveSharePreview("bill", id, token)).metadata;
+}
 
 export default async function BillPage({
   params,

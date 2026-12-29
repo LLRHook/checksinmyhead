@@ -1,4 +1,4 @@
-import { FaLock, FaTriangleExclamation } from "react-icons/fa6";
+import { PixelShield } from "@/components/PixelIcons";
 
 interface AccessErrorCardProps {
   kind: "bill" | "trip";
@@ -11,20 +11,21 @@ export default function AccessErrorCard({
 }: AccessErrorCardProps) {
   const isMissing = reason === "missing";
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--light-bg)] dark:bg-[var(--dark-bg)]">
-      <div className="pixel-card text-center rounded-xl p-10 max-w-md">
-        {isMissing ? (
-          <FaLock className="text-4xl text-[var(--primary)] mb-4 mx-auto" />
-        ) : (
-          <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
-        )}
-        <h1 className="text-xl font-bold mb-2 text-[var(--accent)] dark:text-white">
-          {isMissing ? "Access Token Required" : "Invalid Access Token"}
+    <div className="pixel-canvas min-h-screen flex items-center justify-center px-4">
+      <div className="pixel-card text-center p-9 max-w-md w-full">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-[3px] border-2 border-[var(--ink-border)] bg-[var(--stamp-gold-bg)]">
+          <PixelShield size={28} />
+        </div>
+        <span className="pixel-stamp stamp-gold">
+          {isMissing ? "Link Incomplete" : "Access Denied"}
+        </span>
+        <h1 className="mt-3 text-xl font-bold text-[var(--accent)]">
+          {isMissing ? "Open with the full link" : "This link didn't match"}
         </h1>
-        <p className="text-sm text-[var(--text-secondary)]">
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">
           {isMissing
-            ? `This ${kind} requires a valid access token to view.`
-            : `The access token provided is not valid for this ${kind}.`}
+            ? `Ask whoever shared this ${kind} to send the complete link.`
+            : `This ${kind} link may have been mistyped, revoked, or expired.`}
         </p>
       </div>
     </div>
