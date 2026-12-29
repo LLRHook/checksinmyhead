@@ -13,6 +13,8 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  // The pinned Linkylib source archive has no prebuilt dist directory.
+  transpilePackages: ["linkylib"],
   images: {
     remotePatterns: [
       {

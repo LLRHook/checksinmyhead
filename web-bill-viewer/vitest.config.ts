@@ -9,6 +9,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      linkylib: path.resolve(__dirname, "node_modules/linkylib/src/index.ts"),
     },
   },
 });

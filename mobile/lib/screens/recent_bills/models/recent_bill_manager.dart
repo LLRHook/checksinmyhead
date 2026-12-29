@@ -119,7 +119,8 @@ class RecentBillsManager extends ChangeNotifier {
       await getRecentBills();
       notifyListeners();
     } catch (e) {
-      debugPrint('Error saving bill: $e');
+      // Database exceptions can include the share URL in bound parameters.
+      debugPrint('Error saving bill (${e.runtimeType})');
     }
   }
 
@@ -318,7 +319,7 @@ class RecentBillsManager extends ChangeNotifier {
       await getRecentBills();
       notifyListeners();
     } catch (e) {
-      debugPrint('Error updating bill share URL: $e');
+      debugPrint('Error updating bill share URL (${e.runtimeType})');
     }
   }
 
