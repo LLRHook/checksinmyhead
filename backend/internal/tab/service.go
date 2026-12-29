@@ -2,13 +2,10 @@ package tab
 
 import (
 	"backend/pkg/models"
-	"backend/pkg/security"
-	"errors"
 	"fmt"
 	"math"
 	"sort"
 	"strings"
-	"time"
 )
 
 type TabService interface {
@@ -17,26 +14,15 @@ type TabService interface {
 	GetTabAuth(id uint) (tab *models.Tab, err error)
 	UpdateTab(tab *models.Tab) error
 	DeleteTab(id uint) error
-	AddBillToTab(tabID uint, billID uint, billToken string, memberID *uint) error
+	AddBillToTab(tabID uint, billID uint, billToken string) error
 	CreateBillInTab(bill *models.Bill) error
 	GetBillInTab(tabID uint, billID uint) (*models.Bill, error)
 	UpdateBillInTab(tabID uint, billID uint, updates map[string]any) error
 	RemoveBillFromTab(tabID uint, billID uint) error
-	UpdateBillItemAssignments(tabID uint, billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error
-	UpdateBillItemAssignmentsBatch(tabID uint, billID uint, updates []BillItemAssignmentsUpdate) error
 	ToggleBillItemClaim(tabID uint, billID uint, itemID uint, personName string, splitWays *int, setSplitOnly bool) error
 	SplitBillUnclaimed(tabID uint, billID uint, participants []string) error
-	UpdateBillPersonSharePaid(tabID uint, billID uint, shareID uint, paid bool) error
 	CreatePayment(payment *models.TabPayment) error
 	DeletePayment(tabID uint, paymentID uint) error
-	FinalizeTab(id uint) ([]models.TabSettlement, error)
-	GetSettlements(tabID uint) ([]models.TabSettlement, error)
-	UpdateSettlementPaid(tabID uint, id uint, paid bool) error
-	JoinTab(tabID uint, displayName string) (*models.TabMember, error)
-	JoinTabAsCreator(tabID uint, displayName string) (*models.TabMember, error)
-	GetMemberByToken(token string) (*models.TabMember, error)
-	GetMembers(tabID uint) ([]models.TabMember, error)
-	DeleteMember(tabID uint, memberID uint) error
 }
 
 type tabService struct {
@@ -71,8 +57,8 @@ func (s *tabService) DeleteTab(id uint) error {
 	return s.repo.Delete(id)
 }
 
-func (s *tabService) AddBillToTab(tabID uint, billID uint, billToken string, memberID *uint) error {
-	return s.repo.AddBill(tabID, billID, billToken, memberID)
+func (s *tabService) AddBillToTab(tabID uint, billID uint, billToken string) error {
+	return s.repo.AddBill(tabID, billID, billToken)
 }
 
 func (s *tabService) CreateBillInTab(bill *models.Bill) error {
@@ -91,14 +77,6 @@ func (s *tabService) RemoveBillFromTab(tabID uint, billID uint) error {
 	return s.repo.RemoveBill(tabID, billID)
 }
 
-func (s *tabService) UpdateBillItemAssignments(tabID uint, billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error {
-	return s.repo.UpdateBillItemAssignments(tabID, billID, itemID, assignments, expectedUpdatedAt)
-}
-
-func (s *tabService) UpdateBillItemAssignmentsBatch(tabID uint, billID uint, updates []BillItemAssignmentsUpdate) error {
-	return s.repo.UpdateBillItemAssignmentsBatch(tabID, billID, updates)
-}
-
 func (s *tabService) ToggleBillItemClaim(tabID uint, billID uint, itemID uint, personName string, splitWays *int, setSplitOnly bool) error {
 	return s.repo.ToggleBillItemClaim(tabID, billID, itemID, personName, splitWays, setSplitOnly)
 }
@@ -107,113 +85,12 @@ func (s *tabService) SplitBillUnclaimed(tabID uint, billID uint, participants []
 	return s.repo.SplitBillUnclaimed(tabID, billID, participants)
 }
 
-func (s *tabService) UpdateBillPersonSharePaid(tabID uint, billID uint, shareID uint, paid bool) error {
-	return s.repo.UpdateBillPersonSharePaid(tabID, billID, shareID, paid)
-}
-
 func (s *tabService) CreatePayment(payment *models.TabPayment) error {
 	return s.repo.CreatePayment(payment)
 }
 
 func (s *tabService) DeletePayment(tabID uint, paymentID uint) error {
 	return s.repo.DeletePayment(tabID, paymentID)
-}
-
-func (s *tabService) FinalizeTab(id uint) ([]models.TabSettlement, error) {
-	tab, err := s.repo.GetForFinalization(id)
-	if err != nil {
-		return nil, err
-	}
-
-	if tab.Finalized {
-		return nil, errors.New("tab is already finalized")
-	}
-
-	if len(tab.Bills) == 0 {
-		return nil, errors.New("tab has no bills")
-	}
-
-	// Compute per-person totals from bill person_shares
-	personTotals := make(map[string]int64)
-	personDisplayNames := make(map[string]string) // preserve original casing
-	for _, bill := range tab.Bills {
-		shareCents := allocateUSDShareCents(bill)
-		for i, share := range bill.PersonShares {
-			key := strings.ToLower(share.PersonName)
-			personTotals[key] += shareCents[i]
-			if existing, ok := personDisplayNames[key]; !ok {
-				personDisplayNames[key] = share.PersonName
-			} else if existing == key && share.PersonName != key {
-				personDisplayNames[key] = share.PersonName
-			}
-		}
-	}
-
-	var settlements []models.TabSettlement
-	for key, amount := range personTotals {
-		settlements = append(settlements, models.TabSettlement{
-			TabID:      id,
-			PersonName: personDisplayNames[key],
-			Amount:     float64(amount) / 100,
-			Paid:       false,
-		})
-	}
-
-	if err := s.repo.CreateSettlements(settlements); err != nil {
-		return nil, err
-	}
-
-	if err := s.repo.Finalize(id); err != nil {
-		return nil, err
-	}
-
-	return s.repo.GetSettlements(id)
-}
-
-func (s *tabService) GetSettlements(tabID uint) ([]models.TabSettlement, error) {
-	return s.repo.GetSettlements(tabID)
-}
-
-func (s *tabService) UpdateSettlementPaid(tabID uint, id uint, paid bool) error {
-	return s.repo.UpdateSettlementPaid(tabID, id, paid)
-}
-
-func (s *tabService) JoinTab(tabID uint, displayName string) (*models.TabMember, error) {
-	return s.createMember(tabID, displayName, "member")
-}
-
-func (s *tabService) JoinTabAsCreator(tabID uint, displayName string) (*models.TabMember, error) {
-	return s.createMember(tabID, displayName, "creator")
-}
-
-func (s *tabService) createMember(tabID uint, displayName string, role string) (*models.TabMember, error) {
-	memberToken, err := security.GenerateSecureToken()
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate member token: %w", err)
-	}
-	member := &models.TabMember{
-		TabID:       tabID,
-		DisplayName: displayName,
-		MemberToken: memberToken,
-		Role:        role,
-		JoinedAt:    time.Now(),
-	}
-	if err := s.repo.CreateMember(member); err != nil {
-		return nil, err
-	}
-	return member, nil
-}
-
-func (s *tabService) GetMemberByToken(token string) (*models.TabMember, error) {
-	return s.repo.GetMemberByToken(token)
-}
-
-func (s *tabService) GetMembers(tabID uint) ([]models.TabMember, error) {
-	return s.repo.GetMembersByTabID(tabID)
-}
-
-func (s *tabService) DeleteMember(tabID uint, memberID uint) error {
-	return s.repo.DeleteMember(tabID, memberID)
 }
 
 func NewTabService(repo TabRepository) TabService {
@@ -251,10 +128,6 @@ func billSettlementTargetUnits(bill models.Bill, settlementCurrency string, scal
 		return int64(math.Round(bill.Total * bill.USDExchangeRate * fScale))
 	}
 	return int64(math.Round(bill.Total * fScale))
-}
-
-func allocateUSDShareCents(bill models.Bill) []int64 {
-	return allocateSettlementShareUnits(bill, "USD")
 }
 
 // allocateSettlementShareUnits converts one bill's assigned shares into minor
@@ -357,12 +230,7 @@ func ComputeTabSummary(tab *models.Tab) {
 	scale := models.CurrencyScale(currency)
 	fScale := float64(scale)
 
-	memberNames := make(map[uint]string, len(tab.Members))
 	displayNames := make(map[string]string)
-	for _, m := range tab.Members {
-		memberNames[m.ID] = m.DisplayName
-		preferDisplayName(displayNames, strings.ToLower(strings.TrimSpace(m.DisplayName)), m.DisplayName)
-	}
 
 	// Track most recent payment methods per payer name (lower-case key).
 	billsOrdered := make([]models.Bill, len(tab.Bills))
@@ -373,9 +241,6 @@ func ComputeTabSummary(tab *models.Tab) {
 	paymentMethodsByPerson := make(map[string]map[string]models.PaymentMethod)
 	for _, bill := range billsOrdered {
 		payerName := strings.TrimSpace(bill.PaidByName)
-		if payerName == "" && bill.PaidByMemberID != nil {
-			payerName = strings.TrimSpace(memberNames[*bill.PaidByMemberID])
-		}
 		if payerName == "" || len(bill.PaymentMethods) == 0 {
 			continue
 		}
@@ -462,9 +327,6 @@ func ComputeTabSummary(tab *models.Tab) {
 		}
 
 		payerName := strings.TrimSpace(bill.PaidByName)
-		if payerName == "" && bill.PaidByMemberID != nil {
-			payerName = strings.TrimSpace(memberNames[*bill.PaidByMemberID])
-		}
 		if payerName == "" {
 			continue
 		}

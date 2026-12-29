@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FaTriangleExclamation } from "react-icons/fa6";
 import AppHandoff from "@/components/AppHandoff";
 import BillBreakdown from "@/components/BillBreakdown";
 import BillHeader from "@/components/BillHeader";
@@ -13,105 +12,36 @@ import { type Bill, deleteBill, getBill } from "@/lib/api";
 import { lazyBillRemainingTotal } from "@/lib/lazy-bill";
 
 interface BillPageClientProps {
+  initialBill: Bill;
   id: string;
   token: string;
 }
 
-type LoadingState =
-  | { status: "loading" }
-  | { status: "retrying"; attempt: number; maxAttempts: number }
-  | { status: "error"; errorType: "invalid_token" | "not_found" | "failed" }
-  | { status: "success"; bill: Bill };
-
-const RETRY_DELAYS = [5000, 10000, 15000];
-
-export default function BillPageClient({ id, token }: BillPageClientProps) {
-  const [state, setState] = useState<LoadingState>({ status: "loading" });
-  const [progress, setProgress] = useState(0);
+export default function BillPageClient({
+  initialBill,
+  id,
+  token,
+}: BillPageClientProps) {
+  const [bill, setBill] = useState<Bill>(initialBill);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleted, setDeleted] = useState(false);
-
-  const fetchBill = useCallback(async () => {
-    setState({ status: "loading" });
-    setProgress(0);
-
-    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
-      try {
-        const bill = await getBill(id, token);
-        setState({ status: "success", bill });
-        return;
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message === "Invalid access token"
-        ) {
-          setState({ status: "error", errorType: "invalid_token" });
-          return;
-        }
-        if (error instanceof Error && error.message === "Bill not found") {
-          setState({ status: "error", errorType: "not_found" });
-          return;
-        }
-
-        // If we have retries left, wait and try again
-        if (attempt < RETRY_DELAYS.length) {
-          const delay = RETRY_DELAYS[attempt];
-          setState({
-            status: "retrying",
-            attempt: attempt + 1,
-            maxAttempts: RETRY_DELAYS.length,
-          });
-
-          // Animate progress bar during the delay
-          setProgress(0);
-          const startTime = Date.now();
-          await new Promise<void>((resolve) => {
-            const interval = setInterval(() => {
-              const elapsed = Date.now() - startTime;
-              const pct = Math.min((elapsed / delay) * 100, 100);
-              setProgress(pct);
-              if (elapsed >= delay) {
-                clearInterval(interval);
-                resolve();
-              }
-            }, 100);
-          });
-        }
-      }
-    }
-
-    // All retries exhausted
-    setState({ status: "error", errorType: "failed" });
-  }, [id, token]);
 
   const refreshBill = useCallback(
     async (updatedBill?: Bill) => {
       if (updatedBill) {
-        setState((current) =>
-          current.status === "success"
-            ? { ...current, bill: updatedBill }
-            : current,
-        );
+        setBill(updatedBill);
         return;
       }
       try {
-        const bill = await getBill(id, token);
-        setState((current) =>
-          current.status === "success" ? { ...current, bill } : current,
-        );
+        setBill(await getBill(id, token));
       } catch {
-        // Keep the current viewer and its interaction state if refresh fails.
+        // Keep showing the current bill if background refresh fails.
       }
     },
     [id, token],
   );
 
-  useEffect(() => {
-    fetchBill();
-  }, [fetchBill]);
-
-  const isLazyBill =
-    state.status === "success" && state.bill.lazy_mode === true;
+  const isLazyBill = bill.lazy_mode === true;
 
   useEffect(() => {
     if (!isLazyBill) return;
@@ -120,12 +50,8 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
       if (refreshing || document.visibilityState !== "visible") return;
       refreshing = true;
       try {
-        const bill = await getBill(id, token);
-        setState((current) =>
-          current.status === "success" && current.bill.lazy_mode
-            ? { ...current, bill }
-            : current,
-        );
+        const next = await getBill(id, token);
+        if (next.lazy_mode) setBill(next);
       } catch {
         // Keep showing the last loaded receipt when a background refresh fails.
       } finally {
@@ -145,109 +71,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     };
   }, [id, isLazyBill, token]);
 
-  // --- Loading state ---
-  if (state.status === "loading") {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-        <div className="text-center">
-          <div className="w-10 h-10 border-3 border-[var(--secondary)] dark:border-white/10 border-t-[var(--primary)] rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-[var(--text-secondary)]">
-            Loading your bill...
-          </p>
-          <p className="mt-1 max-w-xs text-xs text-[var(--text-secondary)]">
-            If this takes a moment, the backend is probably waking up.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Retrying state ---
-  if (state.status === "retrying") {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-        <div className="text-center max-w-sm">
-          <div className="w-10 h-10 border-3 border-[var(--secondary)] dark:border-white/10 border-t-[var(--primary)] rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-base font-semibold text-[var(--accent)] dark:text-white mb-1">
-            Waking up the server...
-          </p>
-          <p className="text-sm text-[var(--text-secondary)] mb-5">
-            This usually takes 10-15 seconds. Hang tight!
-          </p>
-
-          {/* Progress bar */}
-          <div className="w-full h-1.5 bg-[var(--border-light)] dark:bg-[var(--border-dark)] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[var(--primary)] rounded-full transition-all duration-100 ease-linear"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-2">
-            Retry {state.attempt} of {state.maxAttempts}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Error states ---
-  if (state.status === "error") {
-    if (state.errorType === "invalid_token") {
-      return (
-        <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-          <div className="pixel-card text-center rounded-xl p-8 max-w-md">
-            <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
-            <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
-              Invalid Access Token
-            </h1>
-            <p className="text-[var(--text-secondary)]">
-              The access token provided is not valid for this bill.
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    if (state.errorType === "not_found") {
-      return (
-        <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-          <div className="pixel-card text-center rounded-xl p-8 max-w-md">
-            <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
-            <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
-              Bill Not Found
-            </h1>
-            <p className="text-[var(--text-secondary)]">
-              The bill you are looking for does not exist or has been removed.
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    // errorType === "failed" — all retries exhausted
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-        <div className="pixel-card text-center rounded-xl p-8 max-w-md">
-          <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
-          <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
-            Something Went Wrong
-          </h1>
-          <p className="text-[var(--text-secondary)] mb-6">
-            We couldn&apos;t load this bill after several attempts. The server
-            may be temporarily unavailable.
-          </p>
-          <button
-            type="button"
-            onClick={fetchBill}
-            className="pixel-btn px-6 py-3 bg-[var(--primary)] text-white font-bold rounded-lg cursor-pointer"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   if (deleted) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--light-bg)] dark:bg-[var(--dark-bg)]">
@@ -262,9 +85,6 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
       </div>
     );
   }
-
-  // --- Success state ---
-  const { bill } = state;
 
   const hasVenmo =
     bill.payment_methods?.find((pm) => pm.name?.toLowerCase().includes("venmo"))
@@ -301,19 +121,12 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
   }
 
   const handlePaidChange = (shareId: number, paid: boolean) => {
-    setState((current) =>
-      current.status === "success"
-        ? {
-            status: "success",
-            bill: {
-              ...current.bill,
-              person_shares: current.bill.person_shares.map((share) =>
-                share.id === shareId ? { ...share, paid } : share,
-              ),
-            },
-          }
-        : current,
-    );
+    setBill((current) => ({
+      ...current,
+      person_shares: current.person_shares.map((share) =>
+        share.id === shareId ? { ...share, paid } : share,
+      ),
+    }));
   };
 
   const paidCount = bill.person_shares.filter((s) => s.paid).length;

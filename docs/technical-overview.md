@@ -125,7 +125,7 @@ internal/
 │   ├── handler.go      # Multipart upload, MIME validation
 │   └── service.go      # Anthropic Claude Messages API integration
 ├── tab/
-│   ├── handler.go      # Tab CRUD, join, finalize, settlements
+│   ├── handler.go      # Zero-roster trip CRUD, inline bills, claims, payments
 │   ├── service.go      # Finalization logic, member management
 │   └── repository.go   # Tab queries with eager loading
 ```

@@ -1,7 +1,6 @@
 package bill
 
 import (
-	"backend/internal/currency"
 	"backend/pkg/config"
 	"backend/pkg/models"
 	"backend/pkg/safehttp"
@@ -12,7 +11,6 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -20,15 +18,10 @@ import (
 
 type BillHandler struct {
 	service BillService
-	rates   *currency.Service
 }
 
-func NewBillHandler(service BillService, rates ...*currency.Service) *BillHandler {
-	var rateService *currency.Service
-	if len(rates) > 0 {
-		rateService = rates[0]
-	}
-	return &BillHandler{service: service, rates: rateService}
+func NewBillHandler(service BillService) *BillHandler {
+	return &BillHandler{service: service}
 }
 
 func (h *BillHandler) CreateBill(c *gin.Context) {
@@ -52,20 +45,16 @@ func (h *BillHandler) CreateBill(c *gin.Context) {
 		bill.DisplayCurrency = bill.CurrencyCode
 	}
 	if bill.CurrencyCode != bill.DisplayCurrency {
-		if h.rates == nil {
-			c.JSON(503, gin.H{"error": "currency conversion is temporarily unavailable"})
-			return
-		}
-		rate, err := h.rates.GetRate(bill.CurrencyCode, bill.DisplayCurrency)
+		quote, err := h.service.GetExchangeRate(c.Request.Context(), bill.CurrencyCode, bill.DisplayCurrency)
 		if err != nil {
 			c.JSON(503, gin.H{"error": "currency conversion is temporarily unavailable"})
 			return
 		}
-		displayTotal := bill.Total * rate.Value
+		displayTotal := bill.Total * quote.Rate
 		bill.DisplayTotal = &displayTotal
-		bill.ExchangeRate = &rate.Value
-		bill.ExchangeRateSource = rate.Source
-		bill.ExchangeRateDate = rate.UpdatedAt.Format(time.DateOnly)
+		bill.ExchangeRate = &quote.Rate
+		bill.ExchangeRateSource = quote.Source
+		bill.ExchangeRateDate = quote.Date
 	} else {
 		displayTotal := bill.Total
 		bill.DisplayTotal = &displayTotal
@@ -290,58 +279,6 @@ func (h *BillHandler) SplitUnclaimed(c *gin.Context) {
 	}
 	updatedBill.AccessToken = ""
 	c.JSON(200, updatedBill)
-}
-
-func (h *BillHandler) UpdateLazyItemAssignments(c *gin.Context) {
-	bill := h.getBillAndValidate(c)
-	if bill == nil {
-		return
-	}
-	if !requireBillToken(c, bill) {
-		return
-	}
-	if !bill.LazyMode || bill.TabID != nil {
-		c.JSON(400, gin.H{"error": "item claiming is only available on standalone lazy bills"})
-		return
-	}
-	itemID, err := strconv.ParseUint(c.Param("itemId"), 10, 32)
-	if err != nil {
-		c.JSON(400, gin.H{"error": "invalid item id"})
-		return
-	}
-	var body struct {
-		ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
-		Assignments       []models.RawAssignmentInput `json:"assignments"`
-	}
-	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(400, gin.H{"error": "assignments are required"})
-		return
-	}
-	assignments, errMsg := models.ValidateAssignmentInputs(body.Assignments)
-	if errMsg != "" {
-		c.JSON(400, gin.H{"error": errMsg})
-		return
-	}
-	expectedUpdatedAt, parseErr := models.ParseExpectedUpdatedAt(body.ExpectedUpdatedAt)
-	if parseErr != nil {
-		c.JSON(400, gin.H{"error": "invalid expected_updated_at"})
-		return
-	}
-	if err := h.service.UpdateItemAssignments(bill.ID, uint(itemID), assignments, expectedUpdatedAt); err != nil {
-		switch {
-		case errors.Is(err, ErrAssignmentConflict):
-			c.JSON(409, gin.H{"error": "item changed; refresh and try again"})
-		case errors.Is(err, ErrItemAlreadyPaid):
-			c.JSON(409, gin.H{"error": "paid shares cannot be changed"})
-		case errors.Is(err, gorm.ErrRecordNotFound):
-			c.JSON(404, gin.H{"error": "bill item not found"})
-		default:
-			log.Printf("internal error: %v", err)
-			c.JSON(500, gin.H{"error": "an internal error occurred"})
-		}
-		return
-	}
-	c.JSON(200, gin.H{"status": "ok"})
 }
 
 func (h *BillHandler) UpdateLazyItemAssignmentsBatch(c *gin.Context) {

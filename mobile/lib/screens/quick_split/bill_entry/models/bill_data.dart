@@ -65,8 +65,6 @@ class BillData extends ChangeNotifier {
       currencyCode == defaultCurrencyCode ||
       (_exchangeRateQuote.currencyCode == currencyCode &&
           _exchangeRateQuote.isValid);
-  bool hasUsableRateOrCardOverride({bool hasTab = false}) =>
-      hasUsableExchangeRate || (hasTab && (cardOverrideTotal ?? 0) > 0);
   double get usdTotal => _exchangeRateQuote.convertToUSD(total);
 
   void selectCurrency(String value) {
@@ -259,19 +257,6 @@ class BillData extends ChangeNotifier {
   void toggleCustomTipAmount(bool value) {
     useCustomTipAmount = value;
     calculateBill();
-  }
-
-  /// Updates the items list with new items that may have assignments
-  void updateItems(List<BillItem> newItems) {
-    // Clear current items
-    items.clear();
-
-    // Add all new items with their assignments
-    items.addAll(newItems);
-
-    // Recalculate totals
-    calculateItemsTotal();
-    notifyListeners();
   }
 
   /// Populates bill fields from a scanned receipt.

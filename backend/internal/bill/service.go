@@ -38,7 +38,6 @@ type BillService interface {
 	GetBill(id uint) (bill *models.Bill, err error)
 	DeleteBill(id uint) error
 	UpdatePersonSharePaid(billID uint, personName string, paid bool) error
-	UpdateItemAssignments(billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error
 	UpdateItemAssignmentsBatch(billID uint, updates []ItemAssignmentsUpdate) error
 	ToggleItemClaim(billID uint, itemID uint, personName string, splitWays *int, setSplitOnly bool) error
 	SplitUnclaimed(billID uint, participants []string) error
@@ -162,10 +161,6 @@ func (b *billService) DeleteBill(id uint) error {
 
 func (b *billService) UpdatePersonSharePaid(billID uint, personName string, paid bool) error {
 	return b.repo.UpdatePersonSharePaid(billID, personName, paid)
-}
-
-func (b *billService) UpdateItemAssignments(billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error {
-	return b.repo.UpdateItemAssignments(billID, itemID, assignments, expectedUpdatedAt)
 }
 
 func (b *billService) UpdateItemAssignmentsBatch(billID uint, updates []ItemAssignmentsUpdate) error {

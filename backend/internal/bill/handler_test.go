@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -73,84 +72,6 @@ func TestGetExchangeRate_RejectsMalformedCurrencyBeforeProvider(t *testing.T) {
 	}
 	if provider.calls != 0 {
 		t.Fatalf("malformed currency reached provider %d time(s)", provider.calls)
-	}
-}
-
-func TestUpdateLazyItemAssignmentsRequiresLazyBillAndValidToken(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	repo := newMockRepo()
-	handler := NewBillHandler(NewBillService(repo))
-	router := gin.New()
-	router.POST("/api/bills", handler.CreateBill)
-	router.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
-
-	create := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/bills", bytes.NewBufferString(`{"name":"Cafe","total":20,"lazy_mode":true}`))
-	request.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(create, request)
-	if create.Code != http.StatusCreated {
-		t.Fatalf("expected bill creation, got %d: %s", create.Code, create.Body.String())
-	}
-	var created map[string]any
-	if err := json.Unmarshal(create.Body.Bytes(), &created); err != nil {
-		t.Fatal(err)
-	}
-	id := int(created["bill_id"].(float64))
-	token := created["access_token"].(string)
-
-	patchReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%d/items/7/assignments", id), bytes.NewBufferString(`{"assignments":[{"person_name":"Alex","percentage":100}]}`))
-	patchReq.Header.Set("Content-Type", "application/json")
-	patchReq.Header.Set("Authorization", "Bearer "+token)
-	patchRes := httptest.NewRecorder()
-	router.ServeHTTP(patchRes, patchReq)
-	if patchRes.Code != http.StatusOK {
-		t.Fatalf("expected assignment success, got %d: %s", patchRes.Code, patchRes.Body.String())
-	}
-	if repo.updatedBillID != uint(id) || repo.updatedItemID != 7 || len(repo.updatedItems) != 1 || repo.updatedItems[0].PersonName != "Alex" {
-		t.Fatalf("unexpected assignment write: %#v", repo.updatedItems)
-	}
-
-	invalidReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%d/items/7/assignments", id), bytes.NewBufferString(`{"assignments":[{"person_name":"Alex","percentage":101}]}`))
-	invalidReq.Header.Set("Content-Type", "application/json")
-	invalidReq.Header.Set("Authorization", "Bearer "+token)
-	invalidRes := httptest.NewRecorder()
-	router.ServeHTTP(invalidRes, invalidReq)
-	if invalidRes.Code != http.StatusBadRequest {
-		t.Fatalf("expected invalid split to be rejected, got %d", invalidRes.Code)
-	}
-
-	unauthorizedReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%d/items/7/assignments", id), bytes.NewBufferString(`{"assignments":[]}`))
-	unauthorizedReq.Header.Set("Content-Type", "application/json")
-	unauthorizedRes := httptest.NewRecorder()
-	router.ServeHTTP(unauthorizedRes, unauthorizedReq)
-	if unauthorizedRes.Code != http.StatusForbidden {
-		t.Fatalf("expected invalid token rejection, got %d", unauthorizedRes.Code)
-	}
-}
-
-func TestUpdateLazyItemAssignmentsRejectsNonLazyBill(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	repo := newMockRepo()
-	handler := NewBillHandler(NewBillService(repo))
-	router := gin.New()
-	router.POST("/api/bills", handler.CreateBill)
-	router.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
-
-	create := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/bills", bytes.NewBufferString(`{"name":"Cafe","total":20}`))
-	request.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(create, request)
-	var created map[string]any
-	if err := json.Unmarshal(create.Body.Bytes(), &created); err != nil {
-		t.Fatal(err)
-	}
-	patchReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/bills/%v/items/7/assignments", created["bill_id"]), bytes.NewBufferString(`{"assignments":[]}`))
-	patchReq.Header.Set("Content-Type", "application/json")
-	patchReq.Header.Set("Authorization", "Bearer "+created["access_token"].(string))
-	patchRes := httptest.NewRecorder()
-	router.ServeHTTP(patchRes, patchReq)
-	if patchRes.Code != http.StatusBadRequest {
-		t.Fatalf("expected non-lazy bill rejection, got %d", patchRes.Code)
 	}
 }
 

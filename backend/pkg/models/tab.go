@@ -10,7 +10,6 @@ type Tab struct {
 	Description        string            `json:"description"`
 	DisplayCurrency    string            `gorm:"type:char(3);not null;default:'USD'" json:"display_currency"`
 	Bills              []Bill            `gorm:"foreignKey:TabID" json:"bills"`
-	Members            []TabMember       `gorm:"foreignKey:TabID" json:"members,omitempty"`
 	Payments           []TabPayment      `gorm:"foreignKey:TabID;constraint:OnDelete:CASCADE" json:"payments,omitempty"`
 	TotalAmount        float64           `gorm:"-" json:"total_amount"`
 	NetBalances        []NetBalance      `gorm:"-" json:"net_balances"`

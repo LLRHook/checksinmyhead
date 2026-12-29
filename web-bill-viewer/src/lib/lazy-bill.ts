@@ -1,5 +1,41 @@
-import type { Bill, BillItem, ItemAssignment, PersonShare } from "./api";
+import type { BillItem, ItemAssignment, PersonShare } from "./api";
 import { roundCurrency } from "./currency";
+
+export const GLOBAL_NAME_KEY = "billington_display_name";
+export const SPLIT_PRESETS = [1, 2, 3, 4, 5, 6] as const;
+
+export function formatShortNames(assignments: ItemAssignment[]): string {
+  const names = assignments
+    .map((entry) => entry.person_name.trim())
+    .filter(Boolean);
+  if (names.length === 0) return "";
+  if (names.length <= 2) return names.join(" & ");
+  return `${names[0]} +${names.length - 1}`;
+}
+
+export function readSavedTapperName(storageKey: string): string {
+  const raw =
+    localStorage.getItem(storageKey) ?? localStorage.getItem(GLOBAL_NAME_KEY);
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw) as { display_name?: string } | string;
+    const saved =
+      typeof parsed === "string" ? parsed : (parsed.display_name ?? "");
+    return saved.trim();
+  } catch {
+    return raw.trim().length <= 30 ? raw.trim() : "";
+  }
+}
+
+export function writeSavedTapperName(storageKey: string, name: string): void {
+  localStorage.setItem(storageKey, JSON.stringify({ display_name: name }));
+  localStorage.setItem(GLOBAL_NAME_KEY, name);
+}
+
+export function clearSavedTapperName(storageKey: string): void {
+  localStorage.removeItem(storageKey);
+  localStorage.removeItem(GLOBAL_NAME_KEY);
+}
 
 type LazyBillBalance = {
   total: number;
@@ -20,11 +56,6 @@ function billDisplayRate(bill: LazyBillBalance): number {
       ? bill.display_total / bill.total
       : 1;
 }
-
-export type LazyAssignmentDraft = {
-  assignments: ItemAssignment[];
-  expectedUpdatedAt?: string;
-};
 
 export interface ItemSlotSummary {
   effectiveSlots: number;
@@ -87,24 +118,6 @@ export function formatItemClaimSubtitle(
   return `Claimed by ${namesLabel} · tap to split`;
 }
 
-export function updateLazyAssignmentDraft(
-  drafts: Record<number, LazyAssignmentDraft> | null,
-  itemId: number,
-  assignments: ItemAssignment[],
-  currentUpdatedAt?: string,
-): Record<number, LazyAssignmentDraft> {
-  return {
-    ...drafts,
-    [itemId]: {
-      assignments,
-      expectedUpdatedAt:
-        drafts && itemId in drafts
-          ? drafts[itemId].expectedUpdatedAt
-          : currentUpdatedAt,
-    },
-  };
-}
-
 export function lazyBillPaidTotal(bill: LazyBillBalance): number {
   const currency = lazyBillRemainingCurrency(bill);
   const paidTotal = bill.person_shares
@@ -120,86 +133,6 @@ export function lazyBillRemainingTotal(bill: LazyBillBalance): number {
     .reduce((sum, share) => sum + share.total, 0);
   const remaining = Math.max(0, bill.total - paidTotal);
   return roundCurrency(remaining * billDisplayRate(bill), currency);
-}
-
-export function computeLazyPersonPreview(
-  bill: Pick<
-    Bill,
-    | "items"
-    | "person_shares"
-    | "subtotal"
-    | "tax"
-    | "tax_included"
-    | "service_charge"
-    | "tip_amount"
-    | "currency_code"
-  >,
-  personName: string,
-  draftAssignments: Record<number, LazyAssignmentDraft> | null,
-): Pick<
-  PersonShare,
-  | "id"
-  | "person_name"
-  | "subtotal"
-  | "tax_share"
-  | "tip_share"
-  | "total"
-  | "paid"
-> | null {
-  const trimmedName = personName.trim();
-  if (!trimmedName) return null;
-  const key = trimmedName.toLowerCase();
-  const currency = bill.currency_code ?? "USD";
-
-  const currentShare = bill.person_shares.find(
-    (share) => share.person_name.trim().toLowerCase() === key,
-  );
-  const getAssignments = (item: Bill["items"][number]) =>
-    draftAssignments?.[item.id]?.assignments ?? item.assignments ?? [];
-
-  const selectionChanged = bill.items.some(
-    (item) => !lazyAssignmentsEqual(getAssignments(item), item.assignments),
-  );
-  if (!selectionChanged && currentShare) {
-    return currentShare;
-  }
-
-  const rawSubtotal = bill.items.reduce((sum, item) => {
-    const mine = getAssignments(item).find(
-      (entry) => entry.person_name.trim().toLowerCase() === key,
-    );
-    return sum + (mine ? (item.price * mine.percentage) / 100 : 0);
-  }, 0);
-  const subtotal = roundCurrency(rawSubtotal, currency);
-  if (subtotal <= 0) {
-    return {
-      id: currentShare?.id ?? 0,
-      person_name: trimmedName,
-      subtotal: 0,
-      tax_share: 0,
-      tip_share: 0,
-      total: 0,
-      paid: currentShare?.paid ?? false,
-    };
-  }
-
-  const itemsSum = bill.items.reduce((sum, item) => sum + item.price, 0);
-  const proportionBase = bill.subtotal > 0 ? bill.subtotal : itemsSum;
-  const proportion = proportionBase > 0 ? rawSubtotal / proportionBase : 0;
-  const effectiveTaxAndFees =
-    (bill.service_charge ?? 0) + (bill.tax_included ? 0 : bill.tax);
-  const taxShare = roundCurrency(effectiveTaxAndFees * proportion, currency);
-  const tipShare = roundCurrency(bill.tip_amount * proportion, currency);
-
-  return {
-    id: currentShare?.id ?? 0,
-    person_name: trimmedName,
-    subtotal,
-    tax_share: taxShare,
-    tip_share: tipShare,
-    total: roundCurrency(subtotal + taxShare + tipShare, currency),
-    paid: currentShare?.paid ?? false,
-  };
 }
 
 export function lazyBillRemainingCurrency(bill: LazyBillBalance): string {
@@ -223,76 +156,5 @@ export function isLazyItemPaid(
   );
   return assignments.every((assignment) =>
     paidPeople.has(assignment.person_name.trim().toLowerCase()),
-  );
-}
-
-export function isLazyItemSelectionLocked(
-  itemPaid: boolean,
-  currentSharePaid: boolean,
-): boolean {
-  return itemPaid || currentSharePaid;
-}
-
-export function lazyAssignmentsEqual(
-  left: ItemAssignment[] | undefined,
-  right: ItemAssignment[] | undefined,
-): boolean {
-  const a = [...(left ?? [])].sort((x, y) =>
-    x.person_name.localeCompare(y.person_name, undefined, {
-      sensitivity: "base",
-    }),
-  );
-  const b = [...(right ?? [])].sort((x, y) =>
-    x.person_name.localeCompare(y.person_name, undefined, {
-      sensitivity: "base",
-    }),
-  );
-  return (
-    a.length === b.length &&
-    a.every(
-      (assignment, index) =>
-        assignment.person_name.toLowerCase() ===
-          b[index].person_name.toLowerCase() &&
-        Math.abs(assignment.percentage - b[index].percentage) < 0.01,
-    )
-  );
-}
-
-export function remainingLazyPercentage(
-  assignments: ItemAssignment[] | undefined,
-  excludingPerson?: string,
-): number {
-  const assigned = (assignments ?? []).reduce(
-    (sum, assignment) =>
-      assignment.person_name.toLowerCase() === excludingPerson?.toLowerCase()
-        ? sum
-        : sum + assignment.percentage,
-    0,
-  );
-  return Math.max(0, Math.min(100, 100 - assigned));
-}
-
-export function setLazyAssignmentPercentage(
-  assignments: ItemAssignment[] | undefined,
-  personName: string,
-  percentage: number,
-): ItemAssignment[] {
-  const others = (assignments ?? []).filter(
-    (assignment) =>
-      assignment.person_name.toLowerCase() !== personName.toLowerCase(),
-  );
-  const available = remainingLazyPercentage(others);
-  const share = Math.min(available, Math.max(1, Math.round(percentage)));
-  if (share < 1) return others;
-  return [...others, { person_name: personName, percentage: share }];
-}
-
-export function removeLazyAssignmentLeavingRemainder(
-  assignments: ItemAssignment[],
-  personName: string,
-): ItemAssignment[] {
-  return assignments.filter(
-    (assignment) =>
-      assignment.person_name.toLowerCase() !== personName.toLowerCase(),
   );
 }

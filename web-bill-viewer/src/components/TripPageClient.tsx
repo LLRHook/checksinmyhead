@@ -21,7 +21,6 @@ import {
   deleteTab,
   deleteTabPayment,
   getTab,
-  type ItemAssignment,
   type NetBalance,
   removeTabBill,
   splitTabBillUnclaimed,
@@ -31,27 +30,20 @@ import {
 } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
 import {
+  clearSavedTapperName,
   formatItemClaimSubtitle,
+  formatShortNames,
   isLazyItemPaid,
   itemSlotSummary,
+  readSavedTapperName,
+  SPLIT_PRESETS,
+  writeSavedTapperName,
 } from "@/lib/lazy-bill";
 
 interface TripPageClientProps {
   initialTab: Tab;
   tabId: string;
   token: string;
-}
-
-const GLOBAL_NAME_KEY = "billington_display_name";
-const SPLIT_PRESETS = [1, 2, 3, 4, 5, 6];
-
-function formatShortNames(assignments: ItemAssignment[]): string {
-  const names = assignments
-    .map((entry) => entry.person_name.trim())
-    .filter(Boolean);
-  if (names.length === 0) return "";
-  if (names.length <= 2) return names.join(" & ");
-  return `${names[0]} +${names.length - 1}`;
 }
 
 export default function TripPageClient({
@@ -109,17 +101,8 @@ export default function TripPageClient({
   const currency = (tab.display_currency || "USD").toUpperCase();
 
   useEffect(() => {
-    const raw =
-      localStorage.getItem(storageKey) ?? localStorage.getItem(GLOBAL_NAME_KEY);
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw) as { display_name?: string } | string;
-      const saved =
-        typeof parsed === "string" ? parsed : (parsed.display_name ?? "");
-      if (saved.trim()) setName(saved.trim());
-    } catch {
-      if (raw.trim().length <= 30) setName(raw.trim());
-    }
+    const saved = readSavedTapperName(storageKey);
+    if (saved) setName(saved);
   }, [storageKey]);
 
   // Keep trip live when friends claim items or add receipts.
@@ -151,8 +134,7 @@ export default function TripPageClient({
       setError("Enter a name between 1 and 30 characters.");
       return null;
     }
-    localStorage.setItem(storageKey, JSON.stringify({ display_name: trimmed }));
-    localStorage.setItem(GLOBAL_NAME_KEY, trimmed);
+    writeSavedTapperName(storageKey, trimmed);
     setName(trimmed);
     setEditingName(false);
     setError(null);
@@ -443,6 +425,22 @@ export default function TripPageClient({
                 >
                   Save
                 </button>
+                {name && editingName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearSavedTapperName(storageKey);
+                      setName("");
+                      setNameInput("");
+                      setEditingName(false);
+                      setPendingClaim(null);
+                      setError(null);
+                    }}
+                    className="rounded-lg border border-[var(--border-light)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)] dark:border-[var(--border-dark)] dark:hover:text-white cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
             </div>
             {knownPeople.length > 0 && (

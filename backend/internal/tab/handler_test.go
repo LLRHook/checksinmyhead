@@ -5,97 +5,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
-
-type assignmentValidationService struct {
-	TabService
-	updated      bool
-	batchUpdates []BillItemAssignmentsUpdate
-}
-
-func (s *assignmentValidationService) GetTabAuth(uint) (*models.Tab, error) {
-	return &models.Tab{ID: 7, AccessToken: "secret"}, nil
-}
-
-func (s *assignmentValidationService) GetMembers(uint) ([]models.TabMember, error) {
-	return nil, nil
-}
-
-func (s *assignmentValidationService) UpdateBillItemAssignments(uint, uint, uint, []models.ItemAssignment, *time.Time) error {
-	s.updated = true
-	return nil
-}
-
-func (s *assignmentValidationService) UpdateBillItemAssignmentsBatch(_, _ uint, updates []BillItemAssignmentsUpdate) error {
-	s.batchUpdates = updates
-	return nil
-}
-
-func TestUpdateBillItemAssignmentsBatchPassesAllUpdatesTogether(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	service := &assignmentValidationService{}
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Params = gin.Params{{Key: "id", Value: "7"}, {Key: "billId", Value: "9"}}
-	body := `{"updates":[{"item_id":11,"expected_updated_at":"2026-10-12T20:00:00Z","assignments":[{"person_name":"Alex","percentage":100}]},{"item_id":12,"expected_updated_at":"2026-10-12T20:00:00Z","assignments":[]}]}`
-	ctx.Request = httptest.NewRequest("PATCH", "/tabs/7/bills/9/assignments?t=secret", strings.NewReader(body))
-	ctx.Request.Header.Set("Content-Type", "application/json")
-
-	NewTabHandler(service).UpdateBillItemAssignmentsBatch(ctx)
-	if recorder.Code != 200 || len(service.batchUpdates) != 2 {
-		t.Fatalf("status = %d, updates = %#v", recorder.Code, service.batchUpdates)
-	}
-	if service.batchUpdates[0].ItemID != 11 || service.batchUpdates[1].ItemID != 12 {
-		t.Fatalf("unexpected batch updates: %#v", service.batchUpdates)
-	}
-}
-
-func TestUpdateBillItemAssignmentsRejectsInvalidSplits(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	for _, test := range []struct {
-		name string
-		body string
-	}{
-		{name: "over one hundred percent", body: `{"assignments":[{"person_name":"Alex","percentage":150}]}`},
-		{name: "sum exceeds one hundred percent", body: `{"assignments":[{"person_name":"Alex","percentage":60},{"person_name":"Sam","percentage":60}]}`},
-		{name: "duplicate person", body: `{"assignments":[{"person_name":"Alex","percentage":50},{"person_name":"alex","percentage":50}]}`},
-		{name: "empty assignment name", body: `{"assignments":[{"person_name":" ","percentage":100}]}`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			service := &assignmentValidationService{}
-			recorder := httptest.NewRecorder()
-			ctx, _ := gin.CreateTestContext(recorder)
-			ctx.Params = gin.Params{{Key: "id", Value: "7"}, {Key: "billId", Value: "9"}, {Key: "itemId", Value: "11"}}
-			ctx.Request = httptest.NewRequest("PATCH", "/tabs/7/bills/9/items/11?t=secret", strings.NewReader(test.body))
-			ctx.Request.Header.Set("Content-Type", "application/json")
-
-			NewTabHandler(service).UpdateBillItemAssignments(ctx)
-
-			if recorder.Code != 400 || service.updated {
-				t.Fatalf("status = %d, update called = %t; want 400 without update", recorder.Code, service.updated)
-			}
-		})
-	}
-}
-
-type creatorCheckService struct {
-	TabService
-	members []models.TabMember
-	member  *models.TabMember
-}
-
-func (s creatorCheckService) GetMembers(uint) ([]models.TabMember, error) {
-	return s.members, nil
-}
-
-func (s creatorCheckService) GetMemberByToken(string) (*models.TabMember, error) {
-	return s.member, nil
-}
 
 func TestGetTabWithLookupAcceptsBearerAndShareQueryTokens(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -164,20 +77,6 @@ func TestGetTabWithLookupRejectsInvalidIDAndToken(t *testing.T) {
 	}
 }
 
-func TestZeroRosterAllowsActionsWithoutMemberToken(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	service := &removeBillTestService{finalized: true}
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Params = gin.Params{{Key: "id", Value: "7"}, {Key: "billId", Value: "99"}}
-	ctx.Request = httptest.NewRequest("DELETE", "/tabs/7/bills/99?t=secret", nil)
-
-	NewTabHandler(service).RemoveBillFromTab(ctx)
-	if recorder.Code != 200 || service.removedID != 99 {
-		t.Fatalf("expected finalized tab unlink to succeed with tab token, got %d body=%s", recorder.Code, recorder.Body.String())
-	}
-}
-
 type removeBillTestService struct {
 	TabService
 	finalized  bool
@@ -188,10 +87,6 @@ type removeBillTestService struct {
 
 func (s *removeBillTestService) GetTabAuth(id uint) (*models.Tab, error) {
 	return &models.Tab{ID: id, AccessToken: "secret", Finalized: s.finalized}, nil
-}
-
-func (s *removeBillTestService) GetMembers(uint) ([]models.TabMember, error) {
-	return nil, nil
 }
 
 func (s *removeBillTestService) RemoveBillFromTab(tabID uint, billID uint) error {
@@ -258,7 +153,6 @@ func TestInlineTripBillCreationAndPaymentEndpoints(t *testing.T) {
 	if len(repo.tabs[1].Bills) != 1 || repo.tabs[1].Bills[0].Items[0].SplitWays != 3 || len(repo.tabs[1].Bills[0].Items[0].Assignments) != 2 {
 		t.Fatalf("unexpected inline uber bill: %+v", repo.tabs[1].Bills)
 	}
-	// Mock returns stored pointer; real DB loads a fresh row on each GetTab.
 	repo.tabs[1].AccessToken = "tok"
 
 	// Create payment.
