@@ -117,11 +117,11 @@ export default function PrivacyPage() {
               content.
             </p>
             <p>
-              Shared bills and tabs remain online until removed by service
-              operators. There is no in-app deletion control yet, and share
-              tokens do not expire automatically. Clearing app data or
-              uninstalling removes local data only; browser storage can be
-              cleared in your browser settings.
+              Shared bills and tabs automatically expire and are deleted 60 days
+              after their last activity. Anyone with the share link can also
+              delete a bill or trip immediately from the page footer. Clearing
+              app data or uninstalling removes local data only; browser storage
+              can be cleared in your browser settings.
             </p>
             <p>
               To ask questions or request removal of shared data, email{" "}

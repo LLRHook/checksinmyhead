@@ -4,24 +4,24 @@ import BrandLogo from "@/components/BrandLogo";
 import ReceiptDemo from "@/components/ReceiptDemo";
 
 const APP_STORE_URL = "https://apps.apple.com/app/id6746379502";
-const GITHUB_URL = "https://github.com/LLRHook/checksinmyhead";
+const GITHUB_URL = "https://github.com/dhaliwalg/checksinmyhead";
 const DEMO_URL = "https://youtube.com/shorts/T1GHR6JgOX8";
 
 const PILLARS = [
   {
     number: "01",
-    title: "Math that matches the receipt",
-    body: "Multi-quantity lines expand cleanly, pre-tip scans start at 0%, and tax and tip allocate proportionally with cent-accurate rounding so shares always sum to the printed check.",
+    title: "Lazy-first, no rosters",
+    body: "Send one link in the group chat. Friends tap what they had, split shared dishes or Ubers with ÷N spots, and see their exact tax and tip immediately.",
   },
   {
     number: "02",
-    title: "One app, everyone else uses a link",
-    body: "Only the person with the receipt needs Billington. Friends open the link in Safari or Chrome, tap what they had, split shared dishes, and pay via Venmo or copy Zelle in one tap.",
+    title: "One app, zero sign-ups",
+    body: "No accounts, no ads, no paywalls. Friends open links straight in Safari or Chrome and pay via Venmo or copy Zelle, Cash App, or TWINT in one tap.",
   },
   {
     number: "03",
-    title: "Trip tabs when one night becomes three",
-    body: "Drop multiple dinners and grocery runs into a shared tab. Billington keeps running balances across the whole weekend so you settle once at the end.",
+    title: "Built for trips anywhere",
+    body: "Scan receipts in USD, EUR, CHF, JPY, PEN, and 150+ currencies. Tax-included receipts won't double-tax, card overrides beat FX spreads, and Simplified ↔ Direct shows the math.",
   },
 ];
 
@@ -88,7 +88,7 @@ export default function HomePage() {
                 href={APP_STORE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-2xl bg-[var(--primary)] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--primary-dark)]"
+                className="pixel-btn inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-6 py-3.5 text-sm font-bold text-white"
               >
                 <FaApple size={16} />
                 Download Free on iOS
@@ -97,7 +97,7 @@ export default function HomePage() {
                 href={DEMO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-2xl border border-[var(--border-light)] bg-[var(--card-bg-light)] px-5 py-3.5 text-sm font-semibold text-[var(--accent)] transition-colors hover:border-[var(--primary)]/50 dark:border-[var(--border-dark)] dark:bg-[var(--card-bg-dark)] dark:text-white"
+                className="pixel-card inline-flex items-center gap-2 rounded-lg px-5 py-3.5 text-sm font-bold text-[var(--accent)] hover:border-[var(--primary)] dark:text-white"
               >
                 <FaPlay size={11} className="text-[var(--primary)]" />
                 Watch 60s demo
@@ -134,11 +134,8 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {PILLARS.map((pillar) => (
-              <div
-                key={pillar.number}
-                className="rounded-2xl border border-[var(--border-light)] bg-[var(--card-bg-light)] p-6 shadow-sm dark:border-[var(--border-dark)] dark:bg-[var(--card-bg-dark)]"
-              >
-                <span className="font-mono text-xs font-semibold text-[var(--accent-warm)]">
+              <div key={pillar.number} className="pixel-card rounded-xl p-6">
+                <span className="font-mono text-xs font-bold text-[var(--accent-warm)]">
                   {pillar.number}
                 </span>
                 <h3 className="mt-3 text-lg font-semibold text-[var(--accent)] dark:text-white">
@@ -191,8 +188,8 @@ export default function HomePage() {
                 </h3>
                 <ul className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
                   <li>
-                    Shared bills &amp; tabs are stored online behind an unlisted
-                    token link
+                    Shared bills &amp; tabs auto-delete 60 days after last
+                    activity (or delete anytime in 1 tap)
                   </li>
                   <li>
                     Optional receipt scanning sends the photo to Anthropic

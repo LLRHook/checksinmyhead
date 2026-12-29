@@ -10,7 +10,7 @@ export default function DesktopLayout({
   children,
 }: DesktopLayoutProps) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[var(--secondary)] to-white dark:from-[var(--dark-bg)] dark:to-[var(--card-bg-dark)]">
+    <div className="min-h-screen bg-[var(--light-bg)] dark:bg-[var(--dark-bg)]">
       <div className="max-w-6xl mx-auto px-4 py-8 lg:px-8">
         <div className="lg:flex lg:gap-8">
           <aside className="lg:w-80 lg:flex-shrink-0 mb-8 lg:mb-0">

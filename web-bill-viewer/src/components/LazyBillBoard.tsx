@@ -1,38 +1,22 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  FaArrowRight,
-  FaCheck,
-  FaChevronLeft,
-  FaCopy,
-  FaPeopleGroup,
-} from "react-icons/fa6";
+import { FaCheck, FaCopy, FaTrash } from "react-icons/fa6";
 import {
   type Bill,
-  getTab,
+  deleteBill,
   type ItemAssignment,
-  joinTab,
-  updateLazyBillItemAssignmentsBatch,
+  splitBillUnclaimed,
+  toggleBillItemClaim,
   updatePersonSharePaid,
-  updateTabBillItemAssignmentsBatch,
-  updateTabPersonSharePaid,
 } from "@/lib/api";
-import { formatMoney } from "@/lib/currency";
+import { formatMoney, roundCurrency } from "@/lib/currency";
 import {
-  computeLazyPersonPreview,
   isLazyItemPaid,
-  isLazyItemSelectionLocked,
-  type LazyAssignmentDraft,
-  lazyAssignmentsEqual,
+  itemSlotSummary,
   lazyBillPaidTotal,
   lazyBillRemainingCurrency,
   lazyBillRemainingTotal,
-  remainingLazyPercentage,
-  removeLazyAssignmentLeavingRemainder,
-  setLazyAssignmentPercentage,
-  updateLazyAssignmentDraft,
 } from "@/lib/lazy-bill";
 import { buildVenmoPayUrl, buildVenmoWebPayUrl } from "@/lib/venmo";
 
@@ -43,8 +27,8 @@ interface LazyBillBoardProps {
   refreshBill?: (updatedBill?: Bill) => Promise<void>;
 }
 
-type StoredMember = { display_name: string; member_token?: string };
-type Stage = "receipt" | "picker" | "pay";
+const GLOBAL_NAME_KEY = "billington_display_name";
+const SPLIT_PRESETS = [1, 2, 3, 4, 5, 6];
 
 function formatShortNames(assignments: ItemAssignment[]): string {
   const names = assignments
@@ -61,28 +45,28 @@ export default function LazyBillBoard({
   tabId,
   refreshBill,
 }: LazyBillBoardProps) {
-  const router = useRouter();
   const [billOverride, setBillOverride] = useState<{
     source: Bill;
     bill: Bill;
   } | null>(null);
   const bill =
     billOverride?.source === initialBill ? billOverride.bill : initialBill;
-  const [stage, setStage] = useState<Stage>("receipt");
-  const [member, setMember] = useState<StoredMember | null>(null);
+
+  const storageKey = tabId
+    ? `billington_member_${tabId}`
+    : `billington_lazy_bill_${bill.id}`;
+
+  const [name, setName] = useState("");
   const [nameInput, setNameInput] = useState("");
-  const [showJoin, setShowJoin] = useState(false);
-  const [splitItemId, setSplitItemId] = useState<number | null>(null);
-  const [splitPercentage, setSplitPercentage] = useState(50);
-  const [splitMaximum, setSplitMaximum] = useState(100);
-  const [splitUnclaimedCapacity, setSplitUnclaimedCapacity] = useState(100);
-  const [draftAssignments, setDraftAssignments] = useState<Record<
-    number,
-    LazyAssignmentDraft
-  > | null>(null);
-  const [isSavingSelection, setIsSavingSelection] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [pendingItemId, setPendingItemId] = useState<number | null>(null);
+  const [openSplitItemId, setOpenSplitItemId] = useState<number | null>(null);
+  const [busyItemId, setBusyItemId] = useState<number | null>(null);
+  const [isSplittingUnclaimed, setIsSplittingUnclaimed] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
-  const [copiedMethodKey, setCopiedMethodKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,851 +74,662 @@ export default function LazyBillBoard({
   const remainingCurrency = lazyBillRemainingCurrency(bill);
   const paidTotal = lazyBillPaidTotal(bill);
   const remainingTotal = lazyBillRemainingTotal(bill);
-  const storageKey = tabId
-    ? `billington_member_${tabId}`
-    : `billington_lazy_bill_${bill.id}`;
 
   useEffect(() => {
     setIsMobileDevice(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
   }, []);
 
   useEffect(() => {
-    const stored = localStorage.getItem(storageKey);
-    if (!stored) return;
+    const raw =
+      localStorage.getItem(storageKey) ?? localStorage.getItem(GLOBAL_NAME_KEY);
+    if (!raw) return;
     try {
-      const parsed = JSON.parse(stored) as StoredMember | string;
-      setMember(typeof parsed === "string" ? { display_name: parsed } : parsed);
+      const parsed = JSON.parse(raw) as { display_name?: string } | string;
+      const saved =
+        typeof parsed === "string" ? parsed : (parsed.display_name ?? "");
+      if (saved.trim()) setName(saved.trim());
     } catch {
-      localStorage.removeItem(storageKey);
+      if (raw.trim().length <= 30) setName(raw.trim());
     }
   }, [storageKey]);
 
-  useEffect(() => {
-    if (!tabId) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const interval = window.setInterval(refresh, 10_000);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [router, tabId]);
-
-  const name = member?.display_name?.trim() ?? "";
-  const currentShare = bill.person_shares.find(
-    (share) => share.person_name.toLowerCase() === name.toLowerCase(),
-  );
-  const getAssignments = (item: Bill["items"][number]) =>
-    draftAssignments?.[item.id]?.assignments ?? item.assignments ?? [];
-  const assignedItemIds = new Set(
-    bill.items
-      .filter((item) =>
-        getAssignments(item).some(
-          (assignment) =>
-            assignment.person_name.toLowerCase() === name.toLowerCase(),
-        ),
-      )
-      .map((item) => item.id),
-  );
-  const selectionChanged = bill.items.some(
-    (item) => !lazyAssignmentsEqual(getAssignments(item), item.assignments),
-  );
-  const totals = computeLazyPersonPreview(bill, name, draftAssignments);
-
-  const updateDraftAssignments = (
-    item: Bill["items"][number],
-    assignments: ItemAssignment[],
-  ) => {
-    setDraftAssignments((draft) =>
-      updateLazyAssignmentDraft(draft, item.id, assignments, item.updated_at),
-    );
-  };
-
-  const toggleItem = (item: Bill["items"][number]) => {
-    const assignments = getAssignments(item);
-    const mine = assignments.some(
-      (assignment) =>
-        assignment.person_name.toLowerCase() === name.toLowerCase(),
-    );
-    if (mine) {
-      updateDraftAssignments(
-        item,
-        removeLazyAssignmentLeavingRemainder(assignments, name),
-      );
-    } else {
-      const available = remainingLazyPercentage(assignments);
-      if (available > 0) {
-        updateDraftAssignments(
-          item,
-          setLazyAssignmentPercentage(assignments, name, available),
-        );
-      }
-    }
-    setError(null);
-  };
-
-  const refreshViewerBill = async (updatedBill?: Bill) => {
+  const applyUpdatedBill = async (updated: Bill) => {
     if (refreshBill) {
-      await refreshBill(updatedBill);
-      return;
+      await refreshBill(updated);
+    } else {
+      setBillOverride({ source: initialBill, bill: updated });
     }
-    if (updatedBill) {
-      setBillOverride({ source: initialBill, bill: updatedBill });
-      return;
-    }
-    if (tabId) {
-      try {
-        const tab = await getTab(tabId, token);
-        const refreshedBill = tab.bills.find((entry) => entry.id === bill.id);
-        if (refreshedBill) {
-          setBillOverride({ source: initialBill, bill: refreshedBill });
-          return;
-        }
-      } catch {
-        // Fall back to the route refresh if the tab read fails.
-      }
-    }
-    router.refresh();
   };
 
-  const openNamePrompt = (prefill = "") => {
-    setNameInput(prefill);
+  const persistName = (nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed || trimmed.length > 30) {
+      setError("Enter a name between 1 and 30 characters.");
+      return null;
+    }
+    localStorage.setItem(storageKey, JSON.stringify({ display_name: trimmed }));
+    localStorage.setItem(GLOBAL_NAME_KEY, trimmed);
+    setName(trimmed);
+    setEditingName(false);
     setError(null);
-    setShowJoin(true);
+    return trimmed;
   };
 
-  const beginPicking = () => {
-    setError(null);
-    if (!name) openNamePrompt();
-    else setStage("picker");
-  };
+  const currentShare = name
+    ? bill.person_shares.find(
+        (share) => share.person_name.toLowerCase() === name.toLowerCase(),
+      )
+    : undefined;
 
-  const claimIdentityAndOpen = (displayName: string) => {
-    const nextMember = { display_name: displayName };
-    if (!tabId) {
-      localStorage.setItem(storageKey, JSON.stringify(nextMember));
-      setMember(nextMember);
-      setDraftAssignments(null);
-      setError(null);
-      setStage("picker");
-      return;
-    }
-    openNamePrompt(displayName);
-  };
-
-  const reviewSelection = async () => {
-    if (isSavingSelection || currentShare?.paid) return;
-    if (!selectionChanged) {
-      setStage("pay");
-      return;
-    }
-    const updates = bill.items.flatMap((item) => {
-      const assignments = getAssignments(item);
-      if (lazyAssignmentsEqual(assignments, item.assignments)) return [];
-      return [
-        {
-          itemId: item.id,
-          expectedUpdatedAt: draftAssignments?.[item.id]?.expectedUpdatedAt,
-          assignments,
-        },
-      ];
-    });
-    if (updates.some((update) => !update.expectedUpdatedAt)) {
-      setError("Could not verify the receipt version. Refresh and try again.");
-      await refreshViewerBill();
-      setDraftAssignments(null);
-      return;
-    }
-    setIsSavingSelection(true);
+  const runToggleClaim = async (itemId: number, activeName: string) => {
+    setBusyItemId(itemId);
     setError(null);
     try {
-      let updatedBill: Bill | undefined;
-      if (tabId) {
-        if (updates.length) {
-          await updateTabBillItemAssignmentsBatch(
-            tabId,
-            bill.id,
-            updates.map(({ itemId, expectedUpdatedAt, assignments }) => ({
-              item_id: itemId,
-              expected_updated_at: expectedUpdatedAt,
-              assignments,
-            })),
-            token,
-            member?.member_token,
-          );
-        }
-      } else if (updates.length) {
-        updatedBill = await updateLazyBillItemAssignmentsBatch(
-          bill.id,
-          updates.map(({ itemId, expectedUpdatedAt, assignments }) => ({
-            item_id: itemId,
-            expected_updated_at: expectedUpdatedAt,
-            assignments,
-          })),
-          token,
-        );
-      }
-      await refreshViewerBill(updatedBill);
-      setDraftAssignments(null);
-      setStage("pay");
+      const updated = await toggleBillItemClaim(
+        bill.id,
+        itemId,
+        { person_name: activeName },
+        token,
+      );
+      await applyUpdatedBill(updated);
     } catch (caught) {
       setError(
-        caught instanceof Error && caught.message.includes("item changed")
-          ? "Someone updated an item. The receipt has been refreshed."
-          : "Could not save your choices. Try again.",
+        caught instanceof Error ? caught.message : "Could not update item.",
       );
-      await refreshViewerBill();
-      setDraftAssignments(null);
     } finally {
-      setIsSavingSelection(false);
+      setBusyItemId(null);
     }
   };
 
-  const saveName = async () => {
-    const displayName = nameInput.trim();
-    if (!displayName || displayName.length > 30) {
-      setError("Use a name between 1 and 30 characters.");
+  const handleItemTap = async (itemId: number) => {
+    if (busyItemId != null) return;
+    if (!name) {
+      setPendingItemId(itemId);
+      setEditingName(true);
       return;
     }
+    await runToggleClaim(itemId, name);
+  };
+
+  const handleSetSplitWays = async (itemId: number, ways: number) => {
+    setBusyItemId(itemId);
     setError(null);
     try {
-      if (tabId) {
-        const result = await joinTab(tabId, token, displayName);
-        if (!result) throw new Error("join failed");
-        localStorage.setItem(storageKey, JSON.stringify(result));
-        setMember(result);
-      } else {
-        localStorage.setItem(
-          storageKey,
-          JSON.stringify({ display_name: displayName }),
-        );
-        setMember({ display_name: displayName });
-      }
-      setDraftAssignments(null);
-      setShowJoin(false);
-      setStage("picker");
-    } catch {
-      setError("Could not save your name. Try again.");
+      const updated = await toggleBillItemClaim(
+        bill.id,
+        itemId,
+        {
+          person_name: name,
+          split_ways: ways,
+          set_split_only: true,
+        },
+        token,
+      );
+      await applyUpdatedBill(updated);
+      setOpenSplitItemId(null);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Could not update split.",
+      );
+    } finally {
+      setBusyItemId(null);
     }
   };
 
-  const openSplit = (item: Bill["items"][number]) => {
-    const assignments = getAssignments(item);
-    setSplitItemId(item.id);
-    const available = remainingLazyPercentage(assignments, name);
-    const maximum = Math.max(1, Math.floor(available));
-    setSplitMaximum(maximum);
-    setSplitUnclaimedCapacity(available);
-    const mine = assignments.find(
-      (entry) => entry.person_name.toLowerCase() === name.toLowerCase(),
-    );
-    setSplitPercentage(
-      Math.min(maximum, Math.max(1, Math.round(mine?.percentage ?? available))),
-    );
+  const handleSaveName = async () => {
+    const saved = persistName(nameInput);
+    if (!saved) return;
+    if (pendingItemId != null) {
+      const itemId = pendingItemId;
+      setPendingItemId(null);
+      await runToggleClaim(itemId, saved);
+    }
   };
 
-  const setSplit = () => {
-    const item = bill.items.find((entry) => entry.id === splitItemId);
-    if (!item) return;
-    updateDraftAssignments(
-      item,
-      setLazyAssignmentPercentage(getAssignments(item), name, splitPercentage),
-    );
-    setSplitItemId(null);
+  const handleSplitUnclaimed = async () => {
+    setIsSplittingUnclaimed(true);
     setError(null);
+    try {
+      const updated = await splitBillUnclaimed(bill.id, undefined, token);
+      await applyUpdatedBill(updated);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not split unclaimed items.",
+      );
+    } finally {
+      setIsSplittingUnclaimed(false);
+    }
   };
 
-  const markPaid = async () => {
+  const handleMarkPaid = async () => {
     if (!currentShare?.id) return;
     setIsPaying(true);
     setError(null);
     try {
-      if (tabId) {
-        await updateTabPersonSharePaid(
-          tabId,
-          bill.id,
-          currentShare.id,
-          true,
-          token,
-          member?.member_token,
-        );
-      } else {
-        await updatePersonSharePaid(bill.id, currentShare.id, true, token);
+      await updatePersonSharePaid(bill.id, currentShare.id, true, token);
+      if (refreshBill) await refreshBill();
+      else {
+        setBillOverride({
+          source: initialBill,
+          bill: {
+            ...bill,
+            person_shares: bill.person_shares.map((s) =>
+              s.id === currentShare.id ? { ...s, paid: true } : s,
+            ),
+          },
+        });
       }
-      setStage("receipt");
-      await refreshViewerBill();
     } catch {
-      setError("We could not save that payment yet.");
+      setError("Could not mark your share paid yet.");
     } finally {
       setIsPaying(false);
     }
   };
 
-  const copyMethodIdentifier = async (key: string, value: string) => {
+  const copyMethod = async (key: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopiedMethodKey(key);
+      setCopiedKey(key);
       window.setTimeout(() => {
-        setCopiedMethodKey((current) => (current === key ? null : current));
+        setCopiedKey((curr) => (curr === key ? null : curr));
       }, 1800);
     } catch {
-      // Clipboard API may be unavailable in insecure contexts.
+      // Clipboard may be unavailable outside HTTPS.
     }
   };
 
-  const configuredMethods = (bill.payment_methods ?? []).filter(
-    (method) => method.identifier?.trim().length > 0,
-  );
-  const venmo = configuredMethods.find((method) =>
-    method.name.toLowerCase().includes("venmo"),
-  );
-  const tipLabel =
-    bill.tip_percentage > 0
-      ? `Tip (${Math.round(bill.tip_percentage)}%)`
-      : "Tip";
+  const handleDeleteBill = async () => {
+    try {
+      await deleteBill(bill.id, token);
+      setDeleted(true);
+    } catch {
+      setError("Could not delete this bill.");
+    }
+  };
 
+  if (deleted) {
+    return (
+      <div className="pixel-card rounded-xl p-8 text-center">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+          Deleted
+        </p>
+        <h2 className="mt-2 text-xl font-bold text-[var(--accent)] dark:text-white">
+          This shared bill has been removed.
+        </h2>
+      </div>
+    );
+  }
+
+  const configuredMethods = (bill.payment_methods ?? []).filter(
+    (m) => m.identifier?.trim().length > 0,
+  );
+  const venmo = configuredMethods.find((m) =>
+    m.name.toLowerCase().includes("venmo"),
+  );
   const sortedShares = [...bill.person_shares].sort((a, b) =>
     a.person_name.localeCompare(b.person_name, undefined, {
       sensitivity: "base",
     }),
   );
-
-  const paidItemCount = bill.items.filter((item) =>
-    isLazyItemPaid(item.assignments, bill.person_shares),
+  const existingUnpaidNames = sortedShares
+    .filter((s) => !s.paid)
+    .map((s) => s.person_name);
+  const unclaimedCount = bill.items.filter(
+    (item) => !itemSlotSummary(item, currency).isFullyClaimed,
   ).length;
+  const venmoAmountUSD =
+    currentShare && currency !== "USD" && (bill.usd_exchange_rate ?? 0) > 0
+      ? roundCurrency(currentShare.total * (bill.usd_exchange_rate ?? 1), "USD")
+      : currentShare?.total;
 
   return (
-    <div className="space-y-5">
-      {stage === "receipt" && (
-        <>
-          <div className="rounded-3xl bg-[var(--card-bg-light)] p-5 shadow-sm dark:bg-[var(--card-bg-dark)] dark:border dark:border-[var(--border-dark)] sm:p-7">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-                Receipt
-              </p>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {bill.items.length} item{bill.items.length === 1 ? "" : "s"}
-                {paidItemCount > 0 ? ` · ${paidItemCount} paid` : ""}
-              </p>
-            </div>
-
-            <div className="mt-4 divide-y divide-[var(--border-light)] dark:divide-[var(--border-dark)]">
-              {bill.items.map((item) => {
-                const assignments = item.assignments ?? [];
-                const paid = isLazyItemPaid(assignments, bill.person_shares);
-                const claimedPct = assignments.reduce(
-                  (sum, entry) => sum + entry.percentage,
-                  0,
-                );
-                const namesLabel = formatShortNames(assignments);
-                const isPartial = claimedPct > 0 && claimedPct < 99.99;
-
-                return (
-                  <div
-                    className="flex items-center justify-between gap-3 py-3 text-sm text-[var(--accent)] dark:text-white"
-                    key={item.id}
-                  >
-                    <div className="min-w-0">
-                      <span
-                        className={paid ? "line-through opacity-60" : undefined}
-                      >
-                        {item.name}
-                      </span>
-                      {!paid && assignments.length > 0 && (
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                          {isPartial
-                            ? `${Math.round(claimedPct)}% claimed by ${namesLabel} · ${Math.max(0, Math.round(100 - claimedPct))}% open`
-                            : `Claimed by ${namesLabel}`}
-                        </p>
-                      )}
-                    </div>
-                    <span className="flex shrink-0 items-center gap-2">
-                      {paid && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                          {namesLabel ? `${namesLabel} · Paid` : "Paid"}
-                        </span>
-                      )}
-                      <span className={`font-mono ${paid ? "opacity-60" : ""}`}>
-                        {formatMoney(item.price, currency)}
-                      </span>
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 space-y-2 border-t border-[var(--border-light)] pt-4 text-sm dark:border-[var(--border-dark)]">
-              <div className="flex justify-between text-[var(--text-secondary)]">
-                <span>Subtotal</span>
-                <span className="font-mono">
-                  {formatMoney(bill.subtotal, currency)}
-                </span>
-              </div>
-              <div className="flex justify-between text-[var(--text-secondary)]">
-                <span>Tax</span>
-                <span className="font-mono">
-                  {formatMoney(bill.tax, currency)}
-                </span>
-              </div>
-              {bill.tip_amount > 0 && (
-                <div className="flex justify-between text-[var(--text-secondary)]">
-                  <span>{tipLabel}</span>
-                  <span className="font-mono">
-                    {formatMoney(bill.tip_amount, currency)}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between border-t border-[var(--border-light)] pt-2 font-semibold text-[var(--accent)] dark:border-[var(--border-dark)] dark:text-white">
-                <span>Total</span>
-                <span className="font-mono">
-                  {formatMoney(bill.total, currency)}
-                </span>
-              </div>
-              {paidTotal > 0 && (
-                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>Paid so far</span>
-                  <span className="font-mono">
-                    −{formatMoney(paidTotal, remainingCurrency)}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between border-t border-[var(--border-light)] pt-2.5 text-base font-bold text-[var(--accent)] dark:border-[var(--border-dark)] dark:text-white">
-                <span>Remaining balance</span>
-                <span className="font-mono">
-                  {formatMoney(remainingTotal, remainingCurrency)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {sortedShares.length > 0 && (
-            <div className="rounded-3xl bg-[var(--card-bg-light)] p-5 shadow-sm dark:bg-[var(--card-bg-dark)] dark:border dark:border-[var(--border-dark)] sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-                Who&apos;s in so far
-              </p>
-              <div className="mt-3 divide-y divide-[var(--border-light)] dark:divide-[var(--border-dark)]">
-                {sortedShares.map((share) => {
-                  const isMe =
-                    name.length > 0 &&
-                    share.person_name.toLowerCase() === name.toLowerCase();
-                  return (
-                    <div
-                      key={share.id}
-                      className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-semibold text-[var(--accent)] truncate dark:text-white">
-                          {share.person_name}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            share.paid
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                          }`}
-                        >
-                          {share.paid ? "Paid" : "Unpaid"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0">
-                        {!share.paid && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              claimIdentityAndOpen(share.person_name)
-                            }
-                            className="text-xs font-semibold text-[var(--primary-dark)] hover:underline dark:text-[var(--primary-light)] cursor-pointer"
-                          >
-                            {isMe ? "Edit" : "This is me"}
-                          </button>
-                        )}
-                        <span className="font-mono font-semibold text-[var(--accent)] dark:text-white">
-                          {formatMoney(share.total, currency)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="rounded-3xl bg-[var(--primary)] p-5 text-white shadow-lg sm:p-7">
-            <p className="text-sm text-white/85">
-              Choose what you had. We&apos;ll calculate your tax and tip
-              automatically.
-            </p>
-            <button
-              type="button"
-              onClick={beginPicking}
-              className="mt-4 inline-flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 py-4 text-base font-bold text-[var(--primary-dark)] cursor-pointer hover:bg-white/95 transition-colors"
-            >
-              {name ? `Pick items as ${name}` : "Choose my items"}
-              <FaArrowRight size={14} />
-            </button>
-          </div>
-        </>
-      )}
-
-      {stage === "picker" && (
-        <>
-          <button
-            type="button"
-            onClick={() => setStage("receipt")}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] cursor-pointer"
-          >
-            <FaChevronLeft size={12} /> Receipt
-          </button>
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-                Picking as {name}
-              </p>
-              <h2 className="mt-1 text-2xl font-bold text-[var(--accent)] dark:text-white">
-                What did you have?
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => openNamePrompt(name)}
-              className="shrink-0 text-xs font-semibold text-[var(--primary-dark)] hover:underline dark:text-[var(--primary-light)] cursor-pointer"
-            >
-              Change name
-            </button>
-          </div>
-          <div className="overflow-hidden rounded-3xl bg-[var(--card-bg-light)] shadow-sm dark:bg-[var(--card-bg-dark)] dark:border dark:border-[var(--border-dark)]">
-            {bill.items.map((item) => {
-              const assignments = getAssignments(item);
-              const paid = isLazyItemPaid(assignments, bill.person_shares);
-              const mine = assignedItemIds.has(item.id);
-              const available = remainingLazyPercentage(assignments, name);
-              const myAssignment = assignments.find(
-                (entry) =>
-                  entry.person_name.toLowerCase() === name.toLowerCase(),
-              );
-              const locked = isLazyItemSelectionLocked(
-                paid,
-                Boolean(currentShare?.paid),
-              );
-              const unavailable = !mine && available < 1;
-              return (
-                <div
-                  key={item.id}
-                  className={`flex items-center gap-3 border-b border-[var(--border-light)] px-4 py-4 last:border-0 dark:border-[var(--border-dark)] ${locked ? "opacity-50" : ""}`}
-                >
-                  <button
-                    type="button"
-                    aria-label={`${mine ? "Unselect" : "Select"} ${item.name}`}
-                    disabled={unavailable || locked || isSavingSelection}
-                    onClick={() => toggleItem(item)}
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 cursor-pointer disabled:cursor-not-allowed ${mine ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-light)] dark:border-[var(--border-dark)]"}`}
-                  >
-                    {mine && <FaCheck size={12} />}
-                  </button>
-                  <div
-                    className={`min-w-0 flex-1 ${locked ? "line-through" : ""}`}
-                  >
-                    <p className="font-medium text-[var(--accent)] dark:text-white">
-                      {item.name}
-                    </p>
-                    <p className="text-xs text-[var(--text-secondary)] font-mono">
-                      {locked
-                        ? paid
-                          ? "Paid"
-                          : currentShare?.paid
-                            ? "Your share paid"
-                            : "Part of this item paid"
-                        : unavailable
-                          ? `Taken by ${formatShortNames(assignments) || "someone"}`
-                          : mine &&
-                              myAssignment &&
-                              myAssignment.percentage < 100
-                            ? `${Math.round(myAssignment.percentage)}% · ${formatMoney((item.price * myAssignment.percentage) / 100, currency)} of ${formatMoney(item.price, currency)}`
-                            : available < 100
-                              ? `${Math.floor(available)}% unclaimed · ${formatMoney((item.price * available) / 100, currency)}`
-                              : formatMoney(item.price, currency)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={unavailable || locked || isSavingSelection}
-                    onClick={() => openSplit(item)}
-                    aria-label={`Edit split for ${item.name}`}
-                    className="rounded-xl p-3 text-[var(--text-secondary)] hover:bg-[var(--secondary)] dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    <FaPeopleGroup size={15} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {totals && (totals.total > 0 || selectionChanged) && (
-            <div className="space-y-3 rounded-2xl bg-[var(--card-bg-light)] p-4 shadow-sm dark:bg-[var(--card-bg-dark)] dark:border dark:border-[var(--border-dark)]">
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>
-                  Selected:{" "}
-                  <span className="font-mono">
-                    {formatMoney(totals.subtotal, currency)}
-                  </span>
-                  {" + "}
-                  <span className="font-mono">
-                    {formatMoney(totals.tax_share + totals.tip_share, currency)}
-                  </span>{" "}
-                  tax/tip
-                </span>
-                <span className="font-mono text-sm font-bold text-[var(--accent)] dark:text-white">
-                  {formatMoney(totals.total, currency)}
-                </span>
-              </div>
-              <button
-                type="button"
-                disabled={isSavingSelection}
-                onClick={() => void reviewSelection()}
-                className="flex w-full items-center justify-center gap-3 rounded-2xl bg-[var(--primary)] px-5 py-4 font-bold text-white shadow-md disabled:opacity-70 cursor-pointer"
+    <div className="space-y-4">
+      {/* Identity bar */}
+      <div className="pixel-card rounded-xl px-4 py-3">
+        {!name || editingName ? (
+          <div className="space-y-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label
+                htmlFor="lazy-name-input"
+                className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)] shrink-0"
               >
-                {isSavingSelection ? "Saving choices…" : "Review & pay"}
-                {!isSavingSelection && <FaArrowRight size={14} />}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-
-      {stage === "pay" && totals && (
-        <>
-          <button
-            type="button"
-            onClick={() => setStage("picker")}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] cursor-pointer"
-          >
-            <FaChevronLeft size={12} /> Back to items
-          </button>
-          <div className="rounded-3xl bg-[var(--card-bg-light)] p-6 shadow-sm dark:bg-[var(--card-bg-dark)] dark:border dark:border-[var(--border-dark)]">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-              Your total
-            </p>
-            <p className="mt-2 font-mono text-5xl font-bold tracking-tight text-[var(--accent)] dark:text-white">
-              {formatMoney(totals.total, currency)}
-            </p>
-            <div className="mt-6 space-y-2 border-t border-[var(--border-light)] pt-4 text-sm text-[var(--accent)] dark:border-[var(--border-dark)] dark:text-white">
-              <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Your items</span>
-                <span className="font-mono">
-                  {formatMoney(totals.subtotal, currency)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Tax</span>
-                <span className="font-mono">
-                  {formatMoney(totals.tax_share, currency)}
-                </span>
-              </div>
-              {totals.tip_share > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">Tip</span>
-                  <span className="font-mono">
-                    {formatMoney(totals.tip_share, currency)}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="rounded-3xl bg-[var(--card-bg-light)] p-5 shadow-sm dark:bg-[var(--card-bg-dark)] dark:border dark:border-[var(--border-dark)]">
-            {currentShare?.paid ? (
-              <div className="flex items-center gap-3 text-emerald-700 dark:text-emerald-400">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
-                  <FaCheck size={16} />
-                </div>
-                <div>
-                  <h2 className="font-bold">You&apos;re all paid up</h2>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Your items are marked paid on this receipt.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <>
-                <h2 className="font-bold text-lg text-[var(--accent)] dark:text-white">
-                  Send {formatMoney(totals.total, currency)}
-                </h2>
-                {venmo && (
-                  <a
-                    href={
-                      isMobileDevice
-                        ? buildVenmoPayUrl(
-                            venmo.identifier,
-                            totals.total.toFixed(2),
-                            bill.name,
-                          )
-                        : buildVenmoWebPayUrl(
-                            venmo.identifier,
-                            totals.total.toFixed(2),
-                            bill.name,
-                          )
-                    }
-                    target={isMobileDevice ? undefined : "_blank"}
-                    rel={isMobileDevice ? undefined : "noopener noreferrer"}
-                    className="mt-4 flex items-center justify-center rounded-2xl bg-[var(--primary)] px-4 py-4 font-bold text-white no-underline transition-opacity hover:opacity-90"
-                  >
-                    Pay {formatMoney(totals.total, currency)} on Venmo
-                  </a>
-                )}
-                {configuredMethods.length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    {configuredMethods.map((method) => {
-                      const key = `${method.name}-${method.identifier}`;
-                      const copied = copiedMethodKey === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() =>
-                            void copyMethodIdentifier(key, method.identifier)
-                          }
-                          className="flex w-full items-center justify-between rounded-xl border border-[var(--border-light)] px-3.5 py-2.5 text-sm text-[var(--accent)] dark:border-[var(--border-dark)] dark:text-white cursor-pointer"
-                        >
-                          <span>
-                            <span className="text-[var(--text-secondary)]">
-                              {method.name}:{" "}
-                            </span>
-                            <span className="font-semibold">
-                              {method.identifier}
-                            </span>
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary-dark)] dark:text-[var(--primary-light)]">
-                            {copied ? (
-                              <>
-                                <FaCheck size={10} /> Copied
-                              </>
-                            ) : (
-                              <>
-                                <FaCopy size={10} /> Copy
-                              </>
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                {pendingItemId != null
+                  ? "Who's claiming this?"
+                  : "Your name to tap items"}
+              </label>
+              <div className="flex flex-1 gap-2">
+                <input
+                  id="lazy-name-input"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void handleSaveName();
+                  }}
+                  maxLength={30}
+                  placeholder="Alex"
+                  className="min-w-0 flex-1 rounded-lg border-[1.5px] border-[var(--border-light)] bg-white px-3 py-2 text-sm text-[var(--accent)] focus:border-[var(--primary)] focus:outline-none dark:border-[var(--border-dark)] dark:bg-[#0c0f0f] dark:text-white"
+                />
                 <button
                   type="button"
-                  disabled={isPaying || !currentShare?.id}
-                  onClick={markPaid}
-                  className="mt-5 w-full rounded-2xl border border-[var(--border-light)] px-4 py-3.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--secondary)] disabled:opacity-50 dark:border-[var(--border-dark)] dark:text-white dark:hover:bg-white/5 cursor-pointer"
+                  onClick={() => void handleSaveName()}
+                  className="pixel-btn rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-bold uppercase tracking-wide text-white cursor-pointer"
                 >
-                  {isPaying ? "Saving…" : "I've sent payment — Mark as paid"}
+                  Save
                 </button>
-                <p className="mt-2 text-center text-xs text-[var(--text-secondary)]">
-                  Tap after paying so friends see your items are covered.
-                </p>
-              </>
+              </div>
+            </div>
+            {existingUnpaidNames.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  Or tap:
+                </span>
+                {existingUnpaidNames.map((existing) => (
+                  <button
+                    key={existing}
+                    type="button"
+                    onClick={() => {
+                      const saved = persistName(existing);
+                      if (saved && pendingItemId != null) {
+                        const target = pendingItemId;
+                        setPendingItemId(null);
+                        void runToggleClaim(target, saved);
+                      }
+                    }}
+                    className="rounded-md border border-[var(--border-light)] bg-[var(--secondary)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)] hover:border-[var(--primary)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white cursor-pointer"
+                  >
+                    {existing}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-        </>
-      )}
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm text-[var(--accent)] dark:text-white">
+              Tapping as <span className="font-bold">{name}</span>
+              <span className="ml-2 text-xs text-[var(--text-secondary)]">
+                — tap any item you had
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setNameInput(name);
+                setEditingName(true);
+              }}
+              className="font-mono text-xs font-semibold text-[var(--primary-dark)] hover:underline dark:text-[var(--primary-light)] cursor-pointer shrink-0"
+            >
+              Change
+            </button>
+          </div>
+        )}
+      </div>
 
       {error && (
-        <p
-          role="alert"
-          className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/30 dark:text-red-300"
-        >
+        <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
           {error}
         </p>
       )}
-      {showJoin && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="w-full max-w-md rounded-3xl bg-[var(--card-bg-light)] p-6 shadow-2xl dark:bg-[var(--card-bg-dark)]">
-            <h2 className="text-xl font-bold text-[var(--accent)] dark:text-white">
-              What should we call you?
-            </h2>
-            <p className="mt-2 text-sm text-[var(--text-secondary)]">
-              Use a name friends will recognize.
-            </p>
-            <input
-              value={nameInput}
-              maxLength={30}
-              onChange={(event) => setNameInput(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && void saveName()}
-              placeholder="Your name"
-              className="mt-5 w-full rounded-2xl border border-[var(--border-light)] bg-white px-4 py-3 dark:border-[var(--border-dark)] dark:bg-black/20 dark:text-white"
-            />
-            <div className="mt-5 flex gap-3">
+
+      {/* Main thermal receipt card */}
+      <div className="pixel-card rounded-xl p-4 sm:p-6">
+        <div className="flex items-center justify-between gap-2 pb-3">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+            Receipt · {bill.items.length} item
+            {bill.items.length === 1 ? "" : "s"}
+          </p>
+          {unclaimedCount > 0 ? (
+            <span className="font-mono text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded dark:bg-amber-900/40 dark:text-amber-300">
+              {unclaimedCount} open
+            </span>
+          ) : (
+            <span className="font-mono text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded dark:bg-emerald-900/40 dark:text-emerald-300">
+              All claimed
+            </span>
+          )}
+        </div>
+
+        <div className="receipt-rule divide-y divide-dashed divide-[var(--border-light)] dark:divide-[var(--border-dark)]">
+          {bill.items.map((item) => {
+            const assignments = item.assignments ?? [];
+            const summary = itemSlotSummary(item, currency);
+            const paid = isLazyItemPaid(assignments, bill.person_shares);
+            const mine =
+              name.length > 0 &&
+              assignments.some(
+                (a) => a.person_name.toLowerCase() === name.toLowerCase(),
+              );
+            const locked = paid || Boolean(currentShare?.paid);
+            const busy = busyItemId === item.id;
+            const namesLabel = formatShortNames(assignments);
+            const splitOpen = openSplitItemId === item.id;
+
+            return (
+              <div key={item.id} className="py-2.5">
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={locked || busy}
+                    onClick={() => void handleItemTap(item.id)}
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer disabled:cursor-not-allowed ${
+                      locked ? "opacity-55" : ""
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors ${
+                        mine
+                          ? "border-[#1e2d30] bg-[var(--primary)] text-white"
+                          : "border-[var(--border-light)] bg-white dark:border-[var(--border-dark)] dark:bg-[#0c0f0f]"
+                      }`}
+                    >
+                      {mine && <FaCheck size={11} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block truncate text-sm font-medium text-[var(--accent)] dark:text-white ${
+                          paid ? "line-through" : ""
+                        }`}
+                      >
+                        {item.name}
+                      </span>
+                      <span className="block text-[11px] text-[var(--text-secondary)]">
+                        {paid
+                          ? `${namesLabel || "Someone"} · Paid`
+                          : assignments.length === 0
+                            ? summary.effectiveSlots > 1
+                              ? `0/${summary.effectiveSlots} spots · ${formatMoney(summary.perSlotPrice, currency)} each`
+                              : "Tap to claim"
+                            : summary.effectiveSlots > 1
+                              ? `${namesLabel} (${summary.claimedCount}/${summary.effectiveSlots} · ${formatMoney(summary.perSlotPrice, currency)} ea)`
+                              : `Claimed by ${namesLabel} · tap to split`}
+                      </span>
+                    </span>
+                  </button>
+
+                  {!locked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenSplitItemId(splitOpen ? null : item.id)
+                      }
+                      aria-label={`Set split count for ${item.name}`}
+                      className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] font-bold cursor-pointer ${
+                        summary.effectiveSlots > 1 || splitOpen
+                          ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary-dark)] dark:text-[var(--primary-light)]"
+                          : "border-[var(--border-light)] text-[var(--text-secondary)] hover:border-[var(--primary)] dark:border-[var(--border-dark)]"
+                      }`}
+                    >
+                      ÷{summary.effectiveSlots}
+                    </button>
+                  )}
+
+                  <span className="shrink-0 font-mono text-sm font-semibold text-[var(--accent)] dark:text-white">
+                    {formatMoney(item.price, currency)}
+                  </span>
+                </div>
+
+                {splitOpen && (
+                  <div className="mt-2 ml-8 flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-secondary)] mr-1">
+                      Split ways:
+                    </span>
+                    {SPLIT_PRESETS.map((ways) => (
+                      <button
+                        key={ways}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleSetSplitWays(item.id, ways)}
+                        className={`rounded-md border px-2.5 py-1 font-mono text-xs font-bold cursor-pointer ${
+                          (item.split_ways ?? 1) === ways
+                            ? "border-[#1e2d30] bg-[var(--primary)] text-white"
+                            : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white"
+                        }`}
+                      >
+                        ÷{ways}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 1-tap split unclaimed */}
+        {unclaimedCount > 0 && sortedShares.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            <span>
+              {unclaimedCount} item{unclaimedCount === 1 ? "" : "s"} still
+              unclaimed
+            </span>
+            <button
+              type="button"
+              disabled={isSplittingUnclaimed}
+              onClick={() => void handleSplitUnclaimed()}
+              className="rounded-md border border-amber-600/40 bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:bg-amber-900/40 dark:text-amber-100 cursor-pointer"
+            >
+              {isSplittingUnclaimed ? "Splitting…" : "Split evenly"}
+            </button>
+          </div>
+        )}
+
+        {/* Receipt totals */}
+        <div className="receipt-rule mt-3 space-y-1.5 pt-3 text-sm">
+          <div className="flex justify-between text-[var(--text-secondary)]">
+            <span>Subtotal</span>
+            <span className="font-mono">
+              {formatMoney(bill.subtotal, currency)}
+            </span>
+          </div>
+          {bill.tax > 0 && (
+            <div className="flex justify-between text-[var(--text-secondary)]">
+              <span>{bill.tax_included ? "Tax (included)" : "Tax"}</span>
+              <span className="font-mono">
+                {formatMoney(bill.tax, currency)}
+              </span>
+            </div>
+          )}
+          {(bill.service_charge ?? 0) > 0 && (
+            <div className="flex justify-between text-[var(--text-secondary)]">
+              <span>Service charge</span>
+              <span className="font-mono">
+                {formatMoney(bill.service_charge ?? 0, currency)}
+              </span>
+            </div>
+          )}
+          {bill.tip_amount > 0 && (
+            <div className="flex justify-between text-[var(--text-secondary)]">
+              <span>
+                {bill.tip_percentage > 0
+                  ? `Tip (${Math.round(bill.tip_percentage)}%)`
+                  : "Tip"}
+              </span>
+              <span className="font-mono">
+                {formatMoney(bill.tip_amount, currency)}
+              </span>
+            </div>
+          )}
+          <div className="flex justify-between border-t border-[var(--border-light)] pt-2 font-bold text-[var(--accent)] dark:border-[var(--border-dark)] dark:text-white">
+            <span>Total</span>
+            <span className="font-mono">
+              {formatMoney(bill.total, currency)}
+            </span>
+          </div>
+          {paidTotal > 0 && (
+            <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+              <span>Paid so far</span>
+              <span className="font-mono">
+                −{formatMoney(paidTotal, remainingCurrency)}
+              </span>
+            </div>
+          )}
+          <div className="flex justify-between pt-1 text-base font-bold text-[var(--accent)] dark:text-white">
+            <span>Remaining</span>
+            <span className="font-mono">
+              {formatMoney(remainingTotal, remainingCurrency)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Inline Pay Card for current person */}
+      {currentShare && currentShare.total > 0 && (
+        <div className="pixel-card rounded-xl p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                {currentShare.person_name}&apos;s share
+              </p>
+              <p className="mt-0.5 font-mono text-3xl font-bold text-[var(--accent)] dark:text-white">
+                {formatMoney(currentShare.total, currency)}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                Items {formatMoney(currentShare.subtotal, currency)}
+                {currentShare.tax_share > 0
+                  ? ` + Fee/Tax ${formatMoney(currentShare.tax_share, currency)}`
+                  : ""}
+                {currentShare.tip_share > 0
+                  ? ` + Tip ${formatMoney(currentShare.tip_share, currency)}`
+                  : ""}
+              </p>
+            </div>
+            {currentShare.paid && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2.5 py-1 font-mono text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                <FaCheck size={11} /> Paid
+              </span>
+            )}
+          </div>
+
+          {!currentShare.paid && (
+            <div className="mt-4 space-y-2.5">
+              {venmo && venmoAmountUSD != null && (
+                <a
+                  href={
+                    isMobileDevice
+                      ? buildVenmoPayUrl(
+                          venmo.identifier,
+                          venmoAmountUSD.toFixed(2),
+                          bill.name,
+                        )
+                      : buildVenmoWebPayUrl(
+                          venmo.identifier,
+                          venmoAmountUSD.toFixed(2),
+                          bill.name,
+                        )
+                  }
+                  target={isMobileDevice ? undefined : "_blank"}
+                  rel={isMobileDevice ? undefined : "noopener noreferrer"}
+                  className="pixel-btn flex w-full items-center justify-center rounded-lg bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white no-underline"
+                >
+                  Pay {formatMoney(venmoAmountUSD, "USD")} on Venmo
+                </a>
+              )}
+
+              {configuredMethods.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {configuredMethods.map((method) => {
+                    const key = `${method.name}-${method.identifier}`;
+                    const copied = copiedKey === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => void copyMethod(key, method.identifier)}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-light)] bg-[var(--secondary)] px-3 py-2 text-xs text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white cursor-pointer"
+                      >
+                        <span className="truncate font-semibold">
+                          {method.name}: {method.identifier}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                          <FaCopy size={11} />
+                          {copied ? "Copied" : "Copy"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <button
                 type="button"
-                onClick={() => setShowJoin(false)}
-                className="flex-1 rounded-2xl border border-[var(--border-light)] px-4 py-3 text-sm font-semibold text-[var(--text-secondary)] cursor-pointer dark:border-[var(--border-dark)]"
+                disabled={isPaying}
+                onClick={() => void handleMarkPaid()}
+                className="w-full rounded-lg border-[1.5px] border-[var(--border-light)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--accent)] hover:border-[var(--primary)] disabled:opacity-60 dark:border-[var(--border-dark)] dark:bg-[#0c0f0f] dark:text-white cursor-pointer"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void saveName()}
-                className="flex-1 rounded-2xl bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-white cursor-pointer"
-              >
-                Continue
+                {isPaying ? "Saving…" : "I paid — mark my share paid"}
               </button>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* Who's in so far */}
+      {sortedShares.length > 0 && (
+        <div className="pixel-card rounded-xl p-4 sm:p-5">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+            Who&apos;s in so far
+          </p>
+          <div className="mt-2 divide-y divide-dashed divide-[var(--border-light)] dark:divide-[var(--border-dark)]">
+            {sortedShares.map((share) => (
+              <div
+                key={share.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-semibold text-[var(--accent)] dark:text-white">
+                    {share.person_name}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                      share.paid
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                    }`}
+                  >
+                    {share.paid ? "Paid" : "Open"}
+                  </span>
+                </div>
+                <span className="font-mono text-sm font-semibold text-[var(--accent)] dark:text-white">
+                  {formatMoney(share.total, currency)}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}
-      {splitItemId !== null && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="w-full max-w-md rounded-3xl bg-[var(--card-bg-light)] p-6 shadow-2xl dark:bg-[var(--card-bg-dark)]">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-              Split item
-            </p>
-            <h2 className="mt-2 text-xl font-bold text-[var(--accent)] dark:text-white">
-              {`Split ${bill.items.find((item) => item.id === splitItemId)?.name ?? "item"}`}
-            </h2>
-            <p className="mt-2 text-sm text-[var(--text-secondary)]">
-              Choose how much you had. The rest stays available for someone else
-              to claim.
-            </p>
-            <div className="mt-2 flex items-center justify-between text-sm font-semibold text-[var(--accent)] dark:text-white">
-              <span>You · {splitPercentage}%</span>
-              <span>
-                {Math.max(0, splitUnclaimedCapacity - splitPercentage)}%
-                unclaimed
-              </span>
-            </div>
-            <input
-              aria-label="Your share percentage"
-              type="range"
-              min="1"
-              max={splitMaximum}
-              step="1"
-              value={splitPercentage}
-              onChange={(event) =>
-                setSplitPercentage(Number(event.target.value))
-              }
-              className="mt-2 w-full accent-[var(--primary)]"
-            />
-            <div className="mt-5 flex gap-3">
+
+      {/* Retention + 1-tap delete footer */}
+      {!tabId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-[var(--text-secondary)]">
+          <span>Auto-deletes 60 days after last activity</span>
+          {!confirmDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex items-center gap-1 font-medium hover:text-red-600 cursor-pointer"
+            >
+              <FaTrash size={10} /> Delete shared bill
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setSplitItemId(null);
-                }}
-                className="flex-1 rounded-2xl border border-[var(--border-light)] px-4 py-3 text-sm font-semibold text-[var(--text-secondary)] cursor-pointer dark:border-[var(--border-dark)]"
+                onClick={() => void handleDeleteBill()}
+                className="font-bold text-red-600 hover:underline cursor-pointer"
+              >
+                Confirm delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="hover:underline cursor-pointer"
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={setSplit}
-                disabled={splitMaximum < 1}
-                className="flex-1 rounded-2xl bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-white cursor-pointer"
-              >
-                Apply split
-              </button>
-            </div>
-          </div>
+            </span>
+          )}
         </div>
       )}
     </div>
