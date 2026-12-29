@@ -22,9 +22,9 @@ const silkscreen = Silkscreen({
 });
 
 export const metadata: Metadata = {
-  title: "Billington · Split the check, skip the signup",
+  title: "Billington · Split the check, send the link",
   description:
-    "Scan a receipt or drop a trip link in the group chat. Friends tap what they had right in their browser. No accounts needed.",
+    "Scan a receipt or drop a trip link in the group chat. Friends open the link and tap what they had right in their browser.",
 };
 
 export default function RootLayout({

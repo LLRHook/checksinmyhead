@@ -280,8 +280,8 @@ class _SplashScreenState extends State<SplashScreen>
                                   image: true,
                                   child: Image.asset(
                                     'assets/images/billington.png',
-                                    width: 250,
-                                    height: 250,
+                                    width: 240,
+                                    filterQuality: FilterQuality.none,
                                   ),
                                 ),
                               ),

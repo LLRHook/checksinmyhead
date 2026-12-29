@@ -12,6 +12,7 @@ import {
 import AppHandoff from "@/components/AppHandoff";
 import DesktopLayout from "@/components/DesktopLayout";
 import PaymentDetails from "@/components/PaymentDetails";
+import SplitWaysPicker from "@/components/SplitWaysPicker";
 import TabHeader from "@/components/TabHeader";
 import TripAddBillModal from "@/components/TripAddBillModal";
 import TripSettlements from "@/components/TripSettlements";
@@ -37,7 +38,6 @@ import {
   isLazyItemPaid,
   itemSlotSummary,
   readSavedTapperName,
-  SPLIT_PRESETS,
   writeSavedTapperName,
 } from "@/lib/lazy-bill";
 
@@ -473,7 +473,7 @@ export default function TripPageClient({
             <p className="text-sm text-[var(--accent)] dark:text-white">
               Tapping as <span className="font-bold">{name}</span>
               <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                (no signup needed)
+                (tap any item you had)
               </span>
             </p>
             <button
@@ -691,28 +691,19 @@ export default function TripPageClient({
                                 </div>
 
                                 {splitOpen && (
-                                  <div className="mt-1.5 ml-7 flex flex-wrap items-center gap-1">
-                                    {SPLIT_PRESETS.map((ways) => (
-                                      <button
-                                        key={ways}
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() =>
-                                          void handleSetSplitWays(
-                                            bill.id,
-                                            item.id,
-                                            ways,
-                                          )
-                                        }
-                                        className={`rounded-[2px] border-[1.5px] px-2 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
-                                          (item.split_ways ?? 1) === ways
-                                            ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
-                                            : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--accent)]"
-                                        }`}
-                                      >
-                                        {formatSplitLabel(ways)}
-                                      </button>
-                                    ))}
+                                  <div className="mt-1.5 ml-7">
+                                    <SplitWaysPicker
+                                      value={item.split_ways ?? 1}
+                                      disabled={busy}
+                                      commitOnSubmit
+                                      onChange={(ways) =>
+                                        handleSetSplitWays(
+                                          bill.id,
+                                          item.id,
+                                          ways,
+                                        )
+                                      }
+                                    />
                                   </div>
                                 )}
                               </div>

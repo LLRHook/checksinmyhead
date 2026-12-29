@@ -269,7 +269,7 @@ export async function GET(
         >
           <span>{tab ? "One trip," : "Split the"}</span>
           <span style={{ color: "#eab949" }}>
-            {tab ? "zero signup." : "check."}
+            {tab ? "one link." : "check."}
           </span>
         </div>
 
@@ -297,7 +297,7 @@ export async function GET(
         >
           {tab
             ? "Add receipts. See who owes what."
-            : "Tap what you had. No account needed."}
+            : "Tap what you had. Pay back in seconds."}
         </div>
       </div>
     </div>,

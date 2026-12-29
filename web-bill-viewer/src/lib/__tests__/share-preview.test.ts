@@ -44,7 +44,7 @@ describe.each([
     "b",
     "bill",
     "A bill to split",
-    "Open the receipt and tap what you had. No account needed.",
+    "Open the receipt and tap what you had.",
     generateBillMetadata,
   ],
   [
