@@ -401,8 +401,8 @@ export default function TripAddBillModal({
                   htmlFor="card-override-input"
                   className="text-[11px] font-medium text-[var(--text-secondary)]"
                 >
-                  Exact {tripCurrency.toUpperCase()} charged on card (optional —
-                  overrides live FX rate)
+                  Exact {tripCurrency.toUpperCase()} charged on card (optional,
+                  overrides live exchange rate)
                 </label>
                 <input
                   id="card-override-input"
@@ -439,8 +439,8 @@ export default function TripAddBillModal({
               </div>
 
               <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-                  Split between N people
+                <p className="font-pixel text-[10px] font-bold uppercase text-[var(--text-secondary)]">
+                  Split how many ways?
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -448,13 +448,13 @@ export default function TripAddBillModal({
                       key={n}
                       type="button"
                       onClick={() => setSplitWays(n)}
-                      className={`rounded-md border px-3 py-1.5 font-mono text-xs font-bold cursor-pointer ${
+                      className={`rounded-[2px] border-[1.5px] px-2.5 py-1.5 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
                         splitWays === n
-                          ? "border-[#1e2d30] bg-[var(--primary)] text-white"
-                          : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white"
+                          ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
+                          : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)]"
                       }`}
                     >
-                      ÷{n}
+                      {n === 1 ? "Just me" : `${n} ways`}
                     </button>
                   ))}
                   {Number.parseFloat(quickTotal) > 0 && splitWays > 1 && (

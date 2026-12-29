@@ -14,6 +14,7 @@ import {
   clearSavedTapperName,
   formatItemClaimSubtitle,
   formatShortNames,
+  formatSplitLabel,
   isLazyItemPaid,
   itemSlotSummary,
   lazyBillPaidTotal,
@@ -361,7 +362,7 @@ export default function LazyBillBoard({
             <p className="text-sm text-[var(--accent)] dark:text-white">
               Tapping as <span className="font-bold">{name}</span>
               <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                — tap any item you had
+                (tap any item you had)
               </span>
             </p>
             <button
@@ -464,13 +465,13 @@ export default function LazyBillBoard({
                         setOpenSplitItemId(splitOpen ? null : item.id)
                       }
                       aria-label={`Set split count for ${item.name}`}
-                      className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] font-bold cursor-pointer ${
+                      className={`shrink-0 rounded-[2px] border-[1.5px] px-2 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer whitespace-nowrap ${
                         summary.effectiveSlots > 1 || splitOpen
-                          ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary-dark)] dark:text-[var(--primary-light)]"
-                          : "border-[var(--border-light)] text-[var(--text-secondary)] hover:border-[var(--primary)] dark:border-[var(--border-dark)]"
+                          ? "border-[var(--ink-border)] bg-[var(--stamp-gold-bg)] text-[var(--stamp-gold)]"
+                          : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--text-secondary)] hover:border-[var(--ink-border)]"
                       }`}
                     >
-                      ÷{summary.effectiveSlots}
+                      {formatSplitLabel(summary.effectiveSlots)}
                     </button>
                   )}
 
@@ -481,8 +482,8 @@ export default function LazyBillBoard({
 
                 {splitOpen && (
                   <div className="mt-2 ml-8 flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-secondary)] mr-1">
-                      Split ways:
+                    <span className="font-pixel text-[9px] uppercase text-[var(--text-secondary)] mr-1">
+                      Split:
                     </span>
                     {SPLIT_PRESETS.map((ways) => (
                       <button
@@ -490,13 +491,13 @@ export default function LazyBillBoard({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleSetSplitWays(item.id, ways)}
-                        className={`rounded-md border px-2.5 py-1 font-mono text-xs font-bold cursor-pointer ${
+                        className={`rounded-[2px] border-[1.5px] px-2 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
                           (item.split_ways ?? 1) === ways
-                            ? "border-[#1e2d30] bg-[var(--primary)] text-white"
-                            : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white"
+                            ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
+                            : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--accent)]"
                         }`}
                       >
-                        ÷{ways}
+                        {formatSplitLabel(ways)}
                       </button>
                     ))}
                   </div>
@@ -667,7 +668,7 @@ export default function LazyBillBoard({
                 onClick={() => void handleMarkPaid()}
                 className="w-full rounded-lg border-[1.5px] border-[var(--border-light)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--accent)] hover:border-[var(--primary)] disabled:opacity-60 dark:border-[var(--border-dark)] dark:bg-[#0c0f0f] dark:text-white cursor-pointer"
               >
-                {isPaying ? "Saving…" : "I paid — mark my share paid"}
+                {isPaying ? "Saving..." : "Mark my share paid"}
               </button>
             </div>
           )}

@@ -89,10 +89,17 @@ export function itemSlotSummary(
   };
 }
 
+export function formatSplitLabel(ways: number): string {
+  return ways <= 1 ? "Just me" : `${ways} ways`;
+}
+
+export function formatSplitBadge(ways: number): string {
+  return ways <= 1 ? "Just you" : `Split ${ways} ways`;
+}
+
 /**
- * Formats the per-item claim status line, correctly handling items whose
- * unclaimed remainder was split evenly (so a fully claimed 2-of-3 item no
- * longer shows a stale "2/3" label).
+ * Formats the per-item claim status line in plain English, handling items whose
+ * unclaimed remainder was split evenly.
  */
 export function formatItemClaimSubtitle(
   summary: ItemSlotSummary,
@@ -106,14 +113,14 @@ export function formatItemClaimSubtitle(
   }
   if (summary.claimedCount === 0) {
     return summary.effectiveSlots > 1
-      ? `0/${summary.effectiveSlots} spots · ${perSlotFormatted} ea`
+      ? `0 of ${summary.effectiveSlots} claimed · ${perSlotFormatted} each`
       : emptyFallback;
   }
   if (summary.isFullyClaimed && summary.claimedCount < summary.effectiveSlots) {
     return `Split evenly · ${namesLabel}`;
   }
   if (summary.effectiveSlots > 1) {
-    return `${namesLabel} (${summary.claimedCount}/${summary.effectiveSlots} · ${perSlotFormatted} ea)`;
+    return `${namesLabel} (${summary.claimedCount} of ${summary.effectiveSlots} · ${perSlotFormatted} each)`;
   }
   return `Claimed by ${namesLabel} · tap to split`;
 }

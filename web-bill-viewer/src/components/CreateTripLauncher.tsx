@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FaArrowRight, FaXmark } from "react-icons/fa6";
+import { PixelScroll } from "@/components/PixelIcons";
 import { createTab } from "@/lib/api";
 
 const CURRENCY_CHIPS = ["USD", "EUR", "CHF", "JPY", "GBP", "CAD", "PEN"];
@@ -30,7 +31,7 @@ export default function CreateTripLauncher({
       return;
     }
     if (!/^[A-Z]{3}$/.test(normalizedCurrency)) {
-      setError("Use a 3-letter ISO currency code (e.g. USD, CHF, JPY, PEN).");
+      setError("Use a 3-letter currency code like USD, CHF, JPY, or PEN.");
       return;
     }
 
@@ -55,27 +56,28 @@ export default function CreateTripLauncher({
   return (
     <form
       onSubmit={(e) => void handleSubmit(e)}
-      className="pixel-card mt-5 max-w-md rounded-xl p-4 sm:p-5"
+      className="pixel-card mt-5 max-w-md p-4 text-[var(--accent)] sm:p-5"
     >
-      <div className="flex items-center justify-between gap-2 pb-3">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--primary)]">
-          [NEW TRIP LINK · ZERO SIGNUP]
-        </p>
+      <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[var(--border-light)]">
+        <span className="pixel-stamp stamp-gold">
+          <PixelScroll size={13} />
+          New trip link
+        </span>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close trip launcher"
-            className="rounded p-1 text-[var(--text-secondary)] hover:text-[var(--accent)] dark:hover:text-white cursor-pointer"
+            className="rounded-[2px] border border-[var(--border-light)] p-1 text-[var(--text-secondary)] hover:border-[var(--ink-border)] hover:text-[var(--accent)] cursor-pointer"
           >
-            <FaXmark size={14} />
+            <FaXmark size={13} />
           </button>
         )}
       </div>
 
       <label
         htmlFor="hero-trip-name"
-        className="block font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]"
+        className="mt-3 block font-pixel text-[10px] uppercase text-[var(--text-secondary)]"
       >
         Trip name
       </label>
@@ -85,11 +87,11 @@ export default function CreateTripLauncher({
         onChange={(e) => setName(e.target.value)}
         maxLength={60}
         placeholder="Tokyo & Kyoto"
-        className="mt-1.5 w-full rounded-lg border-[1.5px] border-[var(--border-light)] bg-white px-3 py-2.5 text-sm text-[var(--accent)] focus:border-[var(--primary)] focus:outline-none dark:border-[var(--border-dark)] dark:bg-[#0c0f0f] dark:text-white"
+        className="mt-1.5 w-full rounded-[3px] border-2 border-[var(--ink-border)] bg-white px-3 py-2.5 text-sm text-[#152224] focus:border-[var(--primary)] focus:outline-none dark:bg-[#0f2223] dark:text-white"
       />
 
-      <div className="mt-3">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+      <div className="mt-3.5">
+        <p className="font-pixel text-[10px] uppercase text-[var(--text-secondary)]">
           Settle in
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -98,10 +100,10 @@ export default function CreateTripLauncher({
               key={code}
               type="button"
               onClick={() => setCurrency(code)}
-              className={`rounded border px-2 py-1 font-mono text-[11px] font-bold cursor-pointer ${
+              className={`rounded-[3px] border-[1.5px] px-2 py-1 font-mono text-[11px] font-bold cursor-pointer ${
                 normalizedCurrency === code
-                  ? "border-[#1e2d30] bg-[var(--primary)] text-white"
-                  : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white"
+                  ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
+                  : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)]"
               }`}
             >
               {code}
@@ -112,13 +114,13 @@ export default function CreateTripLauncher({
             onChange={(e) => setCurrency(e.target.value.toUpperCase())}
             maxLength={3}
             aria-label="Custom currency code"
-            className="w-14 rounded border border-[var(--border-light)] bg-white px-2 py-1 font-mono text-[11px] uppercase text-[var(--accent)] dark:border-[var(--border-dark)] dark:bg-[#0c0f0f] dark:text-white"
+            className="w-14 rounded-[3px] border-[1.5px] border-[var(--ink-border)] bg-white px-2 py-1 font-mono text-[11px] uppercase text-[#152224] dark:bg-[#0f2223] dark:text-white"
           />
         </div>
       </div>
 
       {error && (
-        <p className="mt-2.5 rounded border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+        <p className="mt-2.5 rounded-[3px] border-[1.5px] border-red-700 bg-red-50 px-2.5 py-1.5 text-xs text-red-900 dark:border-red-500 dark:bg-red-950/60 dark:text-red-200">
           {error}
         </p>
       )}
@@ -126,9 +128,9 @@ export default function CreateTripLauncher({
       <button
         type="submit"
         disabled={submitting}
-        className="pixel-btn mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white disabled:opacity-60 cursor-pointer"
+        className="pixel-btn mt-4 inline-flex w-full items-center justify-center gap-2 bg-[var(--primary)] px-4 py-2.5 font-pixel text-xs font-bold uppercase text-white disabled:opacity-60 cursor-pointer"
       >
-        {submitting ? "Creating…" : "Create Trip Link"}
+        {submitting ? "Creating..." : "Create Trip Link"}
         {!submitting && <FaArrowRight size={11} />}
       </button>
     </form>

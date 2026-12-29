@@ -1,32 +1,55 @@
 @import "tailwindcss";
 
 :root {
-  --primary: #328983;
-  --primary-dark: #256c67;
+  --primary: #2b7a75;
+  --primary-dark: #1f5f5b;
   --primary-light: #4fa6a0;
-  --secondary: #f2f5f4;
-  --accent: #1a2426;
-  --accent-warm: #c9972c;
-  --light-bg: #f2f5f4;
-  --dark-bg: #0c0f0f;
-  --text-dark: #1a2426;
-  --text-light: #eef2f1;
-  --text-secondary: #5e6d70;
-  --border-light: #cfd9d7;
-  --border-dark: #2c3536;
-  --card-bg-light: #fbfcfa;
-  --card-bg-dark: #151a1a;
-  --shadow-pixel: #b6c5c2;
+  --page-bg: #2b7a75;
+  --scroll-bg: #eef3f2;
+  --card-bg: #f8fbfa;
+  --secondary: #e2ebe9;
+  --accent: #152224;
+  --accent-warm: #c8921e;
+  --ink-border: #1a2628;
+  --pixel-shadow: #163f3d;
+  --stamp-gold: #8c620a;
+  --stamp-gold-bg: #fdf3d7;
+  --stamp-paid: #145e44;
+  --stamp-paid-bg: #d7f2e7;
+  --text-dark: #152224;
+  --text-light: #ebf2f1;
+  --text-secondary: #4a5e61;
+  --border-light: #9fb4b1;
+  --border-dark: #3b5c60;
+  --dark-bg: #0f2223;
+  --card-bg-light: #f8fbfa;
+  --card-bg-dark: #1c3538;
 
-  --background: var(--light-bg);
+  --background: var(--page-bg);
   --foreground: var(--text-dark);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text-secondary: #9aa7a9;
-    --shadow-pixel: #040606;
-    --background: var(--dark-bg);
+    --primary: #45a59e;
+    --primary-dark: #2f837d;
+    --primary-light: #6ec2bc;
+    --page-bg: #0f2223;
+    --scroll-bg: #162b2d;
+    --card-bg: #1c3538;
+    --secondary: #122426;
+    --accent: #ebf2f1;
+    --accent-warm: #eab949;
+    --ink-border: #3b5c60;
+    --pixel-shadow: #071112;
+    --stamp-gold: #eab949;
+    --stamp-gold-bg: #2c2614;
+    --stamp-paid: #5cd6a9;
+    --stamp-paid-bg: #13362b;
+    --text-secondary: #9bb1b3;
+    --border-light: #3b5c60;
+
+    --background: var(--page-bg);
     --foreground: var(--text-light);
   }
 }
@@ -34,8 +57,8 @@
 body {
   font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.5;
-  letter-spacing: -0.012em;
-  background-color: var(--background);
+  letter-spacing: -0.01em;
+  background-color: var(--page-bg);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -46,54 +69,96 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tactile thermal-receipt surface with restrained 8-bit edge definition */
-.pixel-card {
-  background-color: var(--card-bg-light);
-  border: 1.5px solid var(--border-light);
-  box-shadow: 2px 2px 0 var(--shadow-pixel);
+.font-pixel {
+  font-family: var(--font-pixel), var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.02em;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* Signature Billington teal pixel-dot canvas */
+.pixel-canvas {
+  background-color: var(--page-bg);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.09) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(10, 26, 26, 0.14) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-position:
+    0 0,
+    12px 12px;
 }
 
 @media (prefers-color-scheme: dark) {
-  .pixel-card {
-    background-color: var(--card-bg-dark);
-    border-color: var(--border-dark);
-    box-shadow: 2px 2px 0 #050707;
+  .pixel-canvas {
+    background-image:
+      radial-gradient(rgba(140, 210, 204, 0.07) 1.5px, transparent 1.5px),
+      radial-gradient(rgba(0, 0, 0, 0.25) 1.5px, transparent 1.5px);
   }
 }
 
+/* Crisp 8-bit framed card with hard offset pixel shadow */
+.pixel-card {
+  background-color: var(--card-bg);
+  border: 2px solid var(--ink-border);
+  border-radius: 3px;
+  box-shadow: 4px 4px 0 var(--pixel-shadow);
+}
+
+/* Inner inset card inside a scroll */
+.pixel-inset {
+  background-color: var(--card-bg);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 3px;
+}
+
 .pixel-btn {
-  border: 1.5px solid #1e2d30;
-  box-shadow: 2px 2px 0 #1e2d30;
+  border: 2px solid var(--ink-border);
+  border-radius: 3px;
+  box-shadow: 3px 3px 0 var(--pixel-shadow);
   transition:
-    transform 80ms ease,
-    box-shadow 80ms ease;
+    transform 70ms steps(2),
+    box-shadow 70ms steps(2);
 }
 
 .pixel-btn:hover:not(:disabled) {
   transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 #1e2d30;
+  box-shadow: 4px 4px 0 var(--pixel-shadow);
 }
 
 .pixel-btn:active:not(:disabled) {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 #1e2d30;
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--pixel-shadow);
 }
 
-@media (prefers-color-scheme: dark) {
-  .pixel-btn {
-    border-color: #3a4a4c;
-    box-shadow: 2px 2px 0 #040606;
-  }
-  .pixel-btn:hover:not(:disabled) {
-    box-shadow: 3px 3px 0 #040606;
-  }
-  .pixel-btn:active:not(:disabled) {
-    box-shadow: 1px 1px 0 #040606;
-  }
+.pixel-stamp {
+  font-family: var(--font-pixel), var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  padding: 4px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stamp-paid {
+  color: var(--stamp-paid);
+  background-color: var(--stamp-paid-bg);
+}
+
+.stamp-gold {
+  color: var(--stamp-gold);
+  background-color: var(--stamp-gold-bg);
 }
 
 .receipt-rule {
-  border-top: 1.5px dashed var(--border-light);
+  border-top: 2px dashed var(--border-light);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -102,55 +167,57 @@ body {
   }
 }
 
-.pixel-dot-bg {
-  background-image: radial-gradient(
-    rgba(26, 36, 38, 0.08) 1px,
-    transparent 1px
-  );
-  background-size: 16px 16px;
+/* Serrated 8-bit receipt scroll wrapper matching Billy's silhouette */
+.receipt-scroll {
+  filter: drop-shadow(4px 4px 0 var(--pixel-shadow));
 }
 
-@media (prefers-color-scheme: dark) {
-  .pixel-dot-bg {
-    background-image: radial-gradient(
-      rgba(238, 242, 241, 0.06) 1px,
-      transparent 1px
-    );
-  }
+.receipt-scroll-body {
+  background-color: var(--scroll-bg);
+  border-left: 2px solid var(--ink-border);
+  border-right: 2px solid var(--ink-border);
 }
 
 .receipt-teeth-top,
 .receipt-teeth-bottom {
-  height: 8px;
+  height: 10px;
   width: 100%;
   background-repeat: repeat-x;
-  background-size: 16px 8px;
+  background-size: 16px 10px;
 }
 
+/* Stepped square teeth matching Billy's pixel silhouette */
 .receipt-teeth-top {
-  background-image:
-    linear-gradient(135deg, var(--card-bg-light) 25%, transparent 25%),
-    linear-gradient(225deg, var(--card-bg-light) 25%, transparent 25%);
-  background-position: 0 8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10' shape-rendering='crispEdges'%3E%3Crect x='0' y='4' width='2' height='6' fill='%23eef3f2'/%3E%3Crect x='2' y='2' width='6' height='8' fill='%23eef3f2'/%3E%3Crect x='8' y='4' width='8' height='6' fill='%23eef3f2'/%3E%3Crect x='0' y='2' width='2' height='2' fill='%231a2628'/%3E%3Crect x='2' y='0' width='6' height='2' fill='%231a2628'/%3E%3Crect x='8' y='2' width='8' height='2' fill='%231a2628'/%3E%3Crect x='0' y='4' width='2' height='6' fill='%231a2628'/%3E%3C/svg%3E");
+  background-position: bottom left;
 }
 
 .receipt-teeth-bottom {
-  background-image:
-    linear-gradient(45deg, var(--card-bg-light) 25%, transparent 25%),
-    linear-gradient(315deg, var(--card-bg-light) 25%, transparent 25%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='16' height='6' fill='%23eef3f2'/%3E%3Crect x='2' y='6' width='6' height='2' fill='%23eef3f2'/%3E%3Crect x='0' y='6' width='2' height='2' fill='%231a2628'/%3E%3Crect x='2' y='8' width='6' height='2' fill='%231a2628'/%3E%3Crect x='8' y='6' width='8' height='2' fill='%231a2628'/%3E%3Crect x='0' y='0' width='2' height='6' fill='%231a2628'/%3E%3C/svg%3E");
+  background-position: top left;
 }
 
 @media (prefers-color-scheme: dark) {
   .receipt-teeth-top {
-    background-image:
-      linear-gradient(135deg, var(--card-bg-dark) 25%, transparent 25%),
-      linear-gradient(225deg, var(--card-bg-dark) 25%, transparent 25%);
-    background-position: 0 8px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10' shape-rendering='crispEdges'%3E%3Crect x='0' y='4' width='2' height='6' fill='%23162b2d'/%3E%3Crect x='2' y='2' width='6' height='8' fill='%23162b2d'/%3E%3Crect x='8' y='4' width='8' height='6' fill='%23162b2d'/%3E%3Crect x='0' y='2' width='2' height='2' fill='%233b5c60'/%3E%3Crect x='2' y='0' width='6' height='2' fill='%233b5c60'/%3E%3Crect x='8' y='2' width='8' height='2' fill='%233b5c60'/%3E%3Crect x='0' y='4' width='2' height='6' fill='%233b5c60'/%3E%3C/svg%3E");
   }
 
   .receipt-teeth-bottom {
-    background-image:
-      linear-gradient(45deg, var(--card-bg-dark) 25%, transparent 25%),
-      linear-gradient(315deg, var(--card-bg-dark) 25%, transparent 25%);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='16' height='6' fill='%23162b2d'/%3E%3Crect x='2' y='6' width='6' height='2' fill='%23162b2d'/%3E%3Crect x='0' y='6' width='2' height='2' fill='%233b5c60'/%3E%3Crect x='2' y='8' width='6' height='2' fill='%233b5c60'/%3E%3Crect x='8' y='6' width='8' height='2' fill='%233b5c60'/%3E%3Crect x='0' y='0' width='2' height='6' fill='%233b5c60'/%3E%3C/svg%3E");
   }
+}
+
+/* Smooth crisp SVG teeth right side cap using a tiny right border trick */
+.receipt-teeth-top::after,
+.receipt-teeth-bottom::after {
+  content: "";
+  display: block;
+  width: 2px;
+  height: 6px;
+  margin-left: auto;
+  background-color: var(--ink-border);
+}
+
+.receipt-teeth-top::after {
+  transform: translateY(4px);
 }

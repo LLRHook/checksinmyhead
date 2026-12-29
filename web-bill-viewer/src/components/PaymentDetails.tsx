@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { FaCheck, FaCopy, FaCreditCard } from "react-icons/fa6";
+import { FaCopy, FaCreditCard } from "react-icons/fa6";
 import { SiApplepay, SiCashapp, SiVenmo, SiZelle } from "react-icons/si";
+import { PixelCheck } from "@/components/PixelIcons";
 import type { PaymentMethod } from "@/lib/api";
 
 interface PaymentDetailsProps {
@@ -51,9 +52,9 @@ export default function PaymentDetails({
   };
 
   return (
-    <div className="mb-6">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)] mb-3 px-1">
-        Payment Methods
+    <div>
+      <h3 className="font-pixel text-[10px] uppercase text-[var(--text-secondary)] mb-2.5">
+        Pay back via
       </h3>
       <div className="space-y-2">
         {visibleMethods.map((method) => {
@@ -65,17 +66,17 @@ export default function PaymentDetails({
               key={key}
               type="button"
               onClick={() => void handleCopy(key, method.identifier)}
-              className="w-full flex items-center justify-between gap-3 rounded-xl border border-[var(--border-light)] bg-[var(--card-bg-light)] px-3 py-2.5 text-left text-[var(--accent)] transition-colors hover:border-[var(--primary)]/50 dark:border-[var(--border-dark)] dark:bg-[var(--card-bg-dark)] dark:text-white cursor-pointer"
+              className="pixel-inset w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left text-[var(--accent)] transition-colors hover:border-[var(--primary)] cursor-pointer"
               aria-label={`Copy ${method.name} ${method.identifier}`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-9 h-9 shrink-0 ${bg} rounded-lg flex items-center justify-center`}
+                  className={`w-8 h-8 shrink-0 ${bg} rounded-[2px] border-[1.5px] border-[var(--ink-border)] flex items-center justify-center`}
                 >
-                  <Icon className="text-white" size={18} />
+                  <Icon className="text-white" size={16} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] text-[var(--text-secondary)] uppercase tracking-wide">
+                  <div className="font-pixel text-[9px] text-[var(--text-secondary)] uppercase">
                     {method.name}
                   </div>
                   <div className="font-semibold text-sm truncate">
@@ -84,20 +85,18 @@ export default function PaymentDetails({
                 </div>
               </div>
               <span
-                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                  copied
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                    : "bg-[var(--secondary)] text-[var(--text-secondary)] dark:bg-white/10"
+                className={`pixel-stamp shrink-0 ${
+                  copied ? "stamp-paid" : "stamp-gold"
                 }`}
               >
                 {copied ? (
                   <>
-                    <FaCheck size={10} />
+                    <PixelCheck size={10} />
                     Copied
                   </>
                 ) : (
                   <>
-                    <FaCopy size={10} />
+                    <FaCopy size={9} />
                     Copy
                   </>
                 )}
