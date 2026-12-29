@@ -19,6 +19,8 @@ import 'package:checks_frontend/config/theme.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/item_assignment_screen.dart';
 import 'package:checks_frontend/screens/quick_split/bill_summary/bill_summary_screen.dart';
 import 'package:checks_frontend/screens/quick_split/item_assignment/models/assignment_result.dart';
+import 'package:checks_frontend/screens/quick_split/participant_selection/participant_selection_sheet.dart';
+import 'package:checks_frontend/services/receipt_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -63,12 +65,14 @@ class BillEntryScreen extends StatefulWidget {
   final List<Person> participants;
   final bool lazyMode;
   final AppTab? tab;
+  final ParsedReceipt? initialScan;
 
   const BillEntryScreen({
     super.key,
     required this.participants,
     this.lazyMode = false,
     this.tab,
+    this.initialScan,
   });
 
   @override
@@ -77,11 +81,32 @@ class BillEntryScreen extends StatefulWidget {
 
 class _BillEntryScreenState extends State<BillEntryScreen> {
   late final BillData _billData;
+  late List<Person> _participants;
+  late bool _lazyMode;
 
   @override
   void initState() {
     super.initState();
     _billData = BillData();
+    _participants = List<Person>.from(widget.participants);
+    _lazyMode = widget.lazyMode;
+    if (widget.initialScan != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _billData.populateFromScan(widget.initialScan!);
+      });
+    }
+  }
+
+  Future<void> _switchToAssignPeople() async {
+    final picked = await pickParticipantsSheet(
+      context,
+      initialParticipants: _participants,
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    setState(() {
+      _participants = picked;
+      _lazyMode = false;
+    });
   }
 
   @override
@@ -118,11 +143,12 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
               ? _billData.scannedVendor!.trim()
               : 'Shared expense';
 
-      if (widget.lazyMode || widget.participants.isEmpty) {
+      if (_lazyMode || _participants.isEmpty) {
         final singleItem = BillItem(
           name: itemName,
           price: _billData.subtotal,
           assignments: {},
+          splitWays: _billData.flatSplitWays,
         );
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -133,6 +159,8 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                   items: [singleItem],
                   subtotal: _billData.subtotal,
                   tax: _billData.tax,
+                  taxIncluded: _billData.taxIncluded,
+                  serviceCharge: _billData.serviceCharge,
                   tipAmount: _billData.tipAmount,
                   total: _billData.total,
                   tipPercentage: _billData.tipPercentage,
@@ -147,30 +175,31 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
         return;
       }
 
-      final count = widget.participants.length;
+      final count = _participants.length;
       final evenPct = 100.0 / count;
       final singleItem = BillItem(
         name: itemName,
         price: _billData.subtotal,
-        assignments: {for (final p in widget.participants) p: evenPct},
+        assignments: {for (final p in _participants) p: evenPct},
       );
       final totalCents = (_billData.total * 100).round();
       final baseCents = totalCents ~/ count;
       final remainder = totalCents - (baseCents * count);
       final shares = <Person, double>{
         for (var i = 0; i < count; i++)
-          widget.participants[i]:
-              (baseCents + (i < remainder ? 1 : 0)) / 100.0,
+          _participants[i]: (baseCents + (i < remainder ? 1 : 0)) / 100.0,
       };
       Navigator.of(context).push(
         MaterialPageRoute(
           builder:
               (context) => BillSummaryScreen(
-                participants: widget.participants,
+                participants: _participants,
                 personShares: shares,
                 items: [singleItem],
                 subtotal: _billData.subtotal,
                 tax: _billData.tax,
+                taxIncluded: _billData.taxIncluded,
+                serviceCharge: _billData.serviceCharge,
                 tipAmount: _billData.tipAmount,
                 total: _billData.total,
                 tipPercentage: _billData.tipPercentage,
@@ -286,7 +315,7 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
   /// Passes all necessary bill information to the next screen for
   /// assigning items to participants.
   void _navigateToItemAssignment() async {
-    if (widget.lazyMode) {
+    if (_lazyMode) {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder:
@@ -296,6 +325,8 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                 items: _billData.items,
                 subtotal: _billData.subtotal,
                 tax: _billData.tax,
+                taxIncluded: _billData.taxIncluded,
+                serviceCharge: _billData.serviceCharge,
                 tipAmount: _billData.tipAmount,
                 total: _billData.total,
                 tipPercentage: _billData.tipPercentage,
@@ -318,6 +349,7 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                 name: item.name,
                 price: item.price,
                 assignments: Map.from(item.assignments),
+                splitWays: item.splitWays,
               ),
             )
             .toList();
@@ -327,7 +359,7 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
       MaterialPageRoute(
         builder:
             (context) => ItemAssignmentScreen(
-              participants: widget.participants,
+              participants: _participants,
               items: originalItems,
               subtotal: _billData.subtotal,
               tax: _billData.tax,
@@ -426,15 +458,25 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               children: [
-                if (!widget.lazyMode) ...[
+                if (!_lazyMode) ...[
                   // Horizontal scrollable list of participant avatars
-                  ParticipantAvatars(participants: widget.participants),
+                  ParticipantAvatars(participants: _participants),
 
                   const SizedBox(height: AppSpacing.large),
+                ] else ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _switchToAssignPeople,
+                      icon: const Icon(Icons.group_add_outlined, size: 18),
+                      label: const Text('Assign People'),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                 ],
 
                 // Scan a receipt to auto-fill bill details
-                const ScanReceiptButton(),
+                ScanReceiptButton(tab: widget.tab),
 
                 const SizedBox(height: AppSpacing.large),
 
@@ -454,8 +496,10 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                 const SizedBox(height: AppSpacing.large),
 
-                // Subtotal and tax input fields
-                const BillTotalSection(),
+                // Subtotal, tax, tax-included, service charge & optional card override
+                BillTotalSection(
+                  settlementCurrency: widget.tab?.displayCurrency,
+                ),
 
                 const SizedBox(height: AppSpacing.large),
 
@@ -469,13 +513,36 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
 
                 Consumer<BillData>(
                   builder: (context, billData, _) {
-                    if (billData.subtotal <= 0 ||
-                        billData.items.isNotEmpty ||
-                        widget.lazyMode ||
-                        widget.participants.isEmpty) {
+                    if (billData.subtotal <= 0 || billData.items.isNotEmpty) {
                       return const SizedBox.shrink();
                     }
                     final colorScheme = Theme.of(context).colorScheme;
+                    if (_lazyMode || _participants.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Split into spots:',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            for (final n in [1, 2, 3, 4])
+                              ChoiceChip(
+                                label: Text(n == 1 ? '1' : '÷$n'),
+                                selected: billData.flatSplitWays == n,
+                                onSelected: (_) => billData.setFlatSplitWays(n),
+                              ),
+                          ],
+                        ),
+                      );
+                    }
                     return Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: Row(
@@ -488,7 +555,7 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'No receipt items? Tap Continue to split evenly across ${widget.participants.length} ${widget.participants.length == 1 ? 'person' : 'people'}.',
+                              'No receipt items? Tap Continue to split evenly across ${_participants.length} ${_participants.length == 1 ? 'person' : 'people'}.',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: colorScheme.onSurfaceVariant,

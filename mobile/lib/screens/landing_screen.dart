@@ -15,9 +15,13 @@
 //     You should have received a copy of the GNU General Public License
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'package:checks_frontend/screens/quick_split/bill_entry/widgets/receipt_review_sheet.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
 import 'package:checks_frontend/screens/recent_bills/recent_bills_screen.dart';
 import 'package:checks_frontend/screens/settings/settings_screen.dart';
+import 'package:checks_frontend/services/offline_receipt_queue.dart';
+import 'package:checks_frontend/widgets/billington_pixel_card.dart';
+import 'package:checks_frontend/widgets/offline_queue_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/tabs/tabs_screen.dart';
@@ -72,11 +76,45 @@ class _LandingScreenState extends State<LandingScreen>
     // Start the animation immediately when screen loads
     _animationController.forward();
 
-    // Silently retry uploading bills missing share URLs
+    // Silently retry uploading bills missing share URLs and load offline queue
     RecentBillsManager().retryPendingUploads();
+    OfflineReceiptQueue.instance.load();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onStartupReady?.call();
     });
+  }
+
+  Future<void> _parseQueuedScan(QueuedReceiptScan scan) async {
+    try {
+      final parsed = await OfflineReceiptQueue.instance.processScan(scan);
+      if (!mounted) return;
+      final confirmed = await showModalBottomSheet<dynamic>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => ReceiptReviewSheet(receipt: parsed),
+      );
+      if (confirmed == null || !mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) => BillEntryScreen(
+                participants: const [],
+                lazyMode: true,
+                initialScan: confirmed,
+              ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -173,179 +211,163 @@ class _LandingScreenState extends State<LandingScreen>
                       opacity: _fadeInAnimation,
                       child: Column(
                         children: [
-                // Logo — prominent brand moment at top
-                SizedBox(height: size.height * 0.04),
+                // Logo — crisp 8-bit brand header
+                SizedBox(height: size.height * 0.03),
                 Semantics(
                   label: 'Billington app logo',
                   image: true,
-                  child: Image.asset(
-                    'assets/images/billington.png',
-                    width: 120,
-                    height: 120,
+                  child: Column(
+                    children: [
+                      Image.asset(
+                        'assets/images/billy.png',
+                        width: 72,
+                        height: 72,
+                        filterQuality: FilterQuality.none,
+                      ),
+                      const SizedBox(height: 8),
+                      Image.asset(
+                        'assets/images/billington.png',
+                        width: 140,
+                        filterQuality: FilterQuality.none,
+                      ),
+                    ],
                   ),
+                ),
+
+                OfflineQueueBanner(
+                  margin: const EdgeInsets.only(top: 16),
+                  onParseScan: _parseQueuedScan,
                 ),
 
                 const Spacer(),
 
-                // Hero: Quick Split button — dramatic primary action
-                ElevatedButton(
-                  onPressed: _showQuickSplitSheet,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
+                // Primary Hero: Lazy-first Split a Bill (no upfront roster)
+                PixelCard(
+                  color: BillingtonPalette.paperLight,
+                  borderColor: BillingtonPalette.borderLight,
+                  onTap: _showLazySplitFlow,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 22,
+                    horizontal: 20,
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.calculate, size: 28),
-                          SizedBox(width: 10),
-                          Text(
-                            'Quick Split',
+                          Icon(
+                            Icons.receipt_long_rounded,
+                            size: 26,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Split a Bill',
                             style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: BillingtonPalette.borderLight,
                             ),
                           ),
                         ],
                       ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Split a bill with friends',
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Scan or enter once · Share a 1-tap claim link',
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: Colors.white70,
+                          fontWeight: FontWeight.w500,
+                          color: BillingtonPalette.inkMutedLight,
                         ),
                       ),
                     ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Secondary option: Classic upfront participant selection
+                TextButton.icon(
+                  onPressed: _showQuickSplitSheet,
+                  icon: const Icon(Icons.group_add_outlined, size: 18),
+                  label: const Text(
+                    'Assign People First',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 20),
 
-                // Lazy mode shortcut
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _showLazySplitFlow,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.22),
-                      ),
-                      backgroundColor: Colors.white.withValues(alpha: 0.08),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                    child: const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                // Secondary row: Trips and Recent Bills
+                Row(
+                  children: [
+                    Expanded(
+                      child: PixelCard(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderColor: Colors.white.withValues(alpha: 0.7),
+                        onTap: _navigateToTabs,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.north_east, size: 24),
-                            SizedBox(width: 10),
+                            Icon(
+                              Icons.luggage_outlined,
+                              size: 26,
+                              color: Colors.white,
+                            ),
+                            SizedBox(height: 6),
                             Text(
-                              "I'm Lazy",
+                              'Trips',
                               style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
                               ),
                             ),
                           ],
                         ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Parse once. Let friends claim later.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w400,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Secondary row: Tabs and Recent Bills in glass container
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      // Tabs button
-                      Expanded(
-                        child: TextButton(
-                          onPressed: _navigateToTabs,
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: PixelCard(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderColor: Colors.white.withValues(alpha: 0.7),
+                        onTap: _navigateToRecentBills,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.history,
+                              size: 26,
+                              color: Colors.white,
                             ),
-                          ),
-                          child: const Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.folder_special_outlined, size: 28),
-                              SizedBox(height: 6),
-                              Text(
-                                'Tabs',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            SizedBox(height: 6),
+                            Text(
+                              'Recent Bills',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-
-                      // Recent Bills button
-                      Expanded(
-                        child: TextButton(
-                          onPressed: _navigateToRecentBills,
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.history, size: 28),
-                              SizedBox(height: 6),
-                              Text(
-                                'Recent Bills',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
 
                 SizedBox(height: size.height * 0.08),

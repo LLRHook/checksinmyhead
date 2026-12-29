@@ -547,6 +547,50 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     );
   }
 
+  Future<void> _deleteSharedBill() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Delete shared link?'),
+            content: const Text(
+              'This permanently deletes this bill from the server and invalidates the link for everyone.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Delete link'),
+              ),
+            ],
+          ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _api.deleteSharedBill(
+        billId: widget.billId,
+        token: widget.token,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () =>
+            _error =
+                error is ApiException
+                    ? error.message
+                    : 'Could not delete shared link.',
+      );
+    }
+  }
+
   Widget _buildSharedBillBody(ThemeData theme, Map<String, dynamic> bill) {
     final billTotal = (bill['total'] as num?)?.toDouble() ?? 0;
     final subtotal = (bill['subtotal'] as num?)?.toDouble() ?? 0;
@@ -714,7 +758,23 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     final bill = _bill!;
     if (!_isLazyMode) {
       return Scaffold(
-        appBar: AppBar(title: Text(bill['name'] as String? ?? 'Shared bill')),
+        appBar: AppBar(
+          title: Text(bill['name'] as String? ?? 'Shared bill'),
+          actions: [
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'delete') _deleteSharedBill();
+              },
+              itemBuilder:
+                  (_) => const [
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete shared link'),
+                    ),
+                  ],
+            ),
+          ],
+        ),
         body: _buildSharedBillBody(theme, bill),
       );
     }
@@ -728,6 +788,20 @@ class _LazyBillClaimScreenState extends State<LazyBillClaimScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(bill['name'] as String? ?? 'Choose your items'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'delete') _deleteSharedBill();
+            },
+            itemBuilder:
+                (_) => const [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete shared link'),
+                  ),
+                ],
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),

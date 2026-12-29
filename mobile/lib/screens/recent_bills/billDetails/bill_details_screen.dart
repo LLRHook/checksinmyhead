@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_model.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
+import 'package:checks_frontend/services/api_service.dart';
 import 'utils/bill_calculations.dart';
 
 /// BillDetailsScreen
@@ -109,6 +110,68 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
   @override
   void dispose() {
     super.dispose();
+  }
+
+  bool get _hasDeletableShareLink {
+    final raw = _bill.shareUrl;
+    if (raw == null || raw.isEmpty) return false;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.pathSegments.length < 2) return false;
+    return uri.pathSegments[uri.pathSegments.length - 2] == 'b' &&
+        (uri.queryParameters['t']?.isNotEmpty ?? false);
+  }
+
+  Future<void> _deleteSharedLink() async {
+    final raw = _bill.shareUrl;
+    if (raw == null || raw.isEmpty) return;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.pathSegments.length < 2) return;
+    final billId = uri.pathSegments.last;
+    final token = uri.queryParameters['t'] ?? '';
+    if (billId.isEmpty || token.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Delete shared link?'),
+            content: const Text(
+              'This permanently deletes the online shared link for this bill. Your local copy stays on this device.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Delete link'),
+              ),
+            ],
+          ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ApiService().deleteSharedBill(billId: billId, token: token);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Shared bill link deleted from server'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   /// Shows the enhanced share sheet with link options (if URL exists) and text receipt
@@ -304,7 +367,15 @@ class _BillDetailsScreenState extends State<BillDetailsScreen> {
       child: SafeArea(
         child: Row(
           children: [
-            // Share button spanning the full width
+            if (_hasDeletableShareLink) ...[
+              IconButton(
+                tooltip: 'Delete shared link',
+                onPressed: _deleteSharedLink,
+                icon: Icon(Icons.delete_outline, color: colorScheme.error),
+              ),
+              const SizedBox(width: 4),
+            ],
+            // Share button spanning the remaining width
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _promptShareOptions, // Opens the options sheet

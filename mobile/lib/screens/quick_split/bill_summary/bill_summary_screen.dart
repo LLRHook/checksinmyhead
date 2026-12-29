@@ -53,6 +53,8 @@ class BillSummaryScreen extends StatefulWidget {
   final List<BillItem> items;
   final double subtotal;
   final double tax;
+  final bool taxIncluded;
+  final double serviceCharge;
   final double tipAmount;
   final double total;
   final Person? birthdayPerson;
@@ -70,6 +72,8 @@ class BillSummaryScreen extends StatefulWidget {
     required this.items,
     required this.subtotal,
     required this.tax,
+    this.taxIncluded = false,
+    this.serviceCharge = 0.0,
     required this.tipAmount,
     required this.total,
     this.birthdayPerson,
@@ -132,6 +136,8 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
       items: widget.items,
       subtotal: widget.subtotal,
       tax: widget.tax,
+      taxIncluded: widget.taxIncluded,
+      serviceCharge: widget.serviceCharge,
       tipAmount: widget.tipAmount,
       total: widget.total,
       birthdayPerson: widget.birthdayPerson,
@@ -188,30 +194,42 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
         BillItem(
           name: widget.items[index].name,
           price: widget.items[index].price,
+          splitWays: widget.items[index].splitWays,
           assignments:
-              _ownerClaimedItems.contains(index) ? {owner: 100.0} : {},
+              _ownerClaimedItems.contains(index)
+                  ? {owner: 100.0 / widget.items[index].splitWays}
+                  : {},
         ),
     ];
 
     final ownerSubtotal = _ownerClaimedItems.fold<double>(
       0,
-      (sum, index) => sum + widget.items[index].price,
+      (sum, index) =>
+          sum +
+          (widget.items[index].price / widget.items[index].splitWays),
     );
     final proportion =
         widget.subtotal > 0
             ? (ownerSubtotal / widget.subtotal).clamp(0.0, 1.0)
             : 0.0;
-    final ownerTax = _roundCents(widget.tax * proportion);
+    final effectiveTax = widget.taxIncluded ? 0.0 : widget.tax;
+    final ownerTax = _roundCents(effectiveTax * proportion);
+    final ownerService = _roundCents(widget.serviceCharge * proportion);
     final ownerTip = _roundCents(widget.tipAmount * proportion);
-    final ownerTotal = _roundCents(ownerSubtotal + ownerTax + ownerTip);
+    final ownerTotal = _roundCents(
+      ownerSubtotal + ownerTax + ownerService + ownerTip,
+    );
 
     _ownerShareTotal = _ownerClaimedItems.isEmpty ? 0.0 : ownerTotal;
     _summaryData = _summaryData.copyWith(
       items: updatedItems,
       subtotal: widget.subtotal,
       tax: widget.tax,
+      taxIncluded: widget.taxIncluded,
+      serviceCharge: widget.serviceCharge,
       tipAmount: widget.tipAmount,
       total: widget.total,
+      paidByName: _ownerName,
       participants: _ownerClaimedItems.isEmpty ? const [] : [owner],
       personShares:
           _ownerClaimedItems.isEmpty ? const {} : {owner: ownerTotal},
@@ -328,12 +346,18 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                             onChanged:
                                 (value) =>
                                     _toggleOwnerItem(index, value ?? false),
-                            title: Text(widget.items[index].name),
+                            title: Text(
+                              widget.items[index].splitWays > 1
+                                  ? '${widget.items[index].name} (1/${widget.items[index].splitWays} spot)'
+                                  : widget.items[index].name,
+                            ),
                             subtitle: Text(
-                              CurrencyFormatter.formatCurrency(
-                                widget.items[index].price,
-                                currencyCode: widget.currencyCode,
-                              ),
+                              widget.items[index].splitWays > 1
+                                  ? '${CurrencyFormatter.formatCurrency(widget.items[index].price / widget.items[index].splitWays, currencyCode: widget.currencyCode)} of ${CurrencyFormatter.formatCurrency(widget.items[index].price, currencyCode: widget.currencyCode)}'
+                                  : CurrencyFormatter.formatCurrency(
+                                    widget.items[index].price,
+                                    currencyCode: widget.currencyCode,
+                                  ),
                             ),
                             contentPadding: EdgeInsets.zero,
                             controlAffinity: ListTileControlAffinity.leading,

@@ -21,9 +21,37 @@ class CurrencyFormatter {
   static final TextInputFormatter currencyFormatter =
       FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}'));
 
+  static const Set<String> zeroDecimalCurrencies = {
+    'JPY',
+    'KRW',
+    'VND',
+    'CLP',
+    'ISK',
+    'PYG',
+    'RWF',
+    'UGX',
+    'XAF',
+    'XOF',
+    'XPF',
+  };
+
+  static bool isZeroDecimal(String currencyCode) {
+    return zeroDecimalCurrencies.contains(currencyCode.trim().toUpperCase());
+  }
+
+  static double roundCurrency(double value, String currencyCode) {
+    if (isZeroDecimal(currencyCode)) {
+      return value.roundToDouble();
+    }
+    return (value * 100).roundToDouble() / 100;
+  }
+
   static String formatCurrency(double value, {String currencyCode = 'USD'}) {
     final code = currencyCode.trim().toUpperCase();
     final prefix = code == 'USD' ? '\$' : '$code ';
+    if (isZeroDecimal(code)) {
+      return '$prefix${value.round()}';
+    }
     return '$prefix${value.toStringAsFixed(2)}';
   }
 }

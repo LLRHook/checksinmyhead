@@ -43,7 +43,11 @@ class TabManager extends ChangeNotifier {
     String name, {
     String description = '',
     String? creatorDisplayName,
+    String displayCurrency = 'USD',
   }) async {
+    final normalizedCurrency = displayCurrency.trim().toUpperCase().isEmpty
+        ? 'USD'
+        : displayCurrency.trim().toUpperCase();
     try {
       final id = await DatabaseProvider.db.insertTab(
         TabsCompanion(
@@ -53,12 +57,14 @@ class TabManager extends ChangeNotifier {
           createdAt: Value(DateTime.now()),
         ),
       );
+      await PreferencesService().setTabDisplayCurrency(id, normalizedCurrency);
 
       await _syncTabToBackend(
         id,
         name,
         description,
         creatorDisplayName: creatorDisplayName,
+        displayCurrency: normalizedCurrency,
       );
 
       final tabData = await DatabaseProvider.db.getTabById(id);
@@ -154,6 +160,7 @@ class TabManager extends ChangeNotifier {
     String name,
     String description, {
     String? creatorDisplayName,
+    String displayCurrency = 'USD',
   }) async {
     try {
       final apiService = ApiService();
@@ -161,6 +168,7 @@ class TabManager extends ChangeNotifier {
         name,
         description,
         creatorDisplayName: creatorDisplayName,
+        displayCurrency: displayCurrency,
       );
 
       final companion = TabsCompanion(
@@ -288,6 +296,65 @@ class TabManager extends ChangeNotifier {
     } catch (_) {
       debugPrint('Error finalizing tab');
       return false;
+    }
+  }
+
+  /// Opens a shared trip link directly without requiring upfront roster signup.
+  Future<AppTab?> openTripLink(String shareUrl) async {
+    try {
+      final uri = Uri.parse(shareUrl.trim());
+      const allowedHosts = {'billingtonapp.vercel.app', 'billington.app'};
+      if (uri.scheme != 'https' || !allowedHosts.contains(uri.host)) {
+        return null;
+      }
+
+      final pathSegments = uri.pathSegments;
+      if (pathSegments.length < 2 || pathSegments[0] != 't') return null;
+
+      final tabId = int.tryParse(pathSegments[1]);
+      final accessToken = uri.queryParameters['t'];
+      if (tabId == null || accessToken == null || accessToken.isEmpty) {
+        return null;
+      }
+
+      final existing = (await DatabaseProvider.db.getAllTabs()).where(
+        (tab) => tab.backendId == tabId && tab.accessToken == accessToken,
+      );
+      if (existing.isNotEmpty) {
+        return _tabDataToAppTab(existing.first);
+      }
+
+      final tabData = await ApiService().getTabData(tabId, accessToken);
+      final localId = await DatabaseProvider.db.insertTab(
+        TabsCompanion(
+          name: Value(tabData['name'] ?? 'Shared Trip'),
+          description: Value(tabData['description'] ?? ''),
+          billIds: const Value(''),
+          backendId: Value(tabId),
+          accessToken: Value(accessToken),
+          shareUrl: Value(shareUrl.trim()),
+          isRemote: const Value(true),
+          createdAt: Value(DateTime.now()),
+        ),
+      );
+
+      final insertedTab = await DatabaseProvider.db.getTabById(localId);
+      if (insertedTab == null) return null;
+
+      final displayCurrency =
+          (tabData['display_currency'] as String? ?? 'USD').toUpperCase();
+      await PreferencesService().setTabDisplayCurrency(
+        localId,
+        displayCurrency,
+      );
+
+      final tab = await _tabDataToAppTab(insertedTab);
+      notifyListeners();
+      return tab;
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      return null;
     }
   }
 

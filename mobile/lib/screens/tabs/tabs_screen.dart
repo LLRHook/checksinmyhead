@@ -56,39 +56,23 @@ class _TabsScreenState extends State<TabsScreen> {
     }
   }
 
-  Future<String?> _ensureDisplayName() async {
-    final existing = (await _prefsService.getDisplayName())?.trim() ?? '';
-    if (existing.isNotEmpty) return existing;
-    if (!mounted) return null;
-
-    final entered = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const _PromptDisplayNameSheet(),
-    );
-    final trimmed = entered?.trim() ?? '';
-    if (trimmed.isEmpty) return null;
-    await _prefsService.saveDisplayName(trimmed);
-    return trimmed;
-  }
-
   void _createNewTab() async {
     HapticFeedback.mediumImpact();
 
-    final tabName = await showModalBottomSheet<String>(
+    final result = await showModalBottomSheet<({String name, String currency})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _CreateTabSheet(),
     );
 
-    if (tabName != null && tabName.trim().isNotEmpty && mounted) {
-      final displayName = await _ensureDisplayName();
-      if (displayName == null || !mounted) return;
+    if (result != null && result.name.trim().isNotEmpty && mounted) {
+      final savedName = (await _prefsService.getDisplayName())?.trim();
       final newTab = await _tabManager.createTab(
-        tabName.trim(),
-        creatorDisplayName: displayName,
+        result.name.trim(),
+        creatorDisplayName:
+            (savedName != null && savedName.isNotEmpty) ? savedName : null,
+        displayCurrency: result.currency,
       );
 
       if (newTab != null && mounted) {
@@ -106,7 +90,7 @@ class _TabsScreenState extends State<TabsScreen> {
       } else if (newTab == null && mounted) {
         AppDialogs.showError(
           context,
-          'Failed to create tab. Please try again.',
+          'Failed to create trip. Please try again.',
         );
       }
     }
@@ -123,28 +107,28 @@ class _TabsScreenState extends State<TabsScreen> {
     );
 
     if (url != null && url.isNotEmpty && mounted) {
-      final displayName = await _ensureDisplayName();
-      if (displayName == null || !mounted) return;
-
       AppTab? tab;
       String? joinError;
       try {
-        tab = await _tabManager.joinTab(url, displayName);
+        tab = await _tabManager.openTripLink(url);
       } on ApiException catch (error) {
         joinError = error.message;
       }
 
-      final joinedTab = tab;
-      if (joinedTab != null && mounted) {
+      final openedTab = tab;
+      if (openedTab != null && mounted) {
         await InviteLinkService().clearPendingInvite();
         if (!mounted) return;
-        setState(() => _tabs.insert(0, joinedTab));
+        final exists = _tabs.any((t) => t.id == openedTab.id);
+        if (!exists) {
+          setState(() => _tabs.insert(0, openedTab));
+        }
 
         final navResult = await Navigator.push(
           context,
           MaterialPageRoute(
             settings: const RouteSettings(name: '/tab-detail'),
-            builder: (context) => TabDetailScreen(tab: joinedTab),
+            builder: (context) => TabDetailScreen(tab: openedTab),
           ),
         );
 
@@ -152,7 +136,7 @@ class _TabsScreenState extends State<TabsScreen> {
       } else if (tab == null && mounted) {
         AppDialogs.showError(
           context,
-          joinError ?? 'Failed to join tab. Check the link and try again.',
+          joinError ?? 'Failed to open trip. Check the link and try again.',
         );
       }
     }
@@ -203,7 +187,7 @@ class _TabsScreenState extends State<TabsScreen> {
           brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50],
       appBar: AppBar(
         title: Text(
-          'Tabs',
+          'Trips',
           style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
@@ -220,7 +204,7 @@ class _TabsScreenState extends State<TabsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.link),
-            tooltip: 'Join Tab',
+            tooltip: 'Open Trip Link',
             onPressed: () => _showJoinSheet(),
           ),
         ],
@@ -237,7 +221,6 @@ class _TabsScreenState extends State<TabsScreen> {
 
   Widget _buildEmptyState() {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(
@@ -246,32 +229,24 @@ class _TabsScreenState extends State<TabsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(
-                  alpha: brightness == Brightness.dark ? 0.15 : 0.08,
-                ),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.folder_special_outlined,
-                size: 64,
-                color: colorScheme.primary,
-              ),
+            Image.asset(
+              'assets/images/billy.png',
+              width: 84,
+              height: 84,
+              filterQuality: FilterQuality.none,
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
             Text(
-              'No Tabs Yet',
+              'No Trips Yet',
               style: textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
                 letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Text(
-              'Group your bills by trip or event.\nPerfect for weekend getaways!',
+              'Create a trip link. Anyone can drop receipts or Ubers and tap what they had — no signup required.',
               textAlign: TextAlign.center,
               style: textTheme.bodyLarge?.copyWith(
                 height: 1.5,
@@ -413,7 +388,7 @@ class _TabsScreenState extends State<TabsScreen> {
         foregroundColor: colorScheme.onPrimary,
         icon: const Icon(Icons.add, size: 22),
         label: const Text(
-          'New Tab',
+          'New Trip',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -593,18 +568,34 @@ class _CreateTabSheet extends StatefulWidget {
 
 class _CreateTabSheetState extends State<_CreateTabSheet> {
   final _nameController = TextEditingController();
+  final _customCurrencyController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  String _selectedCurrency = 'USD';
+
+  static const _quickCurrencies = [
+    'USD',
+    'EUR',
+    'CHF',
+    'JPY',
+    'GBP',
+    'CAD',
+    'PEN',
+  ];
 
   @override
   void dispose() {
     _nameController.dispose();
+    _customCurrencyController.dispose();
     super.dispose();
   }
 
   void _submit() {
     if (_formKey.currentState!.validate()) {
       HapticFeedback.mediumImpact();
-      Navigator.pop(context, _nameController.text);
+      final custom = _customCurrencyController.text.trim().toUpperCase();
+      final currency =
+          RegExp(r'^[A-Z]{3}$').hasMatch(custom) ? custom : _selectedCurrency;
+      Navigator.pop(context, (name: _nameController.text.trim(), currency: currency));
     }
   }
 
@@ -624,9 +615,9 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
       decoration: BoxDecoration(
         color:
             brightness == Brightness.dark ? colorScheme.surface : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -646,54 +637,45 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.edit_note,
-                      color: colorScheme.primary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Text(
-                    'Create New Tab',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 20),
+              Text(
+                'Create New Trip',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                  letterSpacing: -0.4,
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 4),
+              Text(
+                'No upfront roster needed — just share the link.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 18),
               TextFormField(
                 controller: _nameController,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                style: TextStyle(fontSize: 18, color: colorScheme.onSurface),
+                style: TextStyle(fontSize: 17, color: colorScheme.onSurface),
                 decoration: InputDecoration(
-                  hintText: 'Banff Trip',
-                  labelText: 'Tab Name',
+                  hintText: 'Zurich & Tokyo',
+                  labelText: 'Trip Name',
                   prefixIcon: Icon(
-                    Icons.folder_special_outlined,
+                    Icons.luggage_outlined,
                     color: colorScheme.primary,
                   ),
                   filled: true,
                   fillColor: fillColor,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
                       color: colorScheme.primary,
                       width: 2,
@@ -701,30 +683,77 @@ class _CreateTabSheetState extends State<_CreateTabSheet> {
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 18,
+                    vertical: 16,
                   ),
                 ),
                 validator:
                     (value) =>
                         (value == null || value.trim().isEmpty)
-                            ? 'Please enter a name'
+                            ? 'Please enter a trip name'
                             : null,
                 onFieldSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              Text(
+                'Settlement currency',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final code in _quickCurrencies)
+                    ChoiceChip(
+                      label: Text(code),
+                      selected:
+                          _customCurrencyController.text.trim().isEmpty &&
+                          _selectedCurrency == code,
+                      onSelected: (_) {
+                        setState(() {
+                          _selectedCurrency = code;
+                          _customCurrencyController.clear();
+                        });
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _customCurrencyController,
+                maxLength: 3,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  hintText: 'Or type 3-letter ISO code (e.g. MXN)',
+                  filled: true,
+                  fillColor: fillColor,
+                  counterText: '',
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 20),
               FilledButton(
                 onPressed: _submit,
                 style: FilledButton.styleFrom(
                   backgroundColor: colorScheme.primary,
                   foregroundColor: colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 child: const Text(
-                  'Create Tab',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  'Create Trip',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -1001,100 +1030,6 @@ class _DeleteConfirmationSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _PromptDisplayNameSheet extends StatefulWidget {
-  const _PromptDisplayNameSheet();
-
-  @override
-  State<_PromptDisplayNameSheet> createState() =>
-      _PromptDisplayNameSheetState();
-}
-
-class _PromptDisplayNameSheetState extends State<_PromptDisplayNameSheet> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final trimmed = _controller.text.trim();
-    if (trimmed.isEmpty) return;
-    HapticFeedback.mediumImpact();
-    Navigator.pop(context, trimmed);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
-      decoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? colorScheme.surface : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'What\'s your name?',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Friends on this trip will see this name — no account needed.',
-            style: TextStyle(
-              fontSize: 14,
-              color: colorScheme.onSurface.withValues(alpha: 0.65),
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              hintText: 'Your first name',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              prefixIcon: const Icon(Icons.person_outline),
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _submit,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: const Text(
-              'Continue',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
       ),
     );
   }

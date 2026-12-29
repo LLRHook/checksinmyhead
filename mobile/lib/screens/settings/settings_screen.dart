@@ -863,7 +863,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     ),
                                     children: [
                                       Text(
-                                        'Billington has no accounts, but shared bills and tabs are stored online. Receipt scans are sent to Anthropic for extraction. Local data is removed when you clear app data or uninstall; shared data is not.',
+                                        'Billington has no accounts. Shared bills and trips auto-expire 60 days after last activity, or can be deleted immediately with one tap. Receipt photos are never stored on servers; offline queued photos delete from this device right after parsing.',
                                         style: const TextStyle(
                                           color: Colors.white70,
                                           fontSize: 14,
@@ -1011,7 +1011,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                               const Center(
                                 child: Text(
-                                  'Version 2.1.0',
+                                  'Version 2.2.0',
                                   style: TextStyle(
                                     color: Colors.white60,
                                     fontSize: 14,
