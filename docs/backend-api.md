@@ -130,26 +130,6 @@ Get a bill by ID.
 | 403 | `{"error": "token mismatch"}` | Invalid access token |
 | 404 | `{"error": "bill not found"}` | Bill does not exist |
 
-### `PATCH /api/bills/:id/items/:itemId/assignments`
-
-Update one item's claim on a standalone lazy bill. Supply the bill access token as `Authorization: Bearer <token>` or `?t=<token>`. The item timestamp is an optimistic concurrency precondition; stale writes return `409` and should refresh the bill.
-
-**Request Body**
-```json
-{
-  "expected_updated_at": "2026-10-10T17:30:54.055105Z",
-  "assignments": [
-    { "person_name": "Alex", "percentage": 100 }
-  ]
-}
-```
-
-Assignments must use unique, non-empty names of at most 30 characters and total no more than 100 percent; any unassigned percentage remains available to claim. An empty array releases an unpaid item's claim. Paid assignments cannot be removed or changed, while the unclaimed remainder may still be claimed. This endpoint rejects ordinary bills and bills already attached to a trip.
-
-**Response** `200`: `{"status":"ok"}`
-
-**Errors** `400` for invalid assignments/non-lazy bills, `403` for an invalid token, `404` for a missing bill item, and `409` for stale or paid-item conflicts.
-
 ---
 
 ## Tabs
@@ -194,7 +174,7 @@ Get a tab with all bills, items, assignments, person shares, and members.
 
 ### `PATCH /api/tabs/:id?t=token`
 
-Update tab name or description. Blocked if finalized.
+Update tab name, description, or `display_currency`.
 
 **Request Body**
 ```json
@@ -209,111 +189,11 @@ Update tab name or description. Blocked if finalized.
 { "status": "ok" }
 ```
 
-### `POST /api/tabs/:id/bills?t=token&m=memberToken`
+### `POST /api/tabs/:id/bills?t=token`
 
-Add an existing bill to a tab. The `m` parameter is optional and attributes the bill to a member.
+Create a bill inline inside a trip (zero-roster path) or attach an existing standalone bill (`bill_id`).
 
-**Request Body**
-```json
-{ "bill_id": 5 }
-```
-
-**Response** `200`
-```json
-{ "status": "ok" }
-```
-
-**Errors**
-- `400` if tab is finalized.
-
----
-
-## Finalization & Settlements
-
-### `POST /api/tabs/:id/finalize?t=token&m=memberToken`
-
-Finalize a tab: validate all images are processed, compute per-person settlement amounts, lock the tab.
-
-If the tab has members, only the creator (`role: "creator"`) can finalize.
-
-**Response** `200` — Array of created settlements.
-```json
-[
-  { "id": 1, "tab_id": 1, "person_name": "Alice", "amount": 90.00, "paid": false },
-  { "id": 2, "tab_id": 1, "person_name": "Bob", "amount": 60.00, "paid": false }
-]
-```
-
-**Errors**
-| Status | Body | Meaning |
-|--------|------|---------|
-| 400 | `{"error": "tab is already finalized"}` | Already finalized |
-| 400 | `{"error": "tab has no bills"}` | No bills to settle |
-| 400 | `{"error": "all images must be marked as processed before finalizing"}` | Unprocessed images |
-| 403 | `{"error": "only the tab creator can finalize"}` | Non-creator attempted finalize |
-
-### `GET /api/tabs/:id/settlements?t=token`
-
-Get all settlements for a tab.
-
-**Response** `200`
-```json
-[
-  { "id": 1, "tab_id": 1, "person_name": "Alice", "amount": 90.00, "paid": false, "created_at": "..." }
-]
-```
-
-### `PATCH /api/tabs/:id/settlements/:settlementId?t=token`
-
-Toggle a settlement's paid status.
-
-**Request Body**
-```json
-{ "paid": true }
-```
-
-**Response** `200`
-```json
-{ "status": "ok" }
-```
-
----
-
-## Members
-
-### `POST /api/tabs/:id/join?t=token`
-
-Join a tab as a member. Returns a member token for future attribution.
-
-**Request Body**
-```json
-{ "display_name": "Bob" }
-```
-
-**Response** `201`
-```json
-{
-  "member_id": 2,
-  "member_token": "mem789...",
-  "display_name": "Bob",
-  "role": "member"
-}
-```
-
-**Errors**
-- `400` if `display_name` is empty or exceeds 30 characters.
-
-### `GET /api/tabs/:id/members?t=token`
-
-List all members of a tab.
-
-**Response** `200`
-```json
-[
-  { "id": 1, "tab_id": 1, "display_name": "Alice", "role": "creator", "joined_at": "..." },
-  { "id": 2, "tab_id": 1, "display_name": "Bob", "role": "member", "joined_at": "..." }
-]
-```
+**Response** `200` (attach) or `201` (inline create returning `{ bill_id, tab }`).
 
 ---
 

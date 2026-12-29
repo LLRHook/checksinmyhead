@@ -55,10 +55,11 @@ flutter run -d simulator
 billington/
 ├── backend/                  # Go API server
 │   ├── cmd/bill-service/     # Main entrypoint
-│   ├── internal/             # Business logic (bill, tab, receipt, currency)
+│   ├── internal/             # Business logic (bill, tab, receipt, currency, exchange)
 │   │   ├── bill/             #   Bill CRUD (handler/service/repo)
 │   │   ├── receipt/          #   Receipt OCR via Anthropic Claude API
-│   │   ├── tab/              #   Tabs, members, settlements
+│   │   ├── exchange/         #   Unified Frankfurter v2 + open.er-api rate client
+│   │   ├── tab/              #   Zero-roster multi-payer trips & settlements
 │   ├── pkg/                  # Shared packages
 │   │   ├── models/           #   GORM data models
 │   │   ├── database/         #   PostgreSQL connection
@@ -85,14 +86,11 @@ billington/
 
 ## Core Concepts
 
-### Tabs
-A Tab is a group expense tracker (e.g. "Beach Trip 2025"). Multiple bills are added to a tab, and per-person totals are calculated across all bills. When the trip is done, the creator finalizes the tab to lock it and generate settlement amounts.
+### Trips (Tabs)
+A Trip is a zero-roster group expense link (e.g. "Kyoto & Alps"). Anyone with the link can add receipts or flat expenses (e.g. Ubers with `÷N` spots), tap what they had, and view simplified or direct settlements with recorded payments.
 
-### Anonymous Member Tokens
-No accounts needed. When someone creates a tab, they get an access token. Others join via a shared link and receive a member token. Tokens are stored locally and used to authorize shared-tab access and attribute bill contributions.
-
-### Finalization & Settlements
-The tab creator can finalize a trip to aggregate each person's shares across its bills and create settlements. Settlements can be toggled as paid.
+### Access Tokens & Retention
+No accounts needed. Each shared bill or trip gets an opaque bearer access token embedded in its share link, and records auto-delete 60 days after last activity.
 
 ## Testing
 
@@ -128,14 +126,13 @@ cd mobile && flutter test
 - [x] Account-less Collaboration — Anonymous member tokens
 - [x] Documentation & Testing — Tests, docs, dev script
 - [x] Receipt OCR — Anthropic Claude API for receipt scanning
-- [ ] Production Deployment — Cloud hosting, CDN, monitoring
+- [x] Production Deployment — Google Cloud Run API + Vercel web viewer
 
 ## Documentation
 
 - [Technical Overview](docs/technical-overview.md) — Architecture, data models, design decisions
 - [Backend API Reference](docs/backend-api.md) — Full endpoint documentation
 - [Privacy](docs/privacy.md) — What Billington stores and sends to service providers
-- [Market Analysis](docs/market-analysis.md) — Competitive landscape
 - [Contributing](docs/contribution.md) — Development guidelines
 
 ## License

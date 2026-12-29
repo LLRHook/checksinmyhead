@@ -30,7 +30,6 @@ class PreferencesService {
   static const String _tabCurrencyPrefix = 'tab_currency_';
   static const String _showBillTotalsInUSDKey = 'show_bill_totals_in_usd';
   static const String _billPaidByMapKey = 'bill_paid_by_map';
-  static const String _detachedRemoteBillsPrefix = 'detached_remote_bills_';
 
   Future<bool> isFirstLaunch() async {
     try {
@@ -87,25 +86,6 @@ class PreferencesService {
     } catch (e) {
       return [];
     }
-  }
-
-  Future<void> savePaymentIdentifier(String method, String identifier) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('$_paymentPrefix$method', identifier);
-  }
-
-  Future<String?> getPaymentIdentifier(String method) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('$_paymentPrefix$method');
-  }
-
-  Future<void> removePaymentMethod(String method) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('$_paymentPrefix$method');
-
-    final selected = await getSelectedPaymentMethods();
-    selected.remove(method);
-    await saveSelectedPaymentMethods(selected);
   }
 
   Future<Map<String, String>> getAllPaymentIdentifiers() async {
@@ -216,36 +196,6 @@ class PreferencesService {
     await prefs.setString(
       _billPaidByMapKey,
       jsonEncode({for (final e in map.entries) '${e.key}': e.value}),
-    );
-  }
-
-  Future<Set<int>> getDetachedRemoteBillIds(int localTabId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final values = prefs.getStringList('$_detachedRemoteBillsPrefix$localTabId');
-    if (values == null || values.isEmpty) return {};
-    return values.map(int.tryParse).whereType<int>().toSet();
-  }
-
-  Future<void> addDetachedRemoteBillId(int localTabId, int remoteBillId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final ids = await getDetachedRemoteBillIds(localTabId);
-    ids.add(remoteBillId);
-    await prefs.setStringList(
-      '$_detachedRemoteBillsPrefix$localTabId',
-      ids.map((id) => '$id').toList(),
-    );
-  }
-
-  Future<void> removeDetachedRemoteBillId(
-    int localTabId,
-    int remoteBillId,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final ids = await getDetachedRemoteBillIds(localTabId);
-    if (!ids.remove(remoteBillId)) return;
-    await prefs.setStringList(
-      '$_detachedRemoteBillsPrefix$localTabId',
-      ids.map((id) => '$id').toList(),
     );
   }
 }

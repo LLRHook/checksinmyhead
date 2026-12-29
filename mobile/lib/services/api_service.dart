@@ -329,75 +329,6 @@ class ApiService {
     }).toList();
   }
 
-  Future<Map<String, dynamic>> toggleBillItemClaim({
-    required String billId,
-    required int itemId,
-    required String token,
-    required String personName,
-    int? splitWays,
-    bool setSplitOnly = false,
-  }) async {
-    return _withStandardErrors(() async {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/api/bills/$billId/items/$itemId/claim'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({
-              'person_name': personName,
-              if (splitWays != null) 'split_ways': splitWays,
-              'set_split_only': setSplitOnly,
-            }),
-          )
-          .timeout(_timeout);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ApiException(
-          response.statusCode == 409
-              ? 'Paid shares cannot be changed.'
-              : 'Could not update claim.',
-          statusCode: response.statusCode,
-        );
-      }
-      final data = jsonDecode(response.body);
-      if (data is! Map<String, dynamic>) {
-        throw ApiException('Invalid bill response');
-      }
-      return data;
-    });
-  }
-
-  Future<Map<String, dynamic>> splitBillUnclaimed({
-    required String billId,
-    required String token,
-    List<String> participants = const [],
-  }) async {
-    return _withStandardErrors(() async {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/api/bills/$billId/split-unclaimed'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({'participants': participants}),
-          )
-          .timeout(_timeout);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ApiException(
-          'Could not split unclaimed items.',
-          statusCode: response.statusCode,
-        );
-      }
-      final data = jsonDecode(response.body);
-      if (data is! Map<String, dynamic>) {
-        throw ApiException('Invalid bill response');
-      }
-      return data;
-    });
-  }
-
   Future<void> deleteSharedBill({
     required String billId,
     required String token,
@@ -665,7 +596,6 @@ class ApiService {
           accessToken: data['access_token'] as String? ?? '',
           shareUrl: data['share_url'] as String? ?? '',
           memberToken: data['member_token'] as String?,
-          memberId: data['member_id'] as int?,
         );
       } else {
         throw ApiException(
@@ -769,206 +699,6 @@ class ApiService {
     });
   }
 
-  /// Finalizes a tab, locking it from further edits and creating settlements
-  Future<List<SettlementResponse>> finalizeTab(
-    int tabId,
-    String accessToken, {
-    String? memberToken,
-  }) async {
-    return _withStandardErrors(() async {
-      final headers = <String, String>{'Authorization': 'Bearer $accessToken'};
-      if (memberToken != null) {
-        headers['X-Member-Token'] = memberToken;
-      }
-
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/api/tabs/$tabId/finalize'),
-            headers: headers,
-          )
-          .timeout(_timeout);
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        return data
-            .map(
-              (json) =>
-                  SettlementResponse.fromJson(json as Map<String, dynamic>),
-            )
-            .toList();
-      } else {
-        throw ApiException(
-          'Failed to finalize tab',
-          statusCode: response.statusCode,
-        );
-      }
-    });
-  }
-
-  /// Gets settlements for a finalized tab
-  Future<List<SettlementResponse>> getSettlements(
-    int tabId,
-    String accessToken,
-  ) async {
-    return _withStandardErrors(() async {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/api/tabs/$tabId/settlements'),
-            headers: {'Authorization': 'Bearer $accessToken'},
-          )
-          .timeout(_timeout);
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        return data
-            .map(
-              (json) =>
-                  SettlementResponse.fromJson(json as Map<String, dynamic>),
-            )
-            .toList();
-      } else {
-        throw ApiException(
-          'Failed to get settlements',
-          statusCode: response.statusCode,
-        );
-      }
-    });
-  }
-
-  /// Toggles the paid status of a settlement
-  Future<void> updateSettlement(
-    int tabId,
-    int settlementId,
-    String accessToken,
-    bool paid, {
-    String? memberToken,
-  }) async {
-    await _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-      };
-      if (memberToken != null && memberToken.isNotEmpty) {
-        headers['X-Member-Token'] = memberToken;
-      }
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/api/tabs/$tabId/settlements/$settlementId'),
-            headers: headers,
-            body: jsonEncode({'paid': paid}),
-          )
-          .timeout(_timeout);
-      if (response.statusCode != 200) {
-        throw ApiException(
-          'Failed to update settlement',
-          statusCode: response.statusCode,
-        );
-      }
-    });
-  }
-
-  /// Joins a tab as a new member
-  Future<TabJoinResponse> joinTab(
-    int tabId,
-    String accessToken,
-    String displayName, {
-    String? memberToken,
-  }) async {
-    return _withStandardErrors(() async {
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-      };
-      if (memberToken != null && memberToken.isNotEmpty) {
-        headers['X-Member-Token'] = memberToken;
-      }
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/api/tabs/$tabId/join'),
-            headers: headers,
-            body: jsonEncode({'display_name': displayName}),
-          )
-          .timeout(_timeout);
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>?;
-        if (data == null) {
-          throw ApiException('Failed to parse join tab response');
-        }
-        return TabJoinResponse(
-          memberId: data['member_id'] as int? ?? 0,
-          memberToken: data['member_token'] as String? ?? '',
-          displayName: data['display_name'] as String? ?? '',
-          role: data['role'] as String? ?? 'member',
-        );
-      } else {
-        final message =
-            response.statusCode == 403
-                ? 'This invite is invalid or expired.'
-                : response.statusCode == 404
-                ? 'This tab no longer exists.'
-                : 'Failed to join tab';
-        throw ApiException(message, statusCode: response.statusCode);
-      }
-    });
-  }
-
-  Future<void> leaveTab(
-    int tabId,
-    String accessToken,
-    String memberToken,
-  ) async {
-    await _withStandardErrors(() async {
-      final response = await http
-          .delete(
-            Uri.parse('$baseUrl/api/tabs/$tabId/members/me'),
-            headers: {
-              'Authorization': 'Bearer $accessToken',
-              'X-Member-Token': memberToken,
-            },
-          )
-          .timeout(_timeout);
-      if (response.statusCode != 200) {
-        throw ApiException(
-          response.statusCode == 400
-              ? 'The tab creator cannot leave the tab.'
-              : 'Could not leave this tab.',
-          statusCode: response.statusCode,
-        );
-      }
-    });
-  }
-
-  /// Gets members of a tab
-  Future<List<TabMemberResponse>> getTabMembers(
-    int tabId,
-    String accessToken,
-  ) async {
-    return _withStandardErrors(() async {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/api/tabs/$tabId/members'),
-            headers: {'Authorization': 'Bearer $accessToken'},
-          )
-          .timeout(_timeout);
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        return data
-            .map(
-              (json) =>
-                  TabMemberResponse.fromJson(json as Map<String, dynamic>),
-            )
-            .toList();
-      } else {
-        throw ApiException(
-          'Failed to get members',
-          statusCode: response.statusCode,
-        );
-      }
-    });
-  }
-
   /// Fetches full tab data from the backend
   Future<Map<String, dynamic>> getTabData(int tabId, String accessToken) async {
     return _withStandardErrors(() async {
@@ -1055,54 +785,13 @@ class TabCreateResponse {
   final String accessToken;
   final String shareUrl;
   final String? memberToken;
-  final int? memberId;
 
   TabCreateResponse({
     required this.tabId,
     required this.accessToken,
     required this.shareUrl,
     this.memberToken,
-    this.memberId,
   });
-}
-
-/// Response object from joining a tab
-class TabJoinResponse {
-  final int memberId;
-  final String memberToken;
-  final String displayName;
-  final String role;
-
-  TabJoinResponse({
-    required this.memberId,
-    required this.memberToken,
-    required this.displayName,
-    required this.role,
-  });
-}
-
-/// Response object for tab members
-class TabMemberResponse {
-  final int id;
-  final String displayName;
-  final String role;
-  final String joinedAt;
-
-  TabMemberResponse({
-    required this.id,
-    required this.displayName,
-    required this.role,
-    required this.joinedAt,
-  });
-
-  factory TabMemberResponse.fromJson(Map<String, dynamic> json) {
-    return TabMemberResponse(
-      id: (json['id'] as int?) ?? 0,
-      displayName: json['display_name'] ?? '',
-      role: json['role'] ?? 'member',
-      joinedAt: json['joined_at'] ?? '',
-    );
-  }
 }
 
 /// Response object from bill upload
@@ -1148,35 +837,5 @@ class BillUploadResponse {
         exchangeRateQuote.isValid &&
         usdTotal.isFinite &&
         usdTotal > 0;
-  }
-}
-
-/// Response object for tab settlements
-class SettlementResponse {
-  final int id;
-  final int tabId;
-  final String personName;
-  final double amount;
-  final bool paid;
-  final String createdAt;
-
-  SettlementResponse({
-    required this.id,
-    required this.tabId,
-    required this.personName,
-    required this.amount,
-    required this.paid,
-    required this.createdAt,
-  });
-
-  factory SettlementResponse.fromJson(Map<String, dynamic> json) {
-    return SettlementResponse(
-      id: (json['id'] as int?) ?? 0,
-      tabId: (json['tab_id'] as int?) ?? 0,
-      personName: json['person_name'] ?? '',
-      amount: (json['amount'] ?? 0).toDouble(),
-      paid: json['paid'] ?? false,
-      createdAt: json['created_at'] ?? '',
-    );
   }
 }

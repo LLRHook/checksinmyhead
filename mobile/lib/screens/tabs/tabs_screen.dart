@@ -7,6 +7,7 @@ import 'package:checks_frontend/screens/settings/services/preferences_service.da
 import 'package:checks_frontend/config/dialogUtils/dialog_utils.dart';
 import 'package:checks_frontend/services/invite_link_service.dart';
 import 'package:checks_frontend/services/api_service.dart';
+import 'package:checks_frontend/widgets/billington_pixel_card.dart';
 
 class TabsScreen extends StatefulWidget {
   final String? initialInviteUrl;
@@ -214,7 +215,7 @@ class _TabsScreenState extends State<TabsScreen> {
               ? _buildLoadingSkeleton(brightness)
               : _tabs.isEmpty
               ? _buildEmptyState()
-              : _buildTabsListWithBanner(),
+              : _buildTabsList(),
       floatingActionButton: _buildFAB(),
     );
   }
@@ -331,10 +332,6 @@ class _TabsScreenState extends State<TabsScreen> {
     );
   }
 
-  Widget _buildTabsListWithBanner() {
-    return _buildTabsList();
-  }
-
   Widget _buildTabsList() {
     return RefreshIndicator(
       onRefresh: _loadTabs,
@@ -416,14 +413,6 @@ class _TabCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-
-    final cardBgColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
-    final shadowColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: 0.2)
-            : Colors.black.withValues(alpha: 0.05);
 
     return Dismissible(
       key: Key('tab_${tab.id}'),
@@ -445,114 +434,77 @@ class _TabCard extends StatelessWidget {
         ),
         child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
       ),
-      child: Container(
+      child: PixelCard(
         margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: cardBgColor,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: shadowColor,
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        onTap: onTap,
+        padding: const EdgeInsets.all(18),
         child: Semantics(
           label:
               '${tab.name}, ${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}. Swipe left to delete',
           button: true,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(20),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: colorScheme.primary.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.luggage_outlined,
+                    color: colorScheme.primary,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ExcludeSemantics(
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              colorScheme.primary,
-                              colorScheme.primary.withValues(alpha: 0.8),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: colorScheme.primary.withValues(alpha: 0.3),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.folder_special,
-                          color:
-                              brightness == Brightness.dark
-                                  ? Colors.black.withValues(alpha: 0.9)
-                                  : Colors.white,
-                          size: 24,
-                        ),
+                    Text(
+                      tab.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: colorScheme.onSurface,
+                        letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tab.name,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17,
-                              color: colorScheme.onSurface,
-                              letterSpacing: -0.3,
-                            ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 13,
+                          color: colorScheme.onSurface.withValues(alpha: 0.55),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colorScheme.onSurface.withValues(alpha: 0.65),
+                            fontWeight: FontWeight.w500,
                           ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.receipt_long_outlined,
-                                size: 14,
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.5,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${tab.billIds.length} bill${tab.billIds.length == 1 ? '' : 's'}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: colorScheme.onSurface.withValues(
-                                    alpha: 0.6,
-                                  ),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    ExcludeSemantics(
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        color: colorScheme.onSurface.withValues(alpha: 0.3),
-                        size: 28,
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  color: colorScheme.onSurface.withValues(alpha: 0.4),
+                  size: 24,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -854,7 +806,7 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
                   ),
                   const SizedBox(width: 16),
                   Text(
-                    'Join a Tab',
+                    'Open Trip Link',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
@@ -871,7 +823,7 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
                 style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
                 decoration: InputDecoration(
                   hintText: 'https://billingtonapp.vercel.app/t/...',
-                  labelText: 'Tab Link',
+                  labelText: 'Trip Link',
                   prefixIcon: Icon(Icons.link, color: colorScheme.primary),
                   filled: true,
                   fillColor: fillColor,
@@ -893,8 +845,9 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
                 ),
                 validator: (value) {
                   if (value == null ||
-                      !value.contains('billingtonapp.vercel.app/t/')) {
-                    return 'Please enter a valid Billington link';
+                      (!value.contains('billingtonapp.vercel.app/t/') &&
+                          !value.contains('billington.app/t/'))) {
+                    return 'Please enter a valid Billington trip link';
                   }
                   return null;
                 },
@@ -918,7 +871,7 @@ class _JoinTabSheetState extends State<_JoinTabSheet> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                         : const Text(
-                          'Join Tab',
+                          'Open Trip',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
@@ -969,7 +922,7 @@ class _DeleteConfirmationSheet extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              'Delete Tab?',
+              'Delete Trip?',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,

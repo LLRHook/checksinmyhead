@@ -5,45 +5,35 @@ import { FaCheck, FaCopy, FaTrash } from "react-icons/fa6";
 import {
   type Bill,
   deleteBill,
-  type ItemAssignment,
   splitBillUnclaimed,
   toggleBillItemClaim,
   updatePersonSharePaid,
 } from "@/lib/api";
 import { formatMoney, roundCurrency } from "@/lib/currency";
 import {
+  clearSavedTapperName,
   formatItemClaimSubtitle,
+  formatShortNames,
   isLazyItemPaid,
   itemSlotSummary,
   lazyBillPaidTotal,
   lazyBillRemainingCurrency,
   lazyBillRemainingTotal,
+  readSavedTapperName,
+  SPLIT_PRESETS,
+  writeSavedTapperName,
 } from "@/lib/lazy-bill";
 import { buildVenmoPayUrl, buildVenmoWebPayUrl } from "@/lib/venmo";
 
 interface LazyBillBoardProps {
   bill: Bill;
   token: string;
-  tabId?: string;
   refreshBill?: (updatedBill?: Bill) => Promise<void>;
-}
-
-const GLOBAL_NAME_KEY = "billington_display_name";
-const SPLIT_PRESETS = [1, 2, 3, 4, 5, 6];
-
-function formatShortNames(assignments: ItemAssignment[]): string {
-  const names = assignments
-    .map((entry) => entry.person_name.trim())
-    .filter(Boolean);
-  if (names.length === 0) return "";
-  if (names.length <= 2) return names.join(" & ");
-  return `${names[0]} +${names.length - 1}`;
 }
 
 export default function LazyBillBoard({
   bill: initialBill,
   token,
-  tabId,
   refreshBill,
 }: LazyBillBoardProps) {
   const [billOverride, setBillOverride] = useState<{
@@ -53,9 +43,7 @@ export default function LazyBillBoard({
   const bill =
     billOverride?.source === initialBill ? billOverride.bill : initialBill;
 
-  const storageKey = tabId
-    ? `billington_member_${tabId}`
-    : `billington_lazy_bill_${bill.id}`;
+  const storageKey = `billington_lazy_bill_${bill.id}`;
 
   const [name, setName] = useState("");
   const [nameInput, setNameInput] = useState("");
@@ -92,17 +80,8 @@ export default function LazyBillBoard({
   }, []);
 
   useEffect(() => {
-    const raw =
-      localStorage.getItem(storageKey) ?? localStorage.getItem(GLOBAL_NAME_KEY);
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw) as { display_name?: string } | string;
-      const saved =
-        typeof parsed === "string" ? parsed : (parsed.display_name ?? "");
-      if (saved.trim()) setName(saved.trim());
-    } catch {
-      if (raw.trim().length <= 30) setName(raw.trim());
-    }
+    const saved = readSavedTapperName(storageKey);
+    if (saved) setName(saved);
   }, [storageKey]);
 
   const applyUpdatedBill = async (updated: Bill) => {
@@ -119,8 +98,7 @@ export default function LazyBillBoard({
       setError("Enter a name between 1 and 30 characters.");
       return null;
     }
-    localStorage.setItem(storageKey, JSON.stringify({ display_name: trimmed }));
-    localStorage.setItem(GLOBAL_NAME_KEY, trimmed);
+    writeSavedTapperName(storageKey, trimmed);
     setName(trimmed);
     setEditingName(false);
     setError(null);
@@ -335,6 +313,22 @@ export default function LazyBillBoard({
                 >
                   Save
                 </button>
+                {name && editingName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearSavedTapperName(storageKey);
+                      setName("");
+                      setNameInput("");
+                      setEditingName(false);
+                      setPendingItemId(null);
+                      setError(null);
+                    }}
+                    className="rounded-lg border border-[var(--border-light)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)] dark:border-[var(--border-dark)] dark:hover:text-white cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
             </div>
             {existingUnpaidNames.length > 0 && (
@@ -716,37 +710,35 @@ export default function LazyBillBoard({
       )}
 
       {/* Retention + 1-tap delete footer */}
-      {!tabId && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-[var(--text-secondary)]">
-          <span>Auto-deletes 60 days after last activity</span>
-          {!confirmDelete ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-[var(--text-secondary)]">
+        <span>Auto-deletes 60 days after last activity</span>
+        {!confirmDelete ? (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className="inline-flex items-center gap-1 font-medium hover:text-red-600 cursor-pointer"
+          >
+            <FaTrash size={10} /> Delete shared bill
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="inline-flex items-center gap-1 font-medium hover:text-red-600 cursor-pointer"
+              onClick={() => void handleDeleteBill()}
+              className="font-bold text-red-600 hover:underline cursor-pointer"
             >
-              <FaTrash size={10} /> Delete shared bill
+              Confirm delete
             </button>
-          ) : (
-            <span className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void handleDeleteBill()}
-                className="font-bold text-red-600 hover:underline cursor-pointer"
-              >
-                Confirm delete
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(false)}
-                className="hover:underline cursor-pointer"
-              >
-                Cancel
-              </button>
-            </span>
-          )}
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(false)}
+              className="hover:underline cursor-pointer"
+            >
+              Cancel
+            </button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -54,13 +54,15 @@ func InitDB() (*gorm.DB, error) {
 	// skip dozens of information_schema round-trips against serverless Postgres.
 	if os.Getenv("SKIP_AUTO_MIGRATE") != "true" {
 		// Migrate parent tables first (Tab before Bill, since Bill has FK to Tab)
-		err = db.AutoMigrate(&models.Tab{}, &models.TabMember{}, &models.TabSettlement{}, &models.TabPayment{}, &models.Bill{}, &models.Person{}, &models.BillItem{}, &models.ItemAssignment{}, &models.PersonShare{})
+		err = db.AutoMigrate(&models.Tab{}, &models.TabPayment{}, &models.Bill{}, &models.Person{}, &models.BillItem{}, &models.ItemAssignment{}, &models.PersonShare{})
 		if err != nil {
 			return nil, err
 		}
 
-		// Backfill: set paid_by_member_id = added_by_member_id for existing tab bills
-		db.Exec("UPDATE bills SET paid_by_member_id = added_by_member_id WHERE tab_id IS NOT NULL AND added_by_member_id IS NOT NULL AND paid_by_member_id IS NULL")
+		// Backfill paid_by_name from legacy tab_members rows if that table still exists.
+		if db.Migrator().HasTable("tab_members") {
+			db.Exec("UPDATE bills b SET paid_by_name = tm.display_name FROM tab_members tm WHERE b.paid_by_member_id = tm.id AND (b.paid_by_name IS NULL OR b.paid_by_name = '')")
+		}
 	}
 
 	return db, nil
@@ -86,11 +88,15 @@ func PurgeExpiredRecords(db *gorm.DB) error {
 			if err := tx.Where("tab_id IN ?", expiredTabIDs).Delete(&models.TabPayment{}).Error; err != nil {
 				return err
 			}
-			if err := tx.Where("tab_id IN ?", expiredTabIDs).Delete(&models.TabSettlement{}).Error; err != nil {
-				return err
+			if tx.Migrator().HasTable("tab_settlements") {
+				if err := tx.Exec("DELETE FROM tab_settlements WHERE tab_id IN ?", expiredTabIDs).Error; err != nil {
+					return err
+				}
 			}
-			if err := tx.Where("tab_id IN ?", expiredTabIDs).Delete(&models.TabMember{}).Error; err != nil {
-				return err
+			if tx.Migrator().HasTable("tab_members") {
+				if err := tx.Exec("DELETE FROM tab_members WHERE tab_id IN ?", expiredTabIDs).Error; err != nil {
+					return err
+				}
 			}
 			if err := tx.Where("id IN ?", expiredTabIDs).Delete(&models.Tab{}).Error; err != nil {
 				return err

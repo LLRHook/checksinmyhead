@@ -29,15 +29,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	exchangeClient := exchange.NewClient("")
 	repo := bill.NewBillRepository(db)
-	service := bill.NewBillService(repo, exchange.NewClient(""))
-	rateService := currency.NewService()
-	handler := bill.NewBillHandler(service, rateService)
+	service := bill.NewBillService(repo, exchangeClient)
+	handler := bill.NewBillHandler(service)
 
 	tabRepo := tab.NewTabRepository(db)
 	tabService := tab.NewTabService(tabRepo)
 	tabHandler := tab.NewTabHandler(tabService, service)
-	currencyHandler := currency.NewHandler(rateService)
+	currencyHandler := currency.NewHandler(exchangeClient)
 
 	// Background TTL cleanup keeps Neon storage minimal with zero manual ops.
 	go func() {
@@ -108,30 +108,20 @@ func main() {
 	r.DELETE("/api/bills/:id", handler.DeleteBill)
 	r.GET("/api/exchange-rates/:currency", handler.GetExchangeRate)
 	r.PATCH("/api/bills/:id/shares/:shareId", handler.UpdatePersonSharePaid)
-	r.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
 	r.PATCH("/api/bills/:id/assignments", handler.UpdateLazyItemAssignmentsBatch)
 	r.POST("/api/bills/:id/items/:itemId/claim", handler.ToggleItemClaim)
 	r.POST("/api/bills/:id/split-unclaimed", handler.SplitUnclaimed)
 	r.POST("/api/tabs", tabHandler.CreateTab)
 	r.GET("/api/tabs/:id", tabHandler.GetTab)
+	r.PATCH("/api/tabs/:id", tabHandler.UpdateTab)
 	r.DELETE("/api/tabs/:id", tabHandler.DeleteTab)
 	r.POST("/api/tabs/:id/bills", tabHandler.AddBillToTab)
 	r.PATCH("/api/tabs/:id/bills/:billId", tabHandler.UpdateBillInTab)
 	r.DELETE("/api/tabs/:id/bills/:billId", tabHandler.RemoveBillFromTab)
-	r.PATCH("/api/tabs/:id/bills/:billId/items/:itemId/assignments", tabHandler.UpdateBillItemAssignments)
-	r.PATCH("/api/tabs/:id/bills/:billId/assignments", tabHandler.UpdateBillItemAssignmentsBatch)
 	r.POST("/api/tabs/:id/bills/:billId/items/:itemId/claim", tabHandler.ToggleBillItemClaim)
 	r.POST("/api/tabs/:id/bills/:billId/split-unclaimed", tabHandler.SplitBillUnclaimed)
-	r.PATCH("/api/tabs/:id/bills/:billId/shares/:shareId/paid", tabHandler.UpdateBillPersonSharePaid)
 	r.POST("/api/tabs/:id/payments", tabHandler.CreatePayment)
 	r.DELETE("/api/tabs/:id/payments/:paymentId", tabHandler.DeletePayment)
-	r.PATCH("/api/tabs/:id", tabHandler.UpdateTab)
-	r.POST("/api/tabs/:id/finalize", tabHandler.FinalizeTab)
-	r.GET("/api/tabs/:id/settlements", tabHandler.GetSettlements)
-	r.PATCH("/api/tabs/:id/settlements/:settlementId", tabHandler.UpdateSettlement)
-	r.POST("/api/tabs/:id/join", tabHandler.JoinTab)
-	r.DELETE("/api/tabs/:id/members/me", tabHandler.LeaveTab)
-	r.GET("/api/tabs/:id/members", tabHandler.GetMembers)
 
 	if receiptHandler != nil {
 		r.POST("/api/receipts/parse", receiptHandler.ParseReceipt)
@@ -146,12 +136,8 @@ func main() {
 }
 
 func getHealth(c *gin.Context) {
-	// RENDER_GIT_COMMIT is injected by Render at runtime. Surfacing it lets a
-	// deploy pipeline tell "the new revision is serving" apart from "the old
-	// one is still up", which a bare status string cannot express.
 	resp := gin.H{
 		"status": "bill service - ok",
-		"commit": os.Getenv("RENDER_GIT_COMMIT"),
 	}
 	if rev := os.Getenv("K_REVISION"); rev != "" {
 		resp["revision"] = rev

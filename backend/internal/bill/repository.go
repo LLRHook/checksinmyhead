@@ -17,7 +17,6 @@ type BillRepository interface {
 	GetById(id uint) (bill *models.Bill, err error)
 	Delete(id uint) error
 	UpdatePersonSharePaid(billID uint, personName string, paid bool) error
-	UpdateItemAssignments(billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error
 	UpdateItemAssignmentsBatch(billID uint, updates []ItemAssignmentsUpdate) error
 	ToggleItemClaim(billID uint, itemID uint, personName string, splitWays *int, setSplitOnly bool) error
 	SplitUnclaimed(billID uint, participants []string) error
@@ -112,12 +111,6 @@ func (b *billRepository) UpdatePersonSharePaid(billID uint, personName string, p
 		}
 		return refreshBillExpiry(tx, billID)
 	})
-}
-
-func (b *billRepository) UpdateItemAssignments(billID uint, itemID uint, assignments []models.ItemAssignment, expectedUpdatedAt *time.Time) error {
-	return b.UpdateItemAssignmentsBatch(billID, []ItemAssignmentsUpdate{{
-		ItemID: itemID, Assignments: assignments, ExpectedUpdatedAt: expectedUpdatedAt,
-	}})
 }
 
 func (b *billRepository) UpdateItemAssignmentsBatch(billID uint, updates []ItemAssignmentsUpdate) error {

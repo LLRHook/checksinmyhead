@@ -16,7 +16,7 @@ services:
   bill-service:
     build:
       context: .
-      dockerfile: services/bill-service/Dockerfile
+      dockerfile: Dockerfile
     ports:
       - "8080:8080"
     depends_on:
@@ -30,7 +30,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_SSLMODE: ${DB_SSLMODE:-disable}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      EXCHANGE_RATE_API_KEY: ${EXCHANGE_RATE_API_KEY}
 
 volumes:
   postgres_data:
