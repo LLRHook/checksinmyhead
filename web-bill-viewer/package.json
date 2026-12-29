@@ -21,6 +21,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "linkylib": "https://codeload.github.com/LLRHook/linkylib/tar.gz/a33901cf4bf83129537abb36afbbdd3a47804696",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

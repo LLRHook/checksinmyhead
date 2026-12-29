@@ -254,11 +254,6 @@ class DoneButtonHandler {
         );
 
         shareUrl = response.shareUrl;
-        debugPrint(
-          lazyMode
-              ? 'Lazy bill uploaded successfully: $shareUrl'
-              : 'Bill uploaded successfully: $shareUrl',
-        );
 
         // Persist once with the backend's authoritative frozen rate and share URL.
         await _billsManager.saveBill(
