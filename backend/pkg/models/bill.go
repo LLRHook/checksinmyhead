@@ -10,6 +10,20 @@ import (
 
 const assignmentPercentageTolerance = 1e-9
 
+// DefaultRetentionTTL is the rolling inactivity window before shared bills and tabs expire.
+const DefaultRetentionTTL = 60 * 24 * time.Hour
+
+// NormalizeSplitWays clamps a shared-item spot count into [1, 50].
+func NormalizeSplitWays(ways int) int {
+	if ways < 1 {
+		return 1
+	}
+	if ways > 50 {
+		return 50
+	}
+	return ways
+}
+
 // ItemAssignmentTotalIsValid allows only floating-point noise above 100%.
 func ItemAssignmentTotalIsValid(total float64) bool {
 	return total <= 100+assignmentPercentageTolerance
@@ -33,6 +47,7 @@ type BillItem struct {
 	BillID      uint             `gorm:"not null;index" json:"bill_id"`
 	Name        string           `gorm:"not null" json:"name"`
 	Price       float64          `gorm:"not null" json:"price"`
+	SplitWays   int              `gorm:"not null;default:1" json:"split_ways"`
 	Assignments []ItemAssignment `gorm:"constraint:OnDelete:CASCADE" json:"assignments"`
 	CreatedAt   time.Time        `json:"created_at"`
 	UpdatedAt   time.Time        `json:"updated_at"`
@@ -69,35 +84,42 @@ type PersonShare struct {
 }
 
 type Bill struct {
-	ID                 uint            `gorm:"primaryKey" json:"id"`
-	LazyMode           bool            `gorm:"not null;default:false" json:"lazy_mode"`
-	TabID              *uint           `gorm:"index" json:"tab_id,omitempty"`
-	Tab                *Tab            `gorm:"foreignKey:TabID" json:"-"`
-	AddedByMemberID    *uint           `gorm:"index" json:"added_by_member_id,omitempty"`
-	PaidByMemberID     *uint           `gorm:"index" json:"paid_by_member_id,omitempty"`
-	PaidByName         string          `gorm:"type:varchar(64)" json:"paid_by_name,omitempty"`
-	Name               string          `gorm:"not null" json:"name"`
-	Subtotal           float64         `gorm:"not null" json:"subtotal"`
-	Tax                float64         `gorm:"not null" json:"tax"`
-	TipAmount          float64         `gorm:"not null" json:"tip_amount"`
-	TipPercentage      float64         `json:"tip_percentage"`
-	Total              float64         `gorm:"not null" json:"total"`
-	CurrencyCode       string          `gorm:"type:char(3);not null;default:'USD'" json:"currency_code"`
-	USDExchangeRate    float64         `gorm:"not null;default:1" json:"usd_exchange_rate"`
-	USDTotal           float64         `gorm:"not null;default:0" json:"usd_total"`
-	DisplayCurrency    string          `gorm:"type:char(3);not null;default:'USD'" json:"display_currency"`
-	DisplayTotal       *float64        `json:"display_total,omitempty"`
-	ExchangeRate       *float64        `json:"exchange_rate,omitempty"`
-	ExchangeRateSource string          `json:"exchange_rate_source,omitempty"`
-	ExchangeRateDate   string          `gorm:"type:varchar(10)" json:"exchange_rate_date,omitempty"`
-	Date               time.Time       `gorm:"not null" json:"date"`
-	PaymentMethods     []PaymentMethod `gorm:"type:jsonb;serializer:json" json:"payment_methods"` // Changed to array
-	Participants       []Person        `gorm:"many2many:bill_participants;constraint:OnDelete:SET NULL" json:"participants"`
-	Items              []BillItem      `gorm:"constraint:OnDelete:CASCADE" json:"items"`
-	PersonShares       []PersonShare   `gorm:"constraint:OnDelete:CASCADE" json:"person_shares"`
-	AccessToken        string          `gorm:"type:varchar(64);uniqueIndex" json:"access_token,omitempty"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	ID                     uint            `gorm:"primaryKey" json:"id"`
+	LazyMode               bool            `gorm:"not null;default:false" json:"lazy_mode"`
+	TabID                  *uint           `gorm:"index" json:"tab_id,omitempty"`
+	Tab                    *Tab            `gorm:"foreignKey:TabID" json:"-"`
+	AddedByMemberID        *uint           `gorm:"index" json:"added_by_member_id,omitempty"`
+	PaidByMemberID         *uint           `gorm:"index" json:"paid_by_member_id,omitempty"`
+	PaidByName             string          `gorm:"type:varchar(64)" json:"paid_by_name,omitempty"`
+	Name                   string          `gorm:"not null" json:"name"`
+	Subtotal               float64         `gorm:"not null" json:"subtotal"`
+	Tax                    float64         `gorm:"not null" json:"tax"`
+	TaxIncluded            bool            `gorm:"not null;default:false" json:"tax_included"`
+	ServiceCharge          float64         `gorm:"not null;default:0" json:"service_charge"`
+	TipAmount              float64         `gorm:"not null" json:"tip_amount"`
+	TipPercentage          float64         `json:"tip_percentage"`
+	Total                  float64         `gorm:"not null" json:"total"`
+	CurrencyCode           string          `gorm:"type:char(3);not null;default:'USD'" json:"currency_code"`
+	USDExchangeRate        float64         `gorm:"not null;default:1" json:"usd_exchange_rate"`
+	USDTotal               float64         `gorm:"not null;default:0" json:"usd_total"`
+	SettlementCurrency     string          `gorm:"type:char(3)" json:"settlement_currency,omitempty"`
+	SettlementExchangeRate float64         `gorm:"not null;default:0" json:"settlement_exchange_rate,omitempty"`
+	SettlementTotal        float64         `gorm:"not null;default:0" json:"settlement_total,omitempty"`
+	CardOverrideTotal      *float64        `json:"card_override_total,omitempty"`
+	DisplayCurrency        string          `gorm:"type:char(3);not null;default:'USD'" json:"display_currency"`
+	DisplayTotal           *float64        `json:"display_total,omitempty"`
+	ExchangeRate           *float64        `json:"exchange_rate,omitempty"`
+	ExchangeRateSource     string          `json:"exchange_rate_source,omitempty"`
+	ExchangeRateDate       string          `gorm:"type:varchar(10)" json:"exchange_rate_date,omitempty"`
+	Date                   time.Time       `gorm:"not null" json:"date"`
+	PaymentMethods         []PaymentMethod `gorm:"type:jsonb;serializer:json" json:"payment_methods"` // Changed to array
+	Participants           []Person        `gorm:"many2many:bill_participants;constraint:OnDelete:SET NULL" json:"participants"`
+	Items                  []BillItem      `gorm:"constraint:OnDelete:CASCADE" json:"items"`
+	PersonShares           []PersonShare   `gorm:"constraint:OnDelete:CASCADE" json:"person_shares"`
+	AccessToken            string          `gorm:"type:varchar(64);uniqueIndex" json:"access_token,omitempty"`
+	ExpiresAt              *time.Time      `gorm:"index" json:"expires_at,omitempty"`
+	CreatedAt              time.Time       `json:"created_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
 }
 
 // NormalizeCurrency keeps legacy rows safe and gives every bill a deterministic

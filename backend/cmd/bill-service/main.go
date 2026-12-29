@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -35,8 +36,22 @@ func main() {
 
 	tabRepo := tab.NewTabRepository(db)
 	tabService := tab.NewTabService(tabRepo)
-	tabHandler := tab.NewTabHandler(tabService)
+	tabHandler := tab.NewTabHandler(tabService, service)
 	currencyHandler := currency.NewHandler(rateService)
+
+	// Background TTL cleanup keeps Neon storage minimal with zero manual ops.
+	go func() {
+		ticker := time.NewTicker(6 * time.Hour)
+		defer ticker.Stop()
+		if err := database.PurgeExpiredRecords(db); err != nil {
+			log.Printf("[ttl] initial purge failed: %v", err)
+		}
+		for range ticker.C {
+			if err := database.PurgeExpiredRecords(db); err != nil {
+				log.Printf("[ttl] periodic purge failed: %v", err)
+			}
+		}
+	}()
 
 	// Receipt parsing (optional — degrades gracefully if ANTHROPIC_API_KEY is not set)
 	var receiptHandler *receipt.Handler
@@ -90,17 +105,26 @@ func main() {
 	r.GET("/api/currency/rate", currencyHandler.GetRate)
 	r.GET("/api/bills/:id", handler.GetBill)
 	r.POST("/api/bills", handler.CreateBill)
+	r.DELETE("/api/bills/:id", handler.DeleteBill)
 	r.GET("/api/exchange-rates/:currency", handler.GetExchangeRate)
 	r.PATCH("/api/bills/:id/shares/:shareId", handler.UpdatePersonSharePaid)
 	r.PATCH("/api/bills/:id/items/:itemId/assignments", handler.UpdateLazyItemAssignments)
 	r.PATCH("/api/bills/:id/assignments", handler.UpdateLazyItemAssignmentsBatch)
+	r.POST("/api/bills/:id/items/:itemId/claim", handler.ToggleItemClaim)
+	r.POST("/api/bills/:id/split-unclaimed", handler.SplitUnclaimed)
 	r.POST("/api/tabs", tabHandler.CreateTab)
 	r.GET("/api/tabs/:id", tabHandler.GetTab)
+	r.DELETE("/api/tabs/:id", tabHandler.DeleteTab)
 	r.POST("/api/tabs/:id/bills", tabHandler.AddBillToTab)
+	r.PATCH("/api/tabs/:id/bills/:billId", tabHandler.UpdateBillInTab)
 	r.DELETE("/api/tabs/:id/bills/:billId", tabHandler.RemoveBillFromTab)
 	r.PATCH("/api/tabs/:id/bills/:billId/items/:itemId/assignments", tabHandler.UpdateBillItemAssignments)
 	r.PATCH("/api/tabs/:id/bills/:billId/assignments", tabHandler.UpdateBillItemAssignmentsBatch)
+	r.POST("/api/tabs/:id/bills/:billId/items/:itemId/claim", tabHandler.ToggleBillItemClaim)
+	r.POST("/api/tabs/:id/bills/:billId/split-unclaimed", tabHandler.SplitBillUnclaimed)
 	r.PATCH("/api/tabs/:id/bills/:billId/shares/:shareId/paid", tabHandler.UpdateBillPersonSharePaid)
+	r.POST("/api/tabs/:id/payments", tabHandler.CreatePayment)
+	r.DELETE("/api/tabs/:id/payments/:paymentId", tabHandler.DeletePayment)
 	r.PATCH("/api/tabs/:id", tabHandler.UpdateTab)
 	r.POST("/api/tabs/:id/finalize", tabHandler.FinalizeTab)
 	r.GET("/api/tabs/:id/settlements", tabHandler.GetSettlements)

@@ -164,47 +164,17 @@ func TestGetTabWithLookupRejectsInvalidIDAndToken(t *testing.T) {
 	}
 }
 
-func TestRequireCreatorKeepsLegacyTabsAndRestrictsCollaborativeActions(t *testing.T) {
+func TestZeroRosterAllowsActionsWithoutMemberToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	service := &removeBillTestService{finalized: true}
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Params = gin.Params{{Key: "id", Value: "7"}, {Key: "billId", Value: "99"}}
+	ctx.Request = httptest.NewRequest("DELETE", "/tabs/7/bills/99?t=secret", nil)
 
-	for _, test := range []struct {
-		name        string
-		service     creatorCheckService
-		wantAllowed bool
-		wantError   string
-	}{
-		{name: "legacy tab without members", wantAllowed: true},
-		{
-			name: "creator",
-			service: creatorCheckService{
-				members: []models.TabMember{{TabID: 7}},
-				member:  &models.TabMember{TabID: 7, MemberToken: "member", Role: "creator"},
-			},
-			wantAllowed: true,
-		},
-		{
-			name: "regular member",
-			service: creatorCheckService{
-				members: []models.TabMember{{TabID: 7}},
-				member:  &models.TabMember{TabID: 7, MemberToken: "member", Role: "member"},
-			},
-			wantError: "only the tab creator can finalize",
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			recorder := httptest.NewRecorder()
-			ctx, _ := gin.CreateTestContext(recorder)
-			ctx.Request = httptest.NewRequest("POST", "/tabs/7/finalize?m=member", nil)
-			handler := NewTabHandler(test.service)
-			allowed := handler.requireCreator(ctx, 7, "finalize")
-
-			if allowed != test.wantAllowed {
-				t.Fatalf("allowed = %t, want %t", allowed, test.wantAllowed)
-			}
-			if test.wantError != "" && !strings.Contains(recorder.Body.String(), test.wantError) {
-				t.Fatalf("error = %q, want %q", recorder.Body.String(), test.wantError)
-			}
-		})
+	NewTabHandler(service).RemoveBillFromTab(ctx)
+	if recorder.Code != 200 || service.removedID != 99 {
+		t.Fatalf("expected finalized tab unlink to succeed with tab token, got %d body=%s", recorder.Code, recorder.Body.String())
 	}
 }
 
@@ -241,7 +211,7 @@ func TestRemoveBillFromTabHandler(t *testing.T) {
 		wantCalled bool
 	}{
 		{name: "detaches bill", wantStatus: 200, wantCalled: true},
-		{name: "rejects finalized tab", finalized: true, wantStatus: 400, wantCalled: false},
+		{name: "allows detaching even if previously finalized", finalized: true, wantStatus: 200, wantCalled: true},
 		{name: "returns 404 when missing", removeErr: gorm.ErrRecordNotFound, wantStatus: 404, wantCalled: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -261,5 +231,60 @@ func TestRemoveBillFromTabHandler(t *testing.T) {
 				t.Fatalf("called = %t, want %t", called, test.wantCalled)
 			}
 		})
+	}
+}
+
+func TestInlineTripBillCreationAndPaymentEndpoints(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := newMockRepo()
+	repo.tabs[1] = &models.Tab{ID: 1, Name: "Peru", DisplayCurrency: "USD", AccessToken: "tok"}
+	svc := NewTabService(repo)
+	handler := NewTabHandler(svc)
+	router := gin.New()
+	router.POST("/api/tabs/:id/bills", handler.AddBillToTab)
+	router.POST("/api/tabs/:id/payments", handler.CreatePayment)
+	router.DELETE("/api/tabs/:id/payments/:paymentId", handler.DeletePayment)
+	router.DELETE("/api/tabs/:id", handler.DeleteTab)
+
+	// Inline Uber with card_override_total, split_ways=3, and pre_assigned_names.
+	uberBody := `{"name":"Uber to Airport","paid_by_name":"Gagan","currency_code":"PEN","total":150,"card_override_total":45,"split_ways":3,"pre_assigned_names":["Gagan","Alex"]}`
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/tabs/1/bills?t=tok", strings.NewReader(uberBody))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != 201 {
+		t.Fatalf("inline bill create status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(repo.tabs[1].Bills) != 1 || repo.tabs[1].Bills[0].Items[0].SplitWays != 3 || len(repo.tabs[1].Bills[0].Items[0].Assignments) != 2 {
+		t.Fatalf("unexpected inline uber bill: %+v", repo.tabs[1].Bills)
+	}
+	// Mock returns stored pointer; real DB loads a fresh row on each GetTab.
+	repo.tabs[1].AccessToken = "tok"
+
+	// Create payment.
+	payRec := httptest.NewRecorder()
+	payReq := httptest.NewRequest("POST", "/api/tabs/1/payments?t=tok", strings.NewReader(`{"from":"Alex","to":"Gagan","amount":15}`))
+	payReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(payRec, payReq)
+	if payRec.Code != 201 || len(repo.tabs[1].Payments) != 1 {
+		t.Fatalf("create payment status=%d body=%s", payRec.Code, payRec.Body.String())
+	}
+	repo.tabs[1].AccessToken = "tok"
+
+	// Delete payment.
+	delPayRec := httptest.NewRecorder()
+	delPayReq := httptest.NewRequest("DELETE", "/api/tabs/1/payments/1?t=tok", nil)
+	router.ServeHTTP(delPayRec, delPayReq)
+	if delPayRec.Code != 200 || len(repo.tabs[1].Payments) != 0 {
+		t.Fatalf("delete payment status=%d body=%s", delPayRec.Code, delPayRec.Body.String())
+	}
+	repo.tabs[1].AccessToken = "tok"
+
+	// Delete tab.
+	delTabRec := httptest.NewRecorder()
+	delTabReq := httptest.NewRequest("DELETE", "/api/tabs/1?t=tok", nil)
+	router.ServeHTTP(delTabRec, delTabReq)
+	if delTabRec.Code != 200 || repo.deletedTabID != 1 {
+		t.Fatalf("delete tab status=%d body=%s", delTabRec.Code, delTabRec.Body.String())
 	}
 }

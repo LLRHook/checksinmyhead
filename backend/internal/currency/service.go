@@ -26,6 +26,7 @@ type Service struct {
 	httpClient         *http.Client
 	baseURL            string
 	frankfurterBaseURL string
+	fallbackBaseURL    string
 	mu                 sync.Mutex
 	cache              map[string]Rate
 }
@@ -36,6 +37,7 @@ func NewService() *Service {
 		httpClient:         &http.Client{Timeout: 8 * time.Second},
 		baseURL:            "https://v6.exchangerate-api.com/v6",
 		frankfurterBaseURL: "https://api.frankfurter.dev/v2",
+		fallbackBaseURL:    "https://open.er-api.com/v6",
 		cache:              make(map[string]Rate),
 	}
 }
@@ -75,6 +77,27 @@ func (s *Service) GetRate(from, to string) (Rate, error) {
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
+			if s.fallbackBaseURL != "" && strings.Contains(s.frankfurterBaseURL, "frankfurter.dev") {
+				fallbackURL := fmt.Sprintf("%s/latest/%s", strings.TrimRight(s.fallbackBaseURL, "/"), from)
+				fbResp, fbErr := client.Get(fallbackURL)
+				if fbErr == nil {
+					defer fbResp.Body.Close()
+					if fbResp.StatusCode == http.StatusOK {
+						var fbPayload struct {
+							Result   string             `json:"result"`
+							BaseCode string             `json:"base_code"`
+							Rates    map[string]float64 `json:"rates"`
+						}
+						if err := json.NewDecoder(fbResp.Body).Decode(&fbPayload); err == nil && fbPayload.Result == "success" && fbPayload.Rates[to] > 0 {
+							rate = Rate{From: from, To: to, Value: fbPayload.Rates[to], Source: "open-er-api", UpdatedAt: time.Now().UTC()}
+							s.mu.Lock()
+							s.cache[key] = rate
+							s.mu.Unlock()
+							return rate, nil
+						}
+					}
+				}
+			}
 			return Rate{}, fmt.Errorf("%w: frankfurter returned %d", ErrUnavailable, resp.StatusCode)
 		}
 

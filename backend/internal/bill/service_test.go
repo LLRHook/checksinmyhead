@@ -36,6 +36,10 @@ type mockBillRepository struct {
 	updatedItems     []models.ItemAssignment
 	updatedBatch     []ItemAssignmentsUpdate
 	assignmentErr    error
+	deletedID        uint
+	claimedName      string
+	claimedSplitWays *int
+	splitUnclaimedBy []string
 }
 
 func newMockRepo() *mockBillRepository {
@@ -82,6 +86,26 @@ func (m *mockBillRepository) UpdateItemAssignmentsBatch(billID uint, updates []I
 	m.updatedBillID = billID
 	m.updatedBatch = updates
 	return m.assignmentErr
+}
+
+func (m *mockBillRepository) Delete(id uint) error {
+	m.deletedID = id
+	delete(m.bills, id)
+	return nil
+}
+
+func (m *mockBillRepository) ToggleItemClaim(billID uint, itemID uint, personName string, splitWays *int, _ bool) error {
+	m.updatedBillID = billID
+	m.updatedItemID = itemID
+	m.claimedName = personName
+	m.claimedSplitWays = splitWays
+	return m.assignmentErr
+}
+
+func (m *mockBillRepository) SplitUnclaimed(billID uint, participants []string) error {
+	m.updatedBillID = billID
+	m.splitUnclaimedBy = participants
+	return nil
 }
 
 // ── Tests ───────────────────────────────────────────────────────
@@ -200,22 +224,41 @@ func TestCreateBill_ProviderFailureDoesNotPersistForeignCurrencyBill(t *testing.
 	}
 }
 
-func TestCreateBill_RejectsUnsupportedCurrencyWithoutCallingProvider(t *testing.T) {
+func TestCreateBill_RejectsMalformedCurrencyWithoutCallingProvider(t *testing.T) {
 	repo := newMockRepo()
 	provider := &fakeExchangeRateProvider{quote: models.ExchangeRateQuote{
-		Base: "ZZZ", Quote: "USD", Rate: 2, Date: "2026-08-29", Source: "unexpected",
+		Base: "12A", Quote: "USD", Rate: 2, Date: "2026-08-29", Source: "unexpected",
 	}}
 	svc := NewBillService(repo, provider)
-	b := &models.Bill{CurrencyCode: "ZZZ", Total: 25}
+	b := &models.Bill{CurrencyCode: "12A", Total: 25}
 
 	if err := svc.CreateBill(context.Background(), b); !errors.Is(err, ErrInvalidCurrency) {
-		t.Fatalf("expected unsupported currency error, got %v", err)
+		t.Fatalf("expected invalid currency error, got %v", err)
 	}
 	if len(repo.bills) != 0 {
-		t.Fatal("unsupported currency bill must not be persisted")
+		t.Fatal("invalid currency bill must not be persisted")
 	}
 	if provider.calls != 0 {
-		t.Fatalf("unsupported currency reached provider %d time(s)", provider.calls)
+		t.Fatalf("invalid currency reached provider %d time(s)", provider.calls)
+	}
+}
+
+func TestCreateBill_AllowsPeruvianSolPEN(t *testing.T) {
+	repo := newMockRepo()
+	provider := &fakeExchangeRateProvider{quote: models.ExchangeRateQuote{
+		Base: "PEN", Quote: "USD", Rate: 0.28, Date: "2026-12-28", Source: "frankfurter-v2-blended",
+	}}
+	svc := NewBillService(repo, provider)
+	b := &models.Bill{CurrencyCode: "pen", Total: 100}
+
+	if err := svc.CreateBill(context.Background(), b); err != nil {
+		t.Fatalf("expected PEN to be supported, got %v", err)
+	}
+	if b.CurrencyCode != "PEN" || b.USDTotal != 28 {
+		t.Fatalf("unexpected PEN conversion: %+v", b)
+	}
+	if b.ExpiresAt == nil {
+		t.Fatal("expected 60-day ExpiresAt to be set on new bill")
 	}
 }
 

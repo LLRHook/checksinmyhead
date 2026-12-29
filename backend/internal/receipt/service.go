@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -30,6 +31,8 @@ type ParsedReceipt struct {
 	Items              []ParsedItem `json:"items"`
 	Subtotal           *float64     `json:"subtotal,omitempty"`
 	Tax                *float64     `json:"tax,omitempty"`
+	TaxIncluded        bool         `json:"tax_included"`
+	ServiceCharge      *float64     `json:"service_charge,omitempty"`
 	Tip                *float64     `json:"tip,omitempty"`
 	Total              *float64     `json:"total,omitempty"`
 }
@@ -103,9 +106,11 @@ For each item:
 - Include a printed discount, coupon, refund, or deposit as its own line only when it is a distinct charged/credited line. Represent credits with a negative price. Do not duplicate a discount already included in an item's printed amount.
 - Do not include subtotal, tax, tip, total, tender, change, card/account details, loyalty identifiers, cashier details, barcodes, or transaction IDs as items.
 
-For vendor, currency, and totals, use only clearly visible evidence. Read printed values and clearly legible handwritten values in labeled fields such as Tip and Total. Return null when a value is absent or unreadable. Do not calculate a missing tip from the total or a missing total from other values. Return the currency as an ISO 4217 code; do not infer a currency from an ambiguous symbol alone. Set currency_confidence between 0 and 1 to reflect the evidence.
+For vendor, currency, and totals, use only clearly visible evidence. Read printed values and clearly legible handwritten values in labeled fields such as Tip and Total. Return null when a value is absent or unreadable. Do not calculate a missing tip from the total or a missing total from other values. Return the currency as an ISO 4217 code using printed codes, symbols (CHF/Fr. -> CHF, S/ -> PEN, 円 -> JPY, ₩ -> KRW, € -> EUR, £ -> GBP), and language/tax/registration context (MwSt/CHE -> CHF, RUC/IGV/Soles -> PEN, Japanese text with ¥ -> JPY). Do not guess from a bare ambiguous $ symbol alone. Set currency_confidence between 0 and 1 to reflect the evidence.
 
-Copy subtotal, tax, tip, and total as shown; do not calculate missing values or alter them to make the item sum match. Use the amounts as shown, including negative values where printed. If the receipt is not readable enough to identify any items, return an empty items array rather than fabricating entries.
+Set tax_included to true when printed item prices already include VAT/sales/consumption tax (common on Switzerland/Europe MwSt/TVA/IVA, Peru IGV, Japan 内税/内消費税, AU/NZ GST-included receipts). Set tax_included to false when tax is added on top of the subtotal (common on US/Canada sales tax and Japan 外税 receipts). Extract any separate mandatory service fee (Recargo al consumo, Service charge, Coperto, お通し/サービス料, auto-gratuity) into service_charge (null if absent), without duplicating it in items, tax, or tip.
+
+Copy subtotal, tax, service_charge, tip, and total as shown; do not calculate missing values or alter them to make the item sum match. Use the amounts as shown, including negative values where printed. If the receipt is not readable enough to identify any items, return an empty items array rather than fabricating entries.
 
 Return only the schema-constrained receipt object. Do not include analysis or explanation.`
 
@@ -135,14 +140,16 @@ var receiptOutputSchema = map[string]any{
 				"additionalProperties": false,
 			},
 		},
-		"subtotal": map[string]any{"type": []string{"number", "null"}},
-		"tax":      map[string]any{"type": []string{"number", "null"}},
-		"tip":      map[string]any{"type": []string{"number", "null"}},
-		"total":    map[string]any{"type": []string{"number", "null"}},
+		"subtotal":       map[string]any{"type": []string{"number", "null"}},
+		"tax":            map[string]any{"type": []string{"number", "null"}},
+		"tax_included":   map[string]any{"type": "boolean"},
+		"service_charge": map[string]any{"type": []string{"number", "null"}},
+		"tip":            map[string]any{"type": []string{"number", "null"}},
+		"total":          map[string]any{"type": []string{"number", "null"}},
 	},
 	"required": []string{
 		"vendor", "currency_code", "currency_symbol", "currency_confidence",
-		"items", "subtotal", "tax", "tip", "total",
+		"items", "subtotal", "tax", "tax_included", "service_charge", "tip", "total",
 	},
 	"additionalProperties": false,
 }
@@ -370,7 +377,33 @@ func parseResponseText(text string) (*ParsedReceipt, error) {
 		receipt.Items = []ParsedItem{}
 	}
 
+	normalizeParsedReceipt(&receipt)
 	return &receipt, nil
+}
+
+// normalizeParsedReceipt prevents double-taxing receipts whose printed item
+// prices already include VAT/MwSt/IGV/内税 even if the model missed tax_included.
+func normalizeParsedReceipt(r *ParsedReceipt) {
+	if r == nil || r.Total == nil || len(r.Items) == 0 {
+		return
+	}
+	if r.Tax == nil || *r.Tax <= 0 {
+		return
+	}
+	var itemsSum float64
+	for _, item := range r.Items {
+		itemsSum += item.Price
+	}
+	var extra float64
+	if r.ServiceCharge != nil {
+		extra += *r.ServiceCharge
+	}
+	if r.Tip != nil {
+		extra += *r.Tip
+	}
+	if math.Abs((itemsSum+extra)-*r.Total) <= 0.05 && (itemsSum+extra+*r.Tax) > *r.Total+0.05 {
+		r.TaxIncluded = true
+	}
 }
 
 func truncate(s string, maxLen int) string {

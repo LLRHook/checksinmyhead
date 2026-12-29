@@ -182,6 +182,116 @@ func (h *BillHandler) GetBill(c *gin.Context) {
 	c.JSON(200, bill)
 }
 
+func (h *BillHandler) DeleteBill(c *gin.Context) {
+	bill := h.getBillAndValidate(c)
+	if bill == nil {
+		return
+	}
+	if !requireBillToken(c, bill) {
+		return
+	}
+	if err := h.service.DeleteBill(bill.ID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(404, gin.H{"error": "bill not found"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+	c.JSON(200, gin.H{"status": "deleted"})
+}
+
+func (h *BillHandler) ToggleItemClaim(c *gin.Context) {
+	bill := h.getBillAndValidate(c)
+	if bill == nil {
+		return
+	}
+	if !requireBillToken(c, bill) {
+		return
+	}
+	if !bill.LazyMode || bill.TabID != nil {
+		c.JSON(400, gin.H{"error": "item claiming is only available on standalone lazy bills"})
+		return
+	}
+	itemID, err := strconv.ParseUint(c.Param("itemId"), 10, 32)
+	if err != nil {
+		c.JSON(400, gin.H{"error": "invalid item id"})
+		return
+	}
+	var body struct {
+		PersonName   string `json:"person_name"`
+		SplitWays    *int   `json:"split_ways"`
+		SetSplitOnly bool   `json:"set_split_only"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(400, gin.H{"error": "bad request"})
+		return
+	}
+	name := security.SanitizeString(body.PersonName)
+	if !body.SetSplitOnly && (name == "" || len([]rune(name)) > 30) {
+		c.JSON(400, gin.H{"error": "person_name must be 1-30 characters"})
+		return
+	}
+	if err := h.service.ToggleItemClaim(bill.ID, uint(itemID), name, body.SplitWays, body.SetSplitOnly); err != nil {
+		switch {
+		case errors.Is(err, ErrItemAlreadyPaid):
+			c.JSON(409, gin.H{"error": "paid shares cannot be changed"})
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			c.JSON(404, gin.H{"error": "bill item not found"})
+		default:
+			log.Printf("internal error: %v", err)
+			c.JSON(500, gin.H{"error": "an internal error occurred"})
+		}
+		return
+	}
+	updatedBill, err := h.service.GetBill(bill.ID)
+	if err != nil {
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+	updatedBill.AccessToken = ""
+	c.JSON(200, updatedBill)
+}
+
+func (h *BillHandler) SplitUnclaimed(c *gin.Context) {
+	bill := h.getBillAndValidate(c)
+	if bill == nil {
+		return
+	}
+	if !requireBillToken(c, bill) {
+		return
+	}
+	var body struct {
+		Participants []string `json:"participants"`
+	}
+	_ = c.ShouldBindJSON(&body)
+	sanitized := make([]string, 0, len(body.Participants))
+	for _, p := range body.Participants {
+		if name := security.SanitizeString(p); name != "" && len([]rune(name)) <= 30 {
+			sanitized = append(sanitized, name)
+		}
+	}
+	if err := h.service.SplitUnclaimed(bill.ID, sanitized); err != nil {
+		if errors.Is(err, ErrNoParticipants) {
+			c.JSON(400, gin.H{"error": "at least one participant required"})
+			return
+		}
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+	updatedBill, err := h.service.GetBill(bill.ID)
+	if err != nil {
+		log.Printf("internal error: %v", err)
+		c.JSON(500, gin.H{"error": "an internal error occurred"})
+		return
+	}
+	updatedBill.AccessToken = ""
+	c.JSON(200, updatedBill)
+}
+
 func (h *BillHandler) UpdateLazyItemAssignments(c *gin.Context) {
 	bill := h.getBillAndValidate(c)
 	if bill == nil {
@@ -250,6 +360,7 @@ func (h *BillHandler) UpdateLazyItemAssignmentsBatch(c *gin.Context) {
 	var body struct {
 		Updates []struct {
 			ItemID            uint                        `json:"item_id"`
+			SplitWays         *int                        `json:"split_ways"`
 			ExpectedUpdatedAt *string                     `json:"expected_updated_at"`
 			Assignments       []models.RawAssignmentInput `json:"assignments"`
 		} `json:"updates"`
@@ -282,7 +393,7 @@ func (h *BillHandler) UpdateLazyItemAssignmentsBatch(c *gin.Context) {
 			return
 		}
 		updates = append(updates, ItemAssignmentsUpdate{
-			ItemID: itemUpdate.ItemID, Assignments: assignments, ExpectedUpdatedAt: expectedUpdatedAt,
+			ItemID: itemUpdate.ItemID, SplitWays: itemUpdate.SplitWays, Assignments: assignments, ExpectedUpdatedAt: expectedUpdatedAt,
 		})
 	}
 
