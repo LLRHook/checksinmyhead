@@ -29,6 +29,8 @@ class BillSummaryData {
   final List<BillItem> items;
   final double subtotal;
   final double tax;
+  final bool taxIncluded;
+  final double serviceCharge;
   final double tipAmount;
   final double total;
   final Person? birthdayPerson;
@@ -50,6 +52,8 @@ class BillSummaryData {
     required this.items,
     required this.subtotal,
     required this.tax,
+    this.taxIncluded = false,
+    this.serviceCharge = 0.0,
     required this.tipAmount,
     required this.total,
     this.birthdayPerson,
@@ -76,6 +80,8 @@ class BillSummaryData {
     List<BillItem>? items,
     double? subtotal,
     double? tax,
+    bool? taxIncluded,
+    double? serviceCharge,
     double? tipAmount,
     double? total,
     Person? birthdayPerson,
@@ -92,6 +98,8 @@ class BillSummaryData {
       items: items ?? this.items,
       subtotal: subtotal ?? this.subtotal,
       tax: tax ?? this.tax,
+      taxIncluded: taxIncluded ?? this.taxIncluded,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
       tipAmount: tipAmount ?? this.tipAmount,
       total: total ?? this.total,
       birthdayPerson: birthdayPerson ?? this.birthdayPerson,

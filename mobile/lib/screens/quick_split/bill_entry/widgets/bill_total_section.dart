@@ -37,11 +37,19 @@ import 'package:provider/provider.dart';
 /// This component automatically triggers bill recalculation when values change
 /// through the controllers connected to the BillData provider.
 class BillTotalSection extends StatelessWidget {
-  const BillTotalSection({super.key});
+  final String? settlementCurrency;
+
+  const BillTotalSection({super.key, this.settlementCurrency});
 
   @override
   Widget build(BuildContext context) {
     final billData = Provider.of<BillData>(context);
+    final prefix =
+        billData.currencyCode == 'USD' ? '\$' : '${billData.currencyCode} ';
+    final showCardOverride =
+        settlementCurrency != null &&
+        settlementCurrency!.toUpperCase() !=
+            billData.currencyCode.toUpperCase();
 
     return SectionCard(
       title: 'Bill Total',
@@ -53,10 +61,7 @@ class BillTotalSection extends StatelessWidget {
           decoration: AppInputDecoration.buildInputDecoration(
             context: context,
             labelText: 'Subtotal',
-            prefixText:
-                billData.currencyCode == 'USD'
-                    ? '\$'
-                    : '${billData.currencyCode} ',
+            prefixText: prefix,
             hintText: '0.00',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -71,17 +76,57 @@ class BillTotalSection extends StatelessWidget {
           controller: billData.taxController,
           decoration: AppInputDecoration.buildInputDecoration(
             context: context,
-            labelText: 'Tax',
-            prefixText:
-                billData.currencyCode == 'USD'
-                    ? '\$'
-                    : '${billData.currencyCode} ',
+            labelText: billData.taxIncluded ? 'Tax (included)' : 'Tax',
+            prefixText: prefix,
             hintText: '0.00',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [CurrencyFormatter.currencyFormatter],
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
+
+        const SizedBox(height: 8),
+
+        // Tax-included toggle prevents double-taxing VAT/MwSt/IGV receipts
+        FilterChip(
+          label: const Text('Tax already included in subtotal'),
+          selected: billData.taxIncluded,
+          onSelected: billData.setTaxIncluded,
+        ),
+
+        if (billData.serviceCharge > 0 || billData.taxIncluded) ...[
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: billData.serviceChargeController,
+            decoration: AppInputDecoration.buildInputDecoration(
+              context: context,
+              labelText: 'Service charge (optional)',
+              prefixText: prefix,
+              hintText: '0.00',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [CurrencyFormatter.currencyFormatter],
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          ),
+        ],
+
+        if (showCardOverride) ...[
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: billData.cardOverrideController,
+            decoration: AppInputDecoration.buildInputDecoration(
+              context: context,
+              labelText:
+                  'Exact amount charged on card ($settlementCurrency, optional)',
+              prefixText:
+                  settlementCurrency == 'USD' ? '\$' : '$settlementCurrency ',
+              hintText: 'Leave blank for daily rate',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [CurrencyFormatter.currencyFormatter],
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          ),
+        ],
       ],
     );
   }

@@ -42,6 +42,8 @@ class ParsedReceipt {
   final List<ParsedItem> items;
   final double? subtotal;
   final double? tax;
+  final bool taxIncluded;
+  final double? serviceCharge;
   final double? tip;
   final double? total;
   final String? currencyCode;
@@ -53,6 +55,8 @@ class ParsedReceipt {
     required this.items,
     this.subtotal,
     this.tax,
+    this.taxIncluded = false,
+    this.serviceCharge,
     this.tip,
     this.total,
     this.currencyCode,
@@ -72,6 +76,8 @@ class ParsedReceipt {
       items: itemsList,
       subtotal: (json['subtotal'] as num?)?.toDouble(),
       tax: (json['tax'] as num?)?.toDouble(),
+      taxIncluded: json['tax_included'] == true,
+      serviceCharge: (json['service_charge'] as num?)?.toDouble(),
       tip: (json['tip'] as num?)?.toDouble(),
       total: (json['total'] as num?)?.toDouble(),
       currencyCode: json['currency_code'] as String?,

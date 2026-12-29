@@ -87,10 +87,12 @@ class ReceiptApiService {
     } on TimeoutException {
       throw ReceiptParseException(
         'Request timed out. Check your connection and try again.',
+        isNetworkError: true,
       );
     } on SocketException {
       throw ReceiptParseException(
         'Could not connect to server. Check your connection.',
+        isNetworkError: true,
       );
     } catch (_) {
       debugPrint('Receipt parse error');
@@ -105,8 +107,13 @@ class ReceiptApiService {
 class ReceiptParseException implements Exception {
   final String message;
   final bool isRateLimit;
+  final bool isNetworkError;
 
-  ReceiptParseException(this.message, {this.isRateLimit = false});
+  ReceiptParseException(
+    this.message, {
+    this.isRateLimit = false,
+    this.isNetworkError = false,
+  });
 
   @override
   String toString() => message;

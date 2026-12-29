@@ -42,13 +42,15 @@ import 'person.dart';
 class BillItem {
   final String name;
   final double price;
+  final int splitWays;
   Map<Person, double> assignments;
 
   BillItem({
     required this.name,
     required this.price,
     required this.assignments,
-  });
+    int splitWays = 1,
+  }) : splitWays = splitWays < 1 ? 1 : (splitWays > 50 ? 50 : splitWays);
 
   // Get the amount owed by a specific person
   double amountForPerson(Person person) {
@@ -59,11 +61,13 @@ class BillItem {
     String? name,
     double? price,
     Map<Person, double>? assignments,
+    int? splitWays,
   }) {
     return BillItem(
       name: name ?? this.name,
       price: price ?? this.price,
       assignments: assignments ?? this.assignments,
+      splitWays: splitWays ?? this.splitWays,
     );
   }
 }

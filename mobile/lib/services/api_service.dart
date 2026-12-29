@@ -162,6 +162,8 @@ class ApiService {
     required List<BillItem> items,
     required double subtotal,
     required double tax,
+    bool taxIncluded = false,
+    double serviceCharge = 0.0,
     required double tipAmount,
     required double tipPercentage,
     required double total,
@@ -180,6 +182,8 @@ class ApiService {
         items: items,
         subtotal: subtotal,
         tax: tax,
+        taxIncluded: taxIncluded,
+        serviceCharge: serviceCharge,
         tipAmount: tipAmount,
         tipPercentage: tipPercentage,
         total: total,
@@ -264,6 +268,8 @@ class ApiService {
     required List<BillItem> items,
     required double subtotal,
     required double tax,
+    bool taxIncluded = false,
+    double serviceCharge = 0.0,
     required double tipAmount,
     required double tipPercentage,
     required double total,
@@ -279,6 +285,8 @@ class ApiService {
       'name': billName,
       'subtotal': _roundCents(subtotal),
       'tax': _roundCents(tax),
+      if (taxIncluded) 'tax_included': true,
+      if (serviceCharge > 0) 'service_charge': _roundCents(serviceCharge),
       'tip_amount': _roundCents(tipAmount),
       'tip_percentage': tipPercentage,
       'total': _roundCents(total),
@@ -315,9 +323,311 @@ class ApiService {
       return {
         'name': item.name,
         'price': item.price,
+        if (item.splitWays > 1) 'split_ways': item.splitWays,
         'assignments': assignments,
       };
     }).toList();
+  }
+
+  Future<Map<String, dynamic>> toggleBillItemClaim({
+    required String billId,
+    required int itemId,
+    required String token,
+    required String personName,
+    int? splitWays,
+    bool setSplitOnly = false,
+  }) async {
+    return _withStandardErrors(() async {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/bills/$billId/items/$itemId/claim'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'person_name': personName,
+              if (splitWays != null) 'split_ways': splitWays,
+              'set_split_only': setSplitOnly,
+            }),
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          response.statusCode == 409
+              ? 'Paid shares cannot be changed.'
+              : 'Could not update claim.',
+          statusCode: response.statusCode,
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ApiException('Invalid bill response');
+      }
+      return data;
+    });
+  }
+
+  Future<Map<String, dynamic>> splitBillUnclaimed({
+    required String billId,
+    required String token,
+    List<String> participants = const [],
+  }) async {
+    return _withStandardErrors(() async {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/bills/$billId/split-unclaimed'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'participants': participants}),
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Could not split unclaimed items.',
+          statusCode: response.statusCode,
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ApiException('Invalid bill response');
+      }
+      return data;
+    });
+  }
+
+  Future<void> deleteSharedBill({
+    required String billId,
+    required String token,
+  }) async {
+    await _withStandardErrors(() async {
+      final response = await http
+          .delete(
+            Uri.parse('$baseUrl/api/bills/$billId'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(_timeout);
+      if (response.statusCode != 200 && response.statusCode != 404) {
+        throw ApiException(
+          'Could not delete shared bill link.',
+          statusCode: response.statusCode,
+        );
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>> createBillInTab({
+    required int tabId,
+    required String accessToken,
+    required String name,
+    required String paidByName,
+    required String currencyCode,
+    required double subtotal,
+    required double tax,
+    bool taxIncluded = false,
+    double serviceCharge = 0.0,
+    required double tipAmount,
+    double tipPercentage = 0.0,
+    required double total,
+    double? cardOverrideTotal,
+    int splitWays = 1,
+    List<String> preAssignedNames = const [],
+    List<Map<String, String>> paymentMethods = const [],
+    List<Map<String, dynamic>> items = const [],
+  }) async {
+    return _withStandardErrors(() async {
+      final body = <String, dynamic>{
+        'name': name,
+        'paid_by_name': paidByName,
+        'currency_code': currencyCode.toUpperCase(),
+        'subtotal': subtotal,
+        'tax': tax,
+        'tax_included': taxIncluded,
+        'service_charge': serviceCharge,
+        'tip_amount': tipAmount,
+        'tip_percentage': tipPercentage,
+        'total': total,
+        if (cardOverrideTotal != null && cardOverrideTotal > 0)
+          'card_override_total': cardOverrideTotal,
+        'split_ways': splitWays < 1 ? 1 : splitWays,
+        'lazy_mode': true,
+        if (preAssignedNames.isNotEmpty) 'pre_assigned_names': preAssignedNames,
+        if (paymentMethods.isNotEmpty) 'payment_methods': paymentMethods,
+        if (items.isNotEmpty) 'items': items,
+      };
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/tabs/$tabId/bills'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        String msg = 'Failed to add expense to trip.';
+        try {
+          final parsed = jsonDecode(response.body) as Map<String, dynamic>;
+          final err = parsed['error'] as String?;
+          if (err != null && err.isNotEmpty) msg = err;
+        } catch (_) {}
+        throw ApiException(msg, statusCode: response.statusCode);
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>?;
+      final tabData = data?['tab'];
+      if (tabData is Map<String, dynamic>) return tabData;
+      throw ApiException('Invalid trip response.');
+    });
+  }
+
+  Future<Map<String, dynamic>> toggleTabBillItemClaim({
+    required int tabId,
+    required int billId,
+    required int itemId,
+    required String accessToken,
+    required String personName,
+    int? splitWays,
+    bool setSplitOnly = false,
+  }) async {
+    return _withStandardErrors(() async {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/tabs/$tabId/bills/$billId/items/$itemId/claim'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({
+              'person_name': personName,
+              if (splitWays != null) 'split_ways': splitWays,
+              'set_split_only': setSplitOnly,
+            }),
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Could not update claim.',
+          statusCode: response.statusCode,
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ApiException('Invalid trip response.');
+      }
+      return data;
+    });
+  }
+
+  Future<Map<String, dynamic>> splitTabBillUnclaimed({
+    required int tabId,
+    required int billId,
+    required String accessToken,
+    List<String> participants = const [],
+  }) async {
+    return _withStandardErrors(() async {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/tabs/$tabId/bills/$billId/split-unclaimed'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({'participants': participants}),
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Could not split unclaimed items.',
+          statusCode: response.statusCode,
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ApiException('Invalid trip response.');
+      }
+      return data;
+    });
+  }
+
+  Future<Map<String, dynamic>> createTabPayment({
+    required int tabId,
+    required String accessToken,
+    required String from,
+    required String to,
+    required double amount,
+  }) async {
+    return _withStandardErrors(() async {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/tabs/$tabId/payments'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({'from': from, 'to': to, 'amount': amount}),
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Could not record payment.',
+          statusCode: response.statusCode,
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ApiException('Invalid trip response.');
+      }
+      return data;
+    });
+  }
+
+  Future<Map<String, dynamic>> deleteTabPayment({
+    required int tabId,
+    required int paymentId,
+    required String accessToken,
+  }) async {
+    return _withStandardErrors(() async {
+      final response = await http
+          .delete(
+            Uri.parse('$baseUrl/api/tabs/$tabId/payments/$paymentId'),
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Could not undo payment.',
+          statusCode: response.statusCode,
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ApiException('Invalid trip response.');
+      }
+      return data;
+    });
+  }
+
+  Future<void> deleteRemoteTab({
+    required int tabId,
+    required String accessToken,
+  }) async {
+    await _withStandardErrors(() async {
+      final response = await http
+          .delete(
+            Uri.parse('$baseUrl/api/tabs/$tabId'),
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(_timeout);
+      if (response.statusCode != 200 && response.statusCode != 404) {
+        throw ApiException(
+          'Could not delete shared trip link.',
+          statusCode: response.statusCode,
+        );
+      }
+    });
   }
 
   /// Creates a new tab on the backend

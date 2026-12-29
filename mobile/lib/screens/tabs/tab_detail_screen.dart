@@ -1,501 +1,498 @@
+// Billington: Privacy-first receipt spliting
+//     Copyright (C) 2025  Kruski Ko.
+//     Email us: checkmateapp@duck.com
+//
+//     This program is free software: you can redistribute it and/or modify
+//     it under the terms of the GNU General Public License as published by
+//     the Free Software Foundation, either version 3 of the License, or
+//     (at your option) any later version.
+//
+//     This program is distributed in the hope that it will be useful,
+//     but WITHOUT ANY WARRANTY; without even the implied warranty of
+//     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//     GNU General Public License for more details.
+//
+//     You should have received a copy of the GNU General Public License
+//     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+import 'package:checks_frontend/models/tab.dart';
+import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
+import 'package:checks_frontend/screens/quick_split/bill_entry/widgets/receipt_review_sheet.dart';
+import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
+import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
+import 'package:checks_frontend/screens/tabs/tab_manager.dart';
+import 'package:checks_frontend/screens/tabs/widgets/tab_sheets.dart';
+import 'package:checks_frontend/screens/tabs/widgets/trip_add_expense_sheet.dart';
+import 'package:checks_frontend/services/api_service.dart';
+import 'package:checks_frontend/services/offline_receipt_queue.dart';
+import 'package:checks_frontend/widgets/billington_pixel_card.dart';
+import 'package:checks_frontend/widgets/offline_queue_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:checks_frontend/models/tab.dart';
-import 'package:checks_frontend/screens/tabs/tab_manager.dart';
-import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
-import 'package:checks_frontend/screens/recent_bills/models/recent_bill_model.dart';
-import 'package:checks_frontend/screens/recent_bills/billDetails/bill_details_screen.dart';
-import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
-import 'package:checks_frontend/screens/quick_split/bill_entry/bill_entry_screen.dart';
-import 'package:checks_frontend/screens/quick_split/item_assignment/utils/color_utils.dart';
-import 'package:checks_frontend/screens/quick_split/participant_selection/participant_selection_sheet.dart';
-import 'package:checks_frontend/screens/tabs/utils/tab_balance_calculator.dart';
-import 'package:checks_frontend/screens/tabs/widgets/tab_cards.dart';
-import 'package:checks_frontend/screens/tabs/widgets/tab_sheets.dart';
-import 'package:checks_frontend/models/person.dart';
-import 'package:checks_frontend/services/api_service.dart';
-import 'package:checks_frontend/screens/settings/services/preferences_service.dart';
-import 'package:checks_frontend/database/database.dart' hide Tab;
-import 'package:checks_frontend/database/database_provider.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+/// Zero-roster multi-payer trip dashboard backed directly by the server-authoritative
+/// Phase 1 `GET /api/tabs/:id` response (all top-level balances are already in
+/// `display_currency` and are NOT double-converted).
 class TabDetailScreen extends StatefulWidget {
   final AppTab tab;
+  final ApiService? apiService;
+  final Map<String, dynamic>? initialRemoteTab;
 
-  const TabDetailScreen({super.key, required this.tab});
+  const TabDetailScreen({
+    super.key,
+    required this.tab,
+    this.apiService,
+    this.initialRemoteTab,
+  });
 
   @override
   State<TabDetailScreen> createState() => _TabDetailScreenState();
 }
 
 class _TabDetailScreenState extends State<TabDetailScreen> {
-  final _billsManager = RecentBillsManager();
+  late final ApiService _apiService = widget.apiService ?? ApiService();
   final _tabManager = TabManager();
-  final _apiService = ApiService();
-  List<RecentBillModel> _allBills = [];
-  List<RecentBillModel> _tabBills = [];
-  List<SettlementResponse> _settlements = [];
-  List<TabMemberResponse> _members = [];
-  List<TabNetBalance> _remoteNetBalances = [];
-  String? _savedDisplayName;
-  bool _isLoading = true;
-  bool _isFinalizing = false;
-  bool _isRetryingInvite = false;
-  double _usdToDisplayRate = 1;
-  String _rateCurrency = 'USD';
+  final _billsManager = RecentBillsManager();
+
   late AppTab _currentTab;
+  Map<String, dynamic>? _remoteTab;
+  String _claimingName = '';
+  bool _simplifiedMode = true;
+  bool _isLoading = true;
+  bool _isMutating = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     _currentTab = widget.tab;
-    _loadBills();
+    _remoteTab = widget.initialRemoteTab;
+    OfflineReceiptQueue.instance.load();
+    _bootstrap();
   }
 
-  @override
-  void dispose() {
-    super.dispose();
+  Future<void> _bootstrap() async {
+    final prefs = PreferencesService();
+    final saved = (await prefs.getDisplayName())?.trim() ?? '';
+    if (mounted) {
+      setState(() => _claimingName = saved);
+    }
+    if (widget.initialRemoteTab != null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    await _refresh();
   }
 
-  String _formatCurrency(double value) {
-    return CurrencyFormatter.formatCurrency(
-      value *
-          (_rateCurrency == _currentTab.displayCurrency
-              ? _usdToDisplayRate
-              : 1),
-      currencyCode:
-          _rateCurrency == _currentTab.displayCurrency
-              ? _currentTab.displayCurrency
-              : 'USD',
-    );
-  }
-
-  List<TabNetBalance> get _effectiveNetBalances {
-    if (_remoteNetBalances.isNotEmpty) return _remoteNetBalances;
-    final creatorMember =
-        _members.where((m) => m.role == 'creator').firstOrNull;
-    final fallbackPayer =
-        creatorMember?.displayName ??
-        (_currentTab.isCreator ? _savedDisplayName : null);
-    return TabBalanceCalculator.compute(
-      _tabBills,
-      fallbackPayerName: fallbackPayer,
-    );
-  }
-
-  Future<void> _loadBills() async {
+  Future<void> _refresh() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = _remoteTab == null;
+      _error = null;
+    });
 
-    final prefsService = PreferencesService();
-    _savedDisplayName = (await prefsService.getDisplayName())?.trim();
-
-    // Refresh tab from DB to get latest data (e.g. shareUrl after sync)
     if (_currentTab.id != null) {
-      final refreshed = await _tabManager.getTabById(_currentTab.id!);
-      if (refreshed != null) {
-        _currentTab = refreshed;
-      }
+      final refreshedLocal = await _tabManager.getTabById(_currentTab.id!);
+      if (refreshedLocal != null) _currentTab = refreshedLocal;
     }
 
-    var remoteBalances = <TabNetBalance>[];
-    if (_currentTab.id != null &&
-        _currentTab.backendId != null &&
-        _currentTab.accessToken != null) {
+    if (_currentTab.backendId != null && _currentTab.accessToken != null) {
       try {
-        final remoteTab = await _apiService.getTabData(
+        final data = await _apiService.getTabData(
           _currentTab.backendId!,
           _currentTab.accessToken!,
         );
-        final rawBalances = remoteTab['net_balances'];
-        if (rawBalances is List) {
-          remoteBalances =
-              rawBalances
-                  .whereType<Map<String, dynamic>>()
-                  .map(TabNetBalance.fromJson)
-                  .where(
-                    (b) =>
-                        b.from.isNotEmpty && b.to.isNotEmpty && b.amount >= 0.01,
-                  )
-                  .toList();
-        }
-        final memberNamesById = <int, String>{};
-        final rawMembers = remoteTab['members'];
-        if (rawMembers is List) {
-          for (final m in rawMembers.whereType<Map<String, dynamic>>()) {
-            final id = (m['id'] as num?)?.toInt();
-            final name = (m['display_name'] as String?)?.trim() ?? '';
-            if (id != null && name.isNotEmpty) {
-              memberNamesById[id] = name;
-            }
-          }
-        }
-        final remoteBills = remoteTab['bills'];
-        if (remoteBills is List) {
-          final detachedIds = await prefsService.getDetachedRemoteBillIds(
-            _currentTab.id!,
+        if (!mounted) return;
+        final serverCurrency =
+            (data['display_currency'] as String? ?? _currentTab.displayCurrency)
+                .toUpperCase();
+        setState(() {
+          _remoteTab = data;
+          _currentTab = _currentTab.copyWith(
+            name: (data['name'] as String?) ?? _currentTab.name,
+            displayCurrency: serverCurrency,
           );
-          final syncedBillIds = await _billsManager.importRemoteTabBills(
-            _currentTab.backendId!,
-            remoteBills,
-            memberNamesById: memberNamesById,
-            detachedRemoteBillIds: detachedIds,
-          );
-          await DatabaseProvider.db.updateTab(
-            _currentTab.id!,
-            TabsCompanion(billIds: Value(syncedBillIds.join(','))),
-          );
-          final refreshed = await _tabManager.getTabById(_currentTab.id!);
-          if (refreshed != null) _currentTab = refreshed;
-        }
-      } on ApiException {
-        // Preserve the last cached dashboard while the trip is offline.
+          _isLoading = false;
+        });
+        return;
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = e.message;
+          _isLoading = false;
+        });
+        return;
       }
     }
 
-    final allBills = await _billsManager.getRecentBills();
-    final tabBills =
-        allBills
-            .where((bill) => _currentTab.billIds.contains(bill.id))
-            .toList();
-
-    await _loadDisplayCurrencyRate();
-
-    await _loadSettlements();
-    await _loadMembers();
-
-    if (mounted) {
-      setState(() {
-        _allBills = allBills;
-        _tabBills = tabBills;
-        _remoteNetBalances = remoteBalances;
-        _isLoading = false;
-      });
-    }
+    if (mounted) setState(() => _isLoading = false);
   }
 
-  Future<void> _loadDisplayCurrencyRate() async {
-    final currency = _currentTab.displayCurrency.toUpperCase();
-    if (currency == 'USD') {
-      _usdToDisplayRate = 1;
-      _rateCurrency = 'USD';
-      return;
-    }
-    try {
-      final rate = await _apiService.getCurrencyRate('USD', currency);
-      _usdToDisplayRate = rate;
-      _rateCurrency = currency;
-    } catch (_) {
-      _usdToDisplayRate = 1;
-      _rateCurrency = 'USD';
-    }
+  String get _displayCurrency =>
+      (_remoteTab?['display_currency'] as String? ??
+              _currentTab.displayCurrency)
+          .toUpperCase();
+
+  String _formatTabMoney(double value) =>
+      CurrencyFormatter.formatCurrency(value, currencyCode: _displayCurrency);
+
+  List<Map<String, dynamic>> get _bills =>
+      ((_remoteTab?['bills'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+  List<Map<String, dynamic>> get _ledgers =>
+      ((_remoteTab?['person_ledgers'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+  List<Map<String, dynamic>> get _payments =>
+      ((_remoteTab?['payments'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+  List<Map<String, dynamic>> get _activeBalances {
+    final key = _simplifiedMode ? 'net_balances' : 'direct_balances';
+    return ((_remoteTab?[key] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
   }
 
-  Future<void> _loadMembers() async {
-    if (_currentTab.backendId == null || _currentTab.accessToken == null) {
-      return;
+  List<String> get _knownParticipants {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final ledger in _ledgers) {
+      final name = (ledger['person_name'] as String? ?? '').trim();
+      if (name.isNotEmpty && seen.add(name.toLowerCase())) out.add(name);
     }
-
-    try {
-      final members = await _apiService.getTabMembers(
-        _currentTab.backendId!,
-        _currentTab.accessToken!,
-      );
-
-      if (mounted) {
-        setState(() => _members = members);
-      }
-    } on ApiException {
-      // Members are non-critical; silently fail
+    if (_claimingName.isNotEmpty && seen.add(_claimingName.toLowerCase())) {
+      out.insert(0, _claimingName);
     }
+    return out;
   }
 
-  Future<void> _loadSettlements() async {
-    if (_currentTab.backendId == null || _currentTab.accessToken == null) {
-      return;
-    }
-    if (!_currentTab.isFinalized) return;
-
-    try {
-      final settlements = await _apiService.getSettlements(
-        _currentTab.backendId!,
-        _currentTab.accessToken!,
-      );
-
-      if (mounted) {
-        setState(() => _settlements = settlements);
-      }
-    } on ApiException {
-      // Settlements are non-critical; silently fail
-    }
+  Future<String?> _ensureClaimingName() async {
+    if (_claimingName.trim().isNotEmpty) return _claimingName.trim();
+    final chosen = await _promptClaimingName();
+    return chosen;
   }
 
-  bool get _canFinalize {
-    if (!_currentTab.isSynced) return false;
-    if (_currentTab.isFinalized) return false;
-    if (_tabBills.isEmpty && !_currentTab.isRemote) return false;
-    // If tab has members, only the creator can finalize
-    if (_members.isNotEmpty && !_currentTab.isCreator) return false;
-    return true;
-  }
-
-  Future<void> _finalizeTab() async {
-    if (!_canFinalize || _currentTab.id == null) return;
-
-    // Show settlement preview / confirmation
-    final personTotals = _calculatePersonTotals();
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder:
-          (context) => TabFinalizeConfirmSheet(
-            personTotals: personTotals,
-            netBalances: _effectiveNetBalances,
-          ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _isFinalizing = true);
-
-    final success = await _tabManager.finalizeTab(_currentTab.id!);
-
-    if (mounted) {
-      setState(() => _isFinalizing = false);
-
-      if (success) {
-        _showSnackBar('Tab finalized');
-        await _loadBills();
-      } else {
-        _showSnackBar('Failed to finalize tab', isError: true);
-      }
-    }
-  }
-
-  Future<void> _toggleSettlementPaid(SettlementResponse settlement) async {
-    if (_currentTab.backendId == null || _currentTab.accessToken == null) {
-      return;
-    }
-
-    try {
-      await _apiService.updateSettlement(
-        _currentTab.backendId!,
-        settlement.id,
-        _currentTab.accessToken!,
-        !settlement.paid,
-        memberToken: _currentTab.memberToken,
-      );
-
-      if (mounted) {
-        await _loadSettlements();
-      }
-    } on ApiException {
-      // Toggle failed; silently fail
-    }
-  }
-
-  Future<void> _addBillsToTab() async {
-    HapticFeedback.mediumImpact();
-
-    final availableBills =
-        _allBills
-            .where(
-              (bill) =>
-                  !_currentTab.billIds.contains(bill.id) &&
-                  !(bill.shareUrl?.startsWith('billington://tab/') ?? false),
-            )
-            .toList();
-
-    if (availableBills.isEmpty) {
-      _showSnackBar('No bills available to add', isError: true);
-      return;
-    }
-
-    final selectedBills = await showModalBottomSheet<List<int>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => TabBillSelectorSheet(bills: availableBills),
-    );
-
-    if (selectedBills != null &&
-        selectedBills.isNotEmpty &&
-        _currentTab.id != null &&
-        mounted) {
-      final synced = await _tabManager.addBillsToTab(
-        _currentTab.id!,
-        selectedBills,
-      );
-      await _loadBills();
-
-      _showSnackBar(
-        synced
-            ? 'Added ${selectedBills.length} bill${selectedBills.length == 1 ? '' : 's'}'
-            : 'Saved locally, but could not sync every bill. Check your connection.',
-        isError: !synced,
-      );
-    }
-  }
-
-  Future<void> _leaveTab() async {
-    if (_currentTab.id == null || _currentTab.isCreator) return;
-    final confirmed = await showDialog<bool>(
+  Future<String?> _promptClaimingName() async {
+    final controller = TextEditingController(text: _claimingName);
+    final result = await showDialog<String>(
       context: context,
       builder:
-          (context) => AlertDialog(
-            title: const Text('Leave tab?'),
-            content: Text(
-              'You will stop receiving updates for "${_currentTab.name}" on this device.',
+          (dialogContext) => AlertDialog(
+            title: const Text('Who are you claiming as?'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(hintText: 'Your name'),
+              onSubmitted: (v) => Navigator.pop(dialogContext, v.trim()),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Leave'),
+                onPressed:
+                    () => Navigator.pop(dialogContext, controller.text.trim()),
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+    );
+    final trimmed = result?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    await PreferencesService().saveDisplayName(trimmed);
+    if (mounted) setState(() => _claimingName = trimmed);
+    return trimmed;
+  }
+
+  Future<void> _openAddExpense({dynamic initialScan}) async {
+    if (_currentTab.backendId == null || _currentTab.accessToken == null) {
+      _showSnackBar('Sync this trip online before adding expenses.', isError: true);
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    final updated = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder:
+          (_) => TripAddExpenseSheet(
+            tabId: _currentTab.backendId!,
+            accessToken: _currentTab.accessToken!,
+            localTabId: _currentTab.id,
+            tabName: _currentTab.name,
+            settlementCurrency: _displayCurrency,
+            knownParticipants: _knownParticipants,
+            defaultPaidBy: _claimingName,
+            apiService: _apiService,
+            initialScan: initialScan,
+          ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _remoteTab = updated);
+      _showSnackBar('Expense added to trip');
+    }
+  }
+
+  Future<void> _parseQueuedScan(QueuedReceiptScan scan) async {
+    try {
+      final parsed = await OfflineReceiptQueue.instance.processScan(scan);
+      if (!mounted) return;
+      final confirmed = await showModalBottomSheet<dynamic>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => ReceiptReviewSheet(receipt: parsed),
+      );
+      if (confirmed != null && mounted) {
+        await _openAddExpense(initialScan: confirmed);
+      }
+    } catch (e) {
+      _showSnackBar(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _toggleItemClaim(
+    Map<String, dynamic> bill,
+    Map<String, dynamic> item, {
+    int? splitWays,
+    bool setSplitOnly = false,
+  }) async {
+    if (_isMutating ||
+        _currentTab.backendId == null ||
+        _currentTab.accessToken == null) {
+      return;
+    }
+    String personName = _claimingName;
+    if (!setSplitOnly) {
+      final ensured = await _ensureClaimingName();
+      if (ensured == null) return;
+      personName = ensured;
+    }
+
+    final billId = (bill['id'] as num?)?.toInt();
+    final itemId = (item['id'] as num?)?.toInt();
+    if (billId == null || itemId == null) return;
+
+    setState(() => _isMutating = true);
+    try {
+      final updated = await _apiService.toggleTabBillItemClaim(
+        tabId: _currentTab.backendId!,
+        billId: billId,
+        itemId: itemId,
+        accessToken: _currentTab.accessToken!,
+        personName: personName,
+        splitWays: splitWays,
+        setSplitOnly: setSplitOnly,
+      );
+      if (mounted) {
+        HapticFeedback.selectionClick();
+        setState(() => _remoteTab = updated);
+      }
+    } on ApiException catch (e) {
+      _showSnackBar(e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _splitUnclaimed(Map<String, dynamic> bill) async {
+    if (_isMutating ||
+        _currentTab.backendId == null ||
+        _currentTab.accessToken == null) {
+      return;
+    }
+    final billId = (bill['id'] as num?)?.toInt();
+    if (billId == null) return;
+    setState(() => _isMutating = true);
+    try {
+      final updated = await _apiService.splitTabBillUnclaimed(
+        tabId: _currentTab.backendId!,
+        billId: billId,
+        accessToken: _currentTab.accessToken!,
+        participants: _knownParticipants,
+      );
+      if (mounted) {
+        HapticFeedback.mediumImpact();
+        setState(() => _remoteTab = updated);
+      }
+    } on ApiException catch (e) {
+      _showSnackBar(e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _markBalancePaid(Map<String, dynamic> balance) async {
+    if (_isMutating ||
+        _currentTab.backendId == null ||
+        _currentTab.accessToken == null) {
+      return;
+    }
+    final from = balance['from'] as String? ?? '';
+    final to = balance['to'] as String? ?? '';
+    final amount = (balance['amount'] as num?)?.toDouble() ?? 0;
+    if (from.isEmpty || to.isEmpty || amount <= 0) return;
+
+    setState(() => _isMutating = true);
+    try {
+      final updated = await _apiService.createTabPayment(
+        tabId: _currentTab.backendId!,
+        accessToken: _currentTab.accessToken!,
+        from: from,
+        to: to,
+        amount: amount,
+      );
+      if (mounted) {
+        HapticFeedback.mediumImpact();
+        setState(() => _remoteTab = updated);
+        _showSnackBar('Marked $from → $to paid');
+      }
+    } on ApiException catch (e) {
+      _showSnackBar(e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _undoPayment(int paymentId) async {
+    if (_isMutating ||
+        _currentTab.backendId == null ||
+        _currentTab.accessToken == null) {
+      return;
+    }
+    setState(() => _isMutating = true);
+    try {
+      final updated = await _apiService.deleteTabPayment(
+        tabId: _currentTab.backendId!,
+        paymentId: paymentId,
+        accessToken: _currentTab.accessToken!,
+      );
+      if (mounted) {
+        setState(() => _remoteTab = updated);
+        _showSnackBar('Payment undone');
+      }
+    } on ApiException catch (e) {
+      _showSnackBar(e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _removeRemoteBill(int billId) async {
+    if (_currentTab.backendId == null || _currentTab.accessToken == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Remove expense?'),
+            content: const Text('This removes the expense from this trip.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Remove'),
               ),
             ],
           ),
     );
     if (confirmed != true || !mounted) return;
-    final left = await _tabManager.leaveTab(_currentTab.id!);
-    if (!mounted) return;
-    if (left) {
-      Navigator.pop(context, true);
-    } else {
-      _showSnackBar(
-        'Could not leave this tab. Check your connection.',
-        isError: true,
+    try {
+      await _apiService.removeBillFromTab(
+        _currentTab.backendId!,
+        billId,
+        _currentTab.accessToken!,
       );
+      await _refresh();
+    } on ApiException catch (e) {
+      _showSnackBar(e.message, isError: true);
     }
   }
 
-  Future<void> _addReceiptToTab() async {
-    HapticFeedback.mediumImpact();
-    final colors = ColorUtils.getParticipantColors();
-    final seen = <String>{};
-    final seededParticipants = <Person>[];
-    void addSeed(String rawName) {
-      final name = rawName.trim();
-      if (name.isEmpty || !seen.add(name.toLowerCase())) return;
-      seededParticipants.add(
-        Person(name: name, color: colors[seededParticipants.length % colors.length]),
-      );
-    }
-
-    for (final member in _members) {
-      addSeed(member.displayName);
-    }
-    for (final bill in _tabBills) {
-      for (final name in bill.participantNames) {
-        addSeed(name);
-      }
-      if (bill.paidByName != null) {
-        addSeed(bill.paidByName!);
-      }
-    }
-
-    final selectedParticipants = await pickParticipantsSheet(
-      context,
-      initialParticipants: seededParticipants,
-    );
-    if (selectedParticipants == null ||
-        selectedParticipants.isEmpty ||
-        !mounted) {
-      return;
-    }
-
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (context) => BillEntryScreen(
-              participants: selectedParticipants,
-              tab: _currentTab,
+  Future<void> _deleteTripLink() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Delete shared trip link?'),
+            content: Text(
+              'This permanently deletes "${_currentTab.name}" and all its trip bills from the server.',
             ),
-      ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Delete trip'),
+              ),
+            ],
+          ),
     );
-    if (mounted) await _loadBills();
-  }
+    if (confirmed != true || !mounted) return;
 
-  Future<void> _removeBill(int billId) async {
-    if (_currentTab.id == null) return;
-    await _tabManager.removeBillFromTab(_currentTab.id!, billId);
-    await _loadBills();
+    try {
+      if (_currentTab.backendId != null && _currentTab.accessToken != null) {
+        await _apiService.deleteRemoteTab(
+          tabId: _currentTab.backendId!,
+          accessToken: _currentTab.accessToken!,
+        );
+      }
+      if (_currentTab.id != null) {
+        await _tabManager.deleteTab(_currentTab.id!);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      _showSnackBar(e.message, isError: true);
+    }
   }
 
   Future<void> _chooseDisplayCurrency() async {
     if (_currentTab.id == null) return;
-    const currencies = {
-      'USD': 'US Dollar',
-      'EUR': 'Euro',
-      'GBP': 'British Pound',
-      'CAD': 'Canadian Dollar',
-      'AUD': 'Australian Dollar',
-      'MXN': 'Mexican Peso',
-      'BRL': 'Brazilian Real',
-      'JPY': 'Japanese Yen',
-      'CNY': 'Chinese Yuan',
-      'INR': 'Indian Rupee',
-      'CHF': 'Swiss Franc',
-    };
-
+    const currencies = ['USD', 'EUR', 'CHF', 'JPY', 'GBP', 'CAD', 'PEN', 'MXN'];
     final selected = await showModalBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder:
           (sheetContext) => SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Tab display currency',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Settlement currency',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children:
-                        currencies.entries.map((entry) {
-                          final isSelected =
-                              entry.key == _currentTab.displayCurrency;
-                          return ListTile(
-                            title: Text(entry.value),
-                            leading: SizedBox(
-                              width: 48,
-                              child: Text(
-                                entry.key,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            trailing:
-                                isSelected
-                                    ? const Icon(Icons.check, size: 18)
-                                    : null,
-                            onTap: () => Navigator.pop(sheetContext, entry.key),
-                          );
-                        }).toList(),
+                for (final code in currencies)
+                  ListTile(
+                    title: Text(code),
+                    trailing:
+                        code == _displayCurrency
+                            ? const Icon(Icons.check)
+                            : null,
+                    onTap: () => Navigator.pop(sheetContext, code),
                   ),
-                ),
               ],
             ),
           ),
     );
-
-    if (selected == null || selected == _currentTab.displayCurrency) return;
+    if (selected == null || selected == _displayCurrency) return;
     await PreferencesService().setTabDisplayCurrency(_currentTab.id!, selected);
     if (_currentTab.backendId != null && _currentTab.accessToken != null) {
       try {
@@ -503,560 +500,746 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
           _currentTab.backendId!,
           _currentTab.accessToken!,
           selected,
-          memberToken: _currentTab.memberToken,
         );
-      } on ApiException {
-        if (mounted) {
-          _showSnackBar(
-            'Saved on this device, but could not sync the tab currency.',
-            isError: true,
-          );
-        }
+      } on ApiException catch (e) {
+        _showSnackBar(e.message, isError: true);
+        return;
       }
     }
+    await _refresh();
+  }
+
+  Future<void> _addSavedBill() async {
+    final allBills = await _billsManager.getRecentBills();
     if (!mounted) return;
-    setState(() {
-      _currentTab = _currentTab.copyWith(displayCurrency: selected);
-    });
-    await _loadDisplayCurrencyRate();
-    if (mounted) setState(() {});
-    _showSnackBar('Tab totals will display in $selected');
+    if (allBills.isEmpty) {
+      _showSnackBar('No saved bills available.', isError: true);
+      return;
+    }
+    final selected = await showModalBottomSheet<List<int>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => TabBillSelectorSheet(bills: allBills),
+    );
+    if (selected != null && selected.isNotEmpty && _currentTab.id != null) {
+      await _tabManager.addBillsToTab(_currentTab.id!, selected);
+      await _refresh();
+    }
   }
 
   void _shareTab() {
-    if (_currentTab.shareUrl != null) {
+    if (_currentTab.shareUrl != null && _currentTab.shareUrl!.isNotEmpty) {
       SharePlus.instance.share(
         ShareParams(
           text:
-              'Check out "${_currentTab.name}" on Billington: ${_currentTab.shareUrl}',
+              'Join "${_currentTab.name}" on Billington (no signup): ${_currentTab.shareUrl}',
         ),
       );
     }
   }
 
-  Future<void> _retryInviteSetup() async {
-    if (_currentTab.id == null || _isRetryingInvite) return;
-    setState(() => _isRetryingInvite = true);
-
-    final displayName = await PreferencesService().getDisplayName();
-    final refreshed = await _tabManager.retryTabSync(
-      _currentTab.id!,
-      creatorDisplayName: displayName,
+  Future<void> _openVenmo(String handle, double amount, String note) async {
+    final clean = handle.trim().replaceFirst('@', '');
+    if (clean.isEmpty) return;
+    final uri = Uri(
+      scheme: 'venmo',
+      host: 'paycharge',
+      queryParameters: {
+        'txn': 'pay',
+        'recipients': clean,
+        'amount': amount.toStringAsFixed(2),
+        'note': note,
+      },
     );
-
-    if (!mounted) return;
-    setState(() {
-      _isRetryingInvite = false;
-      if (refreshed != null) _currentTab = refreshed;
-    });
-    if (_currentTab.shareUrl != null) {
-      _showSnackBar('Invite link ready');
-    } else {
-      _showSnackBar(
-        'Could not create an invite link. Check your connection.',
-        isError: true,
-      );
-    }
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    } catch (_) {}
+    await Clipboard.setData(ClipboardData(text: handle));
+    _showSnackBar('Copied $handle');
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-
-    final colorScheme = Theme.of(context).colorScheme;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isError ? Icons.info_outline : Icons.check_circle,
-              color: Colors.white,
-              size: 18,
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(message)),
-          ],
-        ),
+        content: Text(message),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: isError ? Colors.orange.shade700 : colorScheme.primary,
+        backgroundColor:
+            isError
+                ? Colors.orange.shade800
+                : Theme.of(context).colorScheme.primary,
       ),
     );
-  }
-
-  double _calculateTotal() {
-    return _tabBills.fold(0.0, (sum, bill) => sum + bill.usdTotal);
-  }
-
-  // Known limitation: Person equality uses both name and color, so the same
-  // person with different colors across bills appears as separate entries.
-  // We mitigate this by aggregating on lowercase name below.
-  Map<String, double> _calculatePersonTotals() {
-    final Map<String, double> personTotals = {};
-    final Map<String, String> nameMapping = {};
-
-    for (final bill in _tabBills) {
-      final billShares = bill.generateUSDPersonShares();
-
-      billShares.forEach((person, amount) {
-        final nameLower = person.name.toLowerCase();
-
-        if (!nameMapping.containsKey(nameLower)) {
-          nameMapping[nameLower] = person.name;
-        }
-
-        final displayName = nameMapping[nameLower]!;
-        personTotals[displayName] = (personTotals[displayName] ?? 0.0) + amount;
-      });
-    }
-
-    return personTotals;
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final totalAmount = (_remoteTab?['total_amount'] as num?)?.toDouble() ?? 0.0;
+    final unclaimedCount =
+        (_remoteTab?['unclaimed_item_count'] as num?)?.toInt() ?? 0;
+    final unclaimedTotal =
+        (_remoteTab?['unclaimed_total'] as num?)?.toDouble() ?? 0.0;
 
     return Scaffold(
       backgroundColor:
-          brightness == Brightness.dark ? colorScheme.surface : Colors.grey[50],
+          isDark ? colorScheme.surface : const Color(0xFFF3F6F5),
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _currentTab.name,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (_currentTab.isFinalized) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Finalized',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.green.shade700,
-                  ),
-                ),
-              ),
-            ],
-          ],
+        title: Text(
+          _currentTab.name,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         centerTitle: true,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
           tooltip: 'Go back',
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            Navigator.pop(context, true);
-          },
+          onPressed: () => Navigator.pop(context, true),
         ),
         actions: [
           if (_currentTab.shareUrl != null)
             IconButton(
-              icon: const Icon(Icons.share_outlined),
-              tooltip: 'Share tab',
+              icon: const Icon(Icons.ios_share),
+              tooltip: 'Share trip link',
               onPressed: _shareTab,
             ),
-          if (!_currentTab.isFinalized)
-            PopupMenuButton<String>(
-              tooltip: 'More tab actions',
-              onSelected: (value) {
-                if (value == 'existing') _addBillsToTab();
-                if (value == 'currency') _chooseDisplayCurrency();
-                if (value == 'finalize') _finalizeTab();
-                if (value == 'leave') _leaveTab();
-              },
-              itemBuilder:
-                  (context) => [
-                    PopupMenuItem(
-                      value: 'currency',
-                      child: Text('Set display currency'),
-                    ),
-                    PopupMenuItem(
-                      value: 'existing',
-                      child: Text('Add existing bill'),
-                    ),
-                    if (_canFinalize)
-                      PopupMenuItem(
-                        value: 'finalize',
-                        child: Text('Finalize tab'),
-                      ),
-                    if (_currentTab.isRemote && !_currentTab.isCreator)
-                      PopupMenuItem(value: 'leave', child: Text('Leave tab')),
-                  ],
-            ),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'currency') _chooseDisplayCurrency();
+              if (v == 'existing') _addSavedBill();
+              if (v == 'delete') _deleteTripLink();
+            },
+            itemBuilder:
+                (_) => const [
+                  PopupMenuItem(
+                    value: 'currency',
+                    child: Text('Settlement currency'),
+                  ),
+                  PopupMenuItem(
+                    value: 'existing',
+                    child: Text('Add saved bill'),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete shared trip link'),
+                  ),
+                ],
+          ),
         ],
       ),
       body:
           _isLoading
-              ? Center(
-                child: CircularProgressIndicator(color: colorScheme.primary),
-              )
-              : _tabBills.isEmpty
-              ? _buildEmptyState()
-              : Column(
-                children: [
-                  Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: _loadBills,
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 100),
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+                  children: [
+                    OfflineQueueBanner(
+                      filterTabBackendId: _currentTab.backendId,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      onParseScan: _parseQueuedScan,
+                    ),
+                    // Summary Card
+                    PixelCard(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (_tabBills.isNotEmpty)
-                            TabTotalCard(
-                              total: _calculateTotal(),
-                              billCount: _tabBills.length,
-                              formatCurrency: _formatCurrency,
-                              canFinalize: _canFinalize,
-                              isFinalizing: _isFinalizing,
-                              onFinalize: _finalizeTab,
+                          Row(
+                            children: [
+                              PixelBadge(
+                                label: 'Settled in $_displayCurrency',
+                                backgroundColor: colorScheme.primary.withValues(
+                                  alpha: 0.14,
+                                ),
+                                foregroundColor: colorScheme.primary,
+                                borderColor: colorScheme.primary,
+                                monospace: true,
+                              ),
+                              const Spacer(),
+                              ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                avatar: const Icon(Icons.person_outline, size: 16),
+                                label: Text(
+                                  _claimingName.isEmpty
+                                      ? 'Set your name'
+                                      : 'As $_claimingName',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                onPressed: _promptClaimingName,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _formatTabMoney(totalAmount),
+                            style: billingonMono(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              color: colorScheme.onSurface,
                             ),
-                          if (_members.isNotEmpty)
-                            TabMembersCard(members: _members),
-                          if (_effectiveNetBalances.isNotEmpty)
-                            TabNetBalancesCard(
-                              balances: _effectiveNetBalances,
-                              formatCurrency: _formatCurrency,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_bills.length} expense${_bills.length == 1 ? '' : 's'} · Share link with friends — no app required',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: BillingtonPalette.mutedInk(context),
                             ),
-                          if (_currentTab.isFinalized &&
-                              _settlements.isNotEmpty)
-                            TabSettlementsCard(
-                              settlements: _settlements,
-                              formatCurrency: _formatCurrency,
-                              onTogglePaid: _toggleSettlementPaid,
-                            )
-                          else if (_calculatePersonTotals().isNotEmpty)
-                            TabPersonTotalsCard(
-                              personTotals: _calculatePersonTotals(),
-                              formatCurrency: _formatCurrency,
-                            ),
-                          if (_tabBills.isNotEmpty) ..._buildBillCards(),
+                          ),
                         ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-      floatingActionButton: _currentTab.isFinalized ? null : _buildFAB(),
-    );
-  }
 
-  Widget _buildEmptyState() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(
-                  alpha: brightness == Brightness.dark ? 0.15 : 0.08,
-                ),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.receipt_long_outlined,
-                size: 64,
-                color: colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 28),
-            Text(
-              'No Bills Yet',
-              style: textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Scan a dinner receipt or log a shared trip expense — friends don\'t need an account.',
-              textAlign: TextAlign.center,
-              style: textTheme.bodyLarge?.copyWith(
-                height: 1.5,
-                color: colorScheme.onSurface.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _addReceiptToTab,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add First Expense'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-            if (_currentTab.shareUrl != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _shareTab,
-                icon: const Icon(Icons.person_add_alt_1_outlined),
-                label: const Text('Invite People'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colorScheme.primary,
-                  side: BorderSide(color: colorScheme.primary),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            ] else ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _isRetryingInvite ? null : _retryInviteSetup,
-                icon: const Icon(Icons.link_outlined),
-                label: Text(
-                  _isRetryingInvite
-                      ? 'Setting Up Invite Link…'
-                      : 'Set Up Invite Link',
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colorScheme.primary,
-                  side: BorderSide(color: colorScheme.primary),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _buildBillCards() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-
-    return _tabBills.map((bill) {
-      return Dismissible(
-        key: Key('bill_${bill.id}'),
-        direction:
-            _currentTab.isFinalized
-                ? DismissDirection.none
-                : DismissDirection.endToStart,
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 24),
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.red.shade400, Colors.red.shade600],
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Icon(
-            Icons.remove_circle_outline,
-            color: Colors.white,
-            size: 28,
-          ),
-        ),
-        confirmDismiss: (_) async {
-          HapticFeedback.mediumImpact();
-
-          final confirmed = await showModalBottomSheet<bool>(
-            context: context,
-            backgroundColor: Colors.transparent,
-            builder: (context) => TabRemoveBillSheet(billName: bill.billName),
-          );
-
-          return confirmed ?? false;
-        },
-        onDismissed: (_) => _removeBill(bill.id),
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          decoration: BoxDecoration(
-            color:
-                brightness == Brightness.dark
-                    ? colorScheme.surface
-                    : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color:
-                    brightness == Brightness.dark
-                        ? Colors.black.withValues(alpha: 0.2)
-                        : Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Semantics(
-            label:
-                '${bill.billName}, ${_formatCurrency(bill.total)}, ${bill.formattedDate}${!_currentTab.isFinalized ? '. Swipe left to remove' : ''}',
-            button: true,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () async {
-                  HapticFeedback.selectionClick();
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => BillDetailsScreen(bill: bill),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
-                    children: [
-                      Container(
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      PixelCard(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(
-                            alpha: 0.6,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          Icons.receipt_long,
-                          color: colorScheme.primary,
-                          size: 22,
+                        borderColor: colorScheme.error,
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: colorScheme.error),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    ],
+
+                    if (unclaimedCount > 0) ...[
+                      const SizedBox(height: 12),
+                      PixelCard(
+                        color:
+                            isDark
+                                ? BillingtonPalette.amberDark
+                                : BillingtonPalette.amberLight,
+                        borderColor: BillingtonPalette.amberBorder,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              bill.billName,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: colorScheme.onSurface,
-                                letterSpacing: -0.2,
-                              ),
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              size: 20,
+                              color: BillingtonPalette.amberBorder,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              bill.formattedDate,
-                              style: TextStyle(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.6,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '$unclaimedCount unclaimed item${unclaimedCount == 1 ? '' : 's'} (${_formatTabMoney(unclaimedTotal)}) — excluded from debts until claimed or split evenly.',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              (bill.paidByName != null &&
-                                      bill.paidByName!.trim().isNotEmpty)
-                                  ? 'Paid by ${bill.paidByName!.trim()} · ${bill.participantSummary}'
-                                  : bill.participantSummary,
-                              style: TextStyle(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.5,
-                                ),
-                                fontSize: 13,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
+                    ],
+
+                    // Who Owes Whom (Simplified <-> Direct)
+                    if (_activeBalances.isNotEmpty ||
+                        _ledgers.isNotEmpty ||
+                        _payments.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _buildSettlementCard(colorScheme),
+                    ],
+
+                    const SizedBox(height: 16),
+                    Text(
+                      'Expenses',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    if (_bills.isEmpty)
+                      PixelCard(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            Image.asset(
+                              'assets/images/billy.png',
+                              width: 60,
+                              height: 60,
+                              filterQuality: FilterQuality.none,
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'No expenses yet',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Tap + Add Expense to scan a receipt or log an Uber.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: BillingtonPalette.mutedInk(context),
+                              ),
+                            ),
+                          ],
                         ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(
-                            alpha: 0.7,
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          _formatCurrency(bill.usdTotal),
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: colorScheme.primary,
-                          ),
+                      )
+                    else
+                      for (final bill in _bills) _buildBillCard(bill, colorScheme),
+                  ],
+                ),
+              ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openAddExpense,
+        icon: const Icon(Icons.add),
+        label: const Text(
+          'Add Expense',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: BillingtonPalette.border(context), width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettlementCard(ColorScheme colorScheme) {
+    final balances = _activeBalances;
+    return PixelCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Who Owes Whom',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('Simplified')),
+                  ButtonSegment(value: false, label: Text('Direct')),
+                ],
+                selected: {_simplifiedMode},
+                onSelectionChanged:
+                    (s) => setState(() => _simplifiedMode = s.first),
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (balances.isEmpty)
+            Text(
+              'All settled up!',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.primary,
+              ),
+            )
+          else
+            for (final bal in balances) _buildBalanceRow(bal, colorScheme),
+
+          if (_payments.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const ReceiptRule(),
+            const SizedBox(height: 10),
+            Text(
+              'Recorded Payments',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: BillingtonPalette.mutedInk(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final p in _payments)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle, size: 15, color: Colors.green),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${p['from']} → ${p['to']}',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    Text(
+                      _formatTabMoney((p['amount'] as num?)?.toDouble() ?? 0),
+                      style: billingonMono(fontSize: 13),
+                    ),
+                    TextButton(
+                      onPressed:
+                          _isMutating
+                              ? null
+                              : () {
+                                final id = (p['id'] as num?)?.toInt();
+                                if (id != null) _undoPayment(id);
+                              },
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: const Text('Undo'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+
+          if (_ledgers.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const ReceiptRule(),
+            const SizedBox(height: 10),
+            Text(
+              'Ledger (Paid · Had · Net)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: BillingtonPalette.mutedInk(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final row in _ledgers)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        row['person_name'] as String? ?? '',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
+                    ),
+                    Text(
+                      '${_formatTabMoney((row['paid'] as num?)?.toDouble() ?? 0)} · '
+                      '${_formatTabMoney((row['ate'] as num?)?.toDouble() ?? 0)} · '
+                      '${((row['net'] as num?)?.toDouble() ?? 0) >= 0 ? '+' : ''}'
+                      '${_formatTabMoney((row['net'] as num?)?.toDouble() ?? 0)}',
+                      style: billingonMono(
+                        fontSize: 11.5,
+                        color:
+                            ((row['net'] as num?)?.toDouble() ?? 0) >= 0
+                                ? colorScheme.primary
+                                : Colors.orange.shade800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBalanceRow(Map<String, dynamic> bal, ColorScheme colorScheme) {
+    final from = bal['from'] as String? ?? '';
+    final to = bal['to'] as String? ?? '';
+    final amount = (bal['amount'] as num?)?.toDouble() ?? 0.0;
+    final replaces =
+        ((bal['replaces'] as List<dynamic>?) ?? const [])
+            .whereType<String>()
+            .toList();
+    final methods =
+        ((bal['payment_methods'] as List<dynamic>?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    final venmo = methods
+        .where((m) => (m['name'] as String? ?? '').toLowerCase().contains('venmo'))
+        .firstOrNull;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$from → $to',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-            ),
+              Text(
+                _formatTabMoney(amount),
+                style: billingonMono(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
-        ),
-      );
-    }).toList();
-  }
-
-  Widget _buildFAB() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-
-    return Container(
-      height: 56,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.primary.withValues(
-              alpha: brightness == Brightness.dark ? 0.2 : 0.3,
+          if (_simplifiedMode && replaces.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Combines: ${replaces.join(' · ')}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: BillingtonPalette.mutedInk(context),
+                ),
+              ),
             ),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (venmo != null &&
+                  ((venmo['identifier'] as String?) ?? '').isNotEmpty)
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.open_in_new, size: 14),
+                  label: Text('Pay ${venmo['identifier']}'),
+                  onPressed:
+                      () => _openVenmo(
+                        venmo['identifier'] as String,
+                        amount,
+                        _currentTab.name,
+                      ),
+                ),
+              OutlinedButton(
+                onPressed: _isMutating ? null : () => _markBalancePaid(bal),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: const Text('Mark Paid'),
+              ),
+            ],
           ),
         ],
       ),
-      child: FloatingActionButton.extended(
-        onPressed: _addReceiptToTab,
-        elevation: 0,
-        backgroundColor: colorScheme.primary,
-        foregroundColor: colorScheme.onPrimary,
-        icon: const Icon(Icons.add, size: 22),
-        label: const Text(
-          'Add Receipt',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+    );
+  }
+
+  Widget _buildBillCard(Map<String, dynamic> bill, ColorScheme colorScheme) {
+    final billId = (bill['id'] as num?)?.toInt();
+    final name = bill['name'] as String? ?? 'Expense';
+    final paidBy = bill['paid_by_name'] as String? ?? 'Unknown';
+    final origCurrency = (bill['currency_code'] as String? ?? 'USD').toUpperCase();
+    final origTotal = (bill['total'] as num?)?.toDouble() ?? 0.0;
+    final cardOverride = (bill['card_override_total'] as num?)?.toDouble();
+    final settlementTotal = (bill['settlement_total'] as num?)?.toDouble();
+    final taxIncluded = bill['tax_included'] == true;
+    final items =
+        ((bill['items'] as List<dynamic>?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+
+    final hasUnclaimed = items.any((item) {
+      final assignments =
+          ((item['assignments'] as List<dynamic>?) ?? const [])
+              .whereType<Map<String, dynamic>>();
+      final totalPct = assignments.fold<double>(
+        0.0,
+        (sum, a) => sum + ((a['percentage'] as num?)?.toDouble() ?? 0.0),
+      );
+      return totalPct < 99.9;
+    });
+
+    return PixelCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Paid by $paidBy',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: BillingtonPalette.mutedInk(context),
+                          ),
+                        ),
+                        if (taxIncluded)
+                          const PixelBadge(label: 'Tax incl.'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    CurrencyFormatter.formatCurrency(
+                      origTotal,
+                      currencyCode: origCurrency,
+                    ),
+                    style: billingonMono(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  if (origCurrency != _displayCurrency &&
+                      settlementTotal != null &&
+                      settlementTotal > 0)
+                    Text(
+                      cardOverride != null && cardOverride > 0
+                          ? '→ ${_formatTabMoney(cardOverride)} card'
+                          : '→ ${_formatTabMoney(settlementTotal)}',
+                      style: billingonMono(
+                        fontSize: 11.5,
+                        color: BillingtonPalette.mutedInk(context),
+                      ),
+                    ),
+                ],
+              ),
+              if (billId != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Remove expense',
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  onPressed: () => _removeRemoteBill(billId),
+                ),
+            ],
           ),
+          if (items.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const ReceiptRule(),
+            const SizedBox(height: 6),
+            for (final item in items) _buildBillItemRow(bill, item, origCurrency, colorScheme),
+          ],
+          if (hasUnclaimed && items.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _isMutating ? null : () => _splitUnclaimed(bill),
+                icon: const Icon(Icons.balance, size: 16),
+                label: const Text('Split unclaimed evenly'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBillItemRow(
+    Map<String, dynamic> bill,
+    Map<String, dynamic> item,
+    String currency,
+    ColorScheme colorScheme,
+  ) {
+    final itemName = item['name'] as String? ?? 'Item';
+    final price = (item['price'] as num?)?.toDouble() ?? 0.0;
+    final splitWays = ((item['split_ways'] as num?)?.toInt() ?? 1).clamp(1, 50);
+    final assignments =
+        ((item['assignments'] as List<dynamic>?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    final claimedNames =
+        assignments
+            .map((a) => (a['person_name'] as String? ?? '').trim())
+            .where((n) => n.isNotEmpty)
+            .toList();
+    final mine =
+        _claimingName.isNotEmpty &&
+        claimedNames.any(
+          (n) => n.toLowerCase() == _claimingName.toLowerCase(),
+        );
+    final slots = splitWays > claimedNames.length ? splitWays : claimedNames.length;
+    final effectiveSlots = slots < 1 ? 1 : slots;
+
+    return InkWell(
+      onTap: _isMutating ? null : () => _toggleItemClaim(bill, item),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        child: Row(
+          children: [
+            Icon(
+              mine ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 20,
+              color: mine ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    itemName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    claimedNames.isEmpty
+                        ? 'Unclaimed · tap to grab spot'
+                        : '${claimedNames.join(', ')} (${claimedNames.length}/$effectiveSlots)',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color:
+                          claimedNames.isEmpty
+                              ? BillingtonPalette.amberBorder
+                              : BillingtonPalette.mutedInk(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            InkWell(
+              onTap:
+                  _isMutating
+                      ? null
+                      : () => _toggleItemClaim(
+                        bill,
+                        item,
+                        splitWays: splitWays >= 4 ? 1 : splitWays + 1,
+                        setSplitOnly: true,
+                      ),
+              child: PixelBadge(
+                label: '÷$effectiveSlots',
+                monospace: true,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              CurrencyFormatter.formatCurrency(price, currencyCode: currency),
+              style: billingonMono(fontSize: 13),
+            ),
+          ],
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }

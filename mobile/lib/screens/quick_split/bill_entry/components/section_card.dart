@@ -15,6 +15,7 @@
 //     You should have received a copy of the GNU General Public License
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'package:checks_frontend/widgets/billington_pixel_card.dart';
 import 'package:flutter/material.dart';
 
 /// SectionCard - Reusable card widget for displaying grouped content sections
@@ -51,37 +52,10 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
+    final subtitleColor = BillingtonPalette.mutedInk(context);
 
-    // Theme-aware colors that adapt to light/dark mode
-    final backgroundColor =
-        brightness == Brightness.dark ? colorScheme.surface : Colors.white;
-
-    // Shadow is more prominent in dark mode for better visibility
-    final shadowColor =
-        brightness == Brightness.dark
-            ? Colors.black.withValues(alpha: .2)
-            : Colors.black.withValues(alpha: .05);
-
-    // Subtitle uses semi-transparent color for subtle visual hierarchy
-    final subtitleColor =
-        brightness == Brightness.dark
-            ? colorScheme.onSurface.withValues(alpha: .6)
-            : Colors.grey.shade600;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor,
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(20),
+    return PixelCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

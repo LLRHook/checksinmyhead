@@ -15,10 +15,14 @@
 //     You should have received a copy of the GNU General Public License
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'package:checks_frontend/models/tab.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/models/bill_data.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/widgets/receipt_review_sheet.dart';
+import 'package:checks_frontend/services/api_service.dart';
+import 'package:checks_frontend/services/offline_receipt_queue.dart';
 import 'package:checks_frontend/services/receipt_api_service.dart';
 import 'package:checks_frontend/services/receipt_parser.dart';
+import 'package:checks_frontend/widgets/billington_pixel_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,7 +32,9 @@ import 'package:provider/provider.dart';
 /// uploads the image to the backend for AI-powered parsing, and lets
 /// the user review parsed results before applying to BillData.
 class ScanReceiptButton extends StatefulWidget {
-  const ScanReceiptButton({super.key});
+  final AppTab? tab;
+
+  const ScanReceiptButton({super.key, this.tab});
 
   @override
   State<ScanReceiptButton> createState() => _ScanReceiptButtonState();
@@ -104,10 +110,42 @@ class _ScanReceiptButtonState extends State<ScanReceiptButton> {
         final billData = Provider.of<BillData>(context, listen: false);
         billData.populateFromScan(confirmed);
         HapticFeedback.heavyImpact();
+        if (billData.currencyCode != 'USD') {
+          final targetCurrency = billData.currencyCode;
+          billData.setExchangeRateLoading();
+          try {
+            final quote = await ApiService().getExchangeRate(targetCurrency);
+            if (billData.currencyCode == targetCurrency) {
+              billData.setExchangeRateQuote(quote);
+            }
+          } on ApiException catch (error) {
+            if (billData.currencyCode == targetCurrency) {
+              billData.setExchangeRateError(error.message);
+            }
+          }
+        }
       }
     } on ReceiptParseException catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
+        if (e.isNetworkError) {
+          try {
+            await OfflineReceiptQueue.instance.enqueue(
+              sourceImagePath: pickedFile.path,
+              targetTabBackendId: widget.tab?.backendId,
+              targetTabAccessToken: widget.tab?.accessToken,
+              targetTabLocalId: widget.tab?.id,
+              targetTabName: widget.tab?.name,
+              targetTabCurrency: widget.tab?.displayCurrency,
+            );
+            if (mounted) {
+              _showError(
+                'Offline — receipt saved to queue. Parse it when back online (photo auto-deletes after scan).',
+              );
+            }
+            return;
+          } catch (_) {}
+        }
         _showError(e.message);
       }
     } catch (e) {
@@ -140,90 +178,66 @@ class _ScanReceiptButtonState extends State<ScanReceiptButton> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
 
-    final bgColor = brightness == Brightness.dark
-        ? colorScheme.surface
-        : Colors.white;
-    final shadowColor = brightness == Brightness.dark
-        ? Colors.black.withValues(alpha: .2)
-        : Colors.black.withValues(alpha: .05);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor,
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+    return PixelCard(
+      onTap: _isProcessing ? null : _scanReceipt,
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: colorScheme.primary.withValues(alpha: .4),
+              ),
+            ),
+            child:
+                _isProcessing
+                    ? SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: colorScheme.primary,
+                      ),
+                    )
+                    : Icon(
+                      Icons.document_scanner_outlined,
+                      color: colorScheme.primary,
+                      size: 22,
+                    ),
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: _isProcessing ? null : _scanReceipt,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-            child: Row(
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: _isProcessing
-                      ? SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: colorScheme.primary,
-                          ),
-                        )
-                      : Icon(
-                          Icons.document_scanner_outlined,
-                          color: colorScheme.primary,
-                          size: 22,
-                        ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isProcessing ? 'Scanning Receipt...' : 'Scan Receipt',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Auto-fill from a photo',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                Text(
+                  _isProcessing ? 'Scanning Receipt...' : 'Scan Receipt',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right,
-                  color: colorScheme.onSurfaceVariant,
+                const SizedBox(height: 2),
+                Text(
+                  'Auto-fill from photo · works offline with queue',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
-        ),
+          Icon(
+            Icons.chevron_right,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ],
       ),
     );
   }

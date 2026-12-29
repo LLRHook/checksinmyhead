@@ -663,6 +663,51 @@ class _ItemsSectionState extends State<ItemsSection>
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        // ÷N spot count chip (cycles 1 -> 2 -> 3 -> 4 -> 1)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            final next =
+                                item.splitWays >= 4 ? 1 : item.splitWays + 1;
+                            billData.setItemSplitWays(originalIndex, next);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  item.splitWays > 1
+                                      ? colorScheme.primary.withValues(
+                                        alpha: .16,
+                                      )
+                                      : colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color:
+                                    item.splitWays > 1
+                                        ? colorScheme.primary
+                                        : colorScheme.outline.withValues(
+                                          alpha: .4,
+                                        ),
+                              ),
+                            ),
+                            child: Text(
+                              item.splitWays > 1 ? '÷${item.splitWays}' : '÷1',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color:
+                                    item.splitWays > 1
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         // Price pill with theme-colored background
                         Flexible(
                           child: Semantics(

@@ -41,7 +41,9 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
   late List<_EditableItem> _items;
   late TextEditingController _subtotalController;
   late TextEditingController _taxController;
+  late TextEditingController _serviceChargeController;
   late TextEditingController _tipController;
+  late bool _taxIncluded;
 
   // For adding new items
   final _newNameController = TextEditingController();
@@ -50,43 +52,55 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
   @override
   void initState() {
     super.initState();
+    _taxIncluded = widget.receipt.taxIncluded;
+    final decimals =
+        CurrencyFormatter.isZeroDecimal(widget.receipt.currencyCode ?? 'USD')
+            ? 0
+            : 2;
     // Expand quantity > 1 items into individual line items so users see
     // exactly what will be added to the bill (no surprises after Apply).
     _items = [];
     for (final i in widget.receipt.items) {
       if (i.quantity > 1) {
         final perUnit =
-            double.parse((i.price / i.quantity).toStringAsFixed(2));
+            double.parse((i.price / i.quantity).toStringAsFixed(decimals));
         final lastUnit = double.parse(
-            (i.price - perUnit * (i.quantity - 1)).toStringAsFixed(2));
+            (i.price - perUnit * (i.quantity - 1)).toStringAsFixed(decimals));
         for (int q = 0; q < i.quantity - 1; q++) {
           _items.add(_EditableItem(
             nameController: TextEditingController(text: i.name),
             priceController: TextEditingController(
-                text: perUnit.toStringAsFixed(2)),
+                text: perUnit.toStringAsFixed(decimals)),
           ));
         }
         _items.add(_EditableItem(
           nameController: TextEditingController(text: i.name),
           priceController: TextEditingController(
-              text: lastUnit.toStringAsFixed(2)),
+              text: lastUnit.toStringAsFixed(decimals)),
         ));
       } else {
         _items.add(_EditableItem(
           nameController: TextEditingController(text: i.name),
           priceController: TextEditingController(
-              text: i.price.toStringAsFixed(2)),
+              text: i.price.toStringAsFixed(decimals)),
         ));
       }
     }
     _subtotalController = TextEditingController(
-      text: widget.receipt.subtotal?.toStringAsFixed(2) ?? '',
+      text: widget.receipt.subtotal?.toStringAsFixed(decimals) ?? '',
     );
     _taxController = TextEditingController(
-      text: widget.receipt.tax?.toStringAsFixed(2) ?? '',
+      text: widget.receipt.tax?.toStringAsFixed(decimals) ?? '',
+    );
+    _serviceChargeController = TextEditingController(
+      text:
+          (widget.receipt.serviceCharge != null &&
+                  widget.receipt.serviceCharge! > 0)
+              ? widget.receipt.serviceCharge!.toStringAsFixed(decimals)
+              : '',
     );
     _tipController = TextEditingController(
-      text: widget.receipt.tip?.toStringAsFixed(2) ?? '',
+      text: widget.receipt.tip?.toStringAsFixed(decimals) ?? '',
     );
   }
 
@@ -98,6 +112,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
     }
     _subtotalController.dispose();
     _taxController.dispose();
+    _serviceChargeController.dispose();
     _tipController.dispose();
     _newNameController.dispose();
     _newPriceController.dispose();
@@ -180,6 +195,7 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
 
     final subtotal = double.tryParse(_subtotalController.text.trim());
     final tax = double.tryParse(_taxController.text.trim());
+    final serviceCharge = double.tryParse(_serviceChargeController.text.trim());
     final tip = double.tryParse(_tipController.text.trim());
 
     Navigator.pop(
@@ -189,6 +205,9 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
         items: items,
         subtotal: subtotal,
         tax: (tax != null && tax > 0) ? tax : null,
+        taxIncluded: _taxIncluded,
+        serviceCharge:
+            (serviceCharge != null && serviceCharge > 0) ? serviceCharge : null,
         tip: (tip != null && tip > 0) ? tip : null,
         total: null,
         currencyCode: widget.receipt.currencyCode,
@@ -319,6 +338,21 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                     ),
                   const SizedBox(height: 10),
                   _buildSummaryField('Tax', _taxController, colorScheme, brightness),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Tax already included in item prices'),
+                    subtitle: const Text('VAT / MwSt / IGV / 内税 — avoids double-taxing'),
+                    value: _taxIncluded,
+                    onChanged: (value) => setState(() => _taxIncluded = value),
+                  ),
+                  const SizedBox(height: 6),
+                  _buildSummaryField(
+                    'Service',
+                    _serviceChargeController,
+                    colorScheme,
+                    brightness,
+                  ),
                   const SizedBox(height: 10),
                   _buildSummaryField('Tip', _tipController, colorScheme, brightness),
                   const SizedBox(height: 24),

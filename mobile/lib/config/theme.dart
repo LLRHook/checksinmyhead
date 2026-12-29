@@ -119,9 +119,12 @@ class AppTheme {
       ),
 
       cardTheme: CardThemeData(
-        elevation: 2,
-        shadowColor: const Color(0x26000000),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 0,
+        color: const Color(0xFFFFFDF9),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFF1E2D30), width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
       ),
 
@@ -292,11 +295,13 @@ class AppTheme {
       ),
 
       cardTheme: CardThemeData(
-        elevation: 2,
-        shadowColor: const Color(0x3D000000),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFF3A4E52), width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
-        color: Color(0xFF161616), // Matches web viewer card color
+        color: const Color(0xFF141A1C),
       ),
 
       // Input decoration for dark mode

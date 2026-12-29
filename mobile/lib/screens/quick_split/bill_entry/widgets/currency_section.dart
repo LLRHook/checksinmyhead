@@ -42,16 +42,54 @@ class CurrencySection extends StatelessWidget {
   }
 
   Future<void> _loadQuote(BillData data, String currency) async {
-    data.selectCurrency(currency);
-    if (currency == 'USD') return;
+    final normalized = currency.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(normalized)) return;
+    data.selectCurrency(normalized);
+    if (normalized == 'USD') return;
     data.setExchangeRateLoading();
     try {
-      final quote = await ApiService().getExchangeRate(currency);
-      if (data.currencyCode == currency) data.setExchangeRateQuote(quote);
+      final quote = await ApiService().getExchangeRate(normalized);
+      if (data.currencyCode == normalized) data.setExchangeRateQuote(quote);
     } on ApiException catch (error) {
-      if (data.currencyCode == currency) {
+      if (data.currencyCode == normalized) {
         data.setExchangeRateError(error.message);
       }
+    }
+  }
+
+  Future<void> _promptCustomCurrency(BuildContext context, BillData data) async {
+    final controller = TextEditingController();
+    final entered = await showDialog<String>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Custom Currency Code'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 3,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                hintText: 'e.g. PEN, NZD, ZAR',
+                labelText: 'ISO 4217 code',
+              ),
+              onSubmitted: (v) => Navigator.pop(dialogContext, v.trim()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed:
+                    () => Navigator.pop(dialogContext, controller.text.trim()),
+                child: const Text('Use'),
+              ),
+            ],
+          ),
+    );
+    if (entered != null && RegExp(r'^[A-Za-z]{3}$').hasMatch(entered)) {
+      await _loadQuote(data, entered);
     }
   }
 
@@ -81,17 +119,23 @@ class CurrencySection extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                initialValue: data.currencyCode,
-                decoration: const InputDecoration(
-                  labelText: 'Currency',
-                  border: OutlineInputBorder(),
+                initialValue:
+                    BillData.supportedCurrencies.containsKey(data.currencyCode)
+                        ? data.currencyCode
+                        : null,
+                decoration: InputDecoration(
+                  labelText:
+                      BillData.supportedCurrencies.containsKey(data.currencyCode)
+                          ? 'Currency'
+                          : 'Currency (${data.currencyCode})',
+                  border: const OutlineInputBorder(),
                 ),
                 items:
-                    BillData.supportedCurrencies.keys
+                    BillData.supportedCurrencies.entries
                         .map(
-                          (currency) => DropdownMenuItem(
-                            value: currency,
-                            child: Text(currency),
+                          (entry) => DropdownMenuItem(
+                            value: entry.key,
+                            child: Text('${entry.key} — ${entry.value}'),
                           ),
                         )
                         .toList(),
@@ -103,6 +147,17 @@ class CurrencySection extends StatelessWidget {
                             _loadQuote(data, currency);
                           }
                         },
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed:
+                      data.isLoadingExchangeRate
+                          ? null
+                          : () => _promptCustomCurrency(context, data),
+                  icon: const Icon(Icons.public, size: 16),
+                  label: const Text('Other 3-letter code (160+ currencies)'),
+                ),
               ),
               if (data.isLoadingExchangeRate) ...[
                 const SizedBox(height: 12),
