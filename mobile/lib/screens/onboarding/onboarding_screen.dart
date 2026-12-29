@@ -105,8 +105,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 image: true,
                 child: Image.asset(
                   'assets/images/billington.png',
-                  width: 180,
-                  height: 180,
+                  width: 200,
                   filterQuality: FilterQuality.none,
                 ),
               ),

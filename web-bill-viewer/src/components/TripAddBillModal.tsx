@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FaCamera, FaPlus, FaTrash, FaXmark } from "react-icons/fa6";
+import SplitWaysPicker from "@/components/SplitWaysPicker";
 import {
   createTabBill,
   type PaymentMethod,
@@ -442,23 +443,13 @@ export default function TripAddBillModal({
                 <p className="font-pixel text-[10px] font-bold uppercase text-[var(--text-secondary)]">
                   Split how many ways?
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setSplitWays(n)}
-                      className={`rounded-[2px] border-[1.5px] px-2.5 py-1.5 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
-                        splitWays === n
-                          ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
-                          : "border-[var(--border-light)] bg-[var(--secondary)] text-[var(--accent)]"
-                      }`}
-                    >
-                      {n === 1 ? "Just me" : `${n} ways`}
-                    </button>
-                  ))}
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <SplitWaysPicker
+                    value={splitWays}
+                    onChange={(ways) => setSplitWays(ways)}
+                  />
                   {Number.parseFloat(quickTotal) > 0 && splitWays > 1 && (
-                    <span className="ml-2 font-mono text-xs text-[var(--text-secondary)]">
+                    <span className="font-mono text-xs text-[var(--text-secondary)]">
                       {(Number.parseFloat(quickTotal) / splitWays).toFixed(2)}{" "}
                       each
                     </span>

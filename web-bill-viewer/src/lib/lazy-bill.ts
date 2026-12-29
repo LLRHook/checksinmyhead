@@ -3,6 +3,12 @@ import { roundCurrency } from "./currency";
 
 export const GLOBAL_NAME_KEY = "billington_display_name";
 export const SPLIT_PRESETS = [1, 2, 3, 4, 5, 6] as const;
+export const MAX_SPLIT_WAYS = 50;
+
+export function clampSplitWays(raw: number): number {
+  if (!Number.isFinite(raw)) return 1;
+  return Math.max(1, Math.min(MAX_SPLIT_WAYS, Math.trunc(raw)));
+}
 
 export function formatShortNames(assignments: ItemAssignment[]): string {
   const names = assignments

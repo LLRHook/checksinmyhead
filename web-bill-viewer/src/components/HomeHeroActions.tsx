@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { FaApple, FaGithub, FaLink, FaPlay } from "react-icons/fa6";
+import { FaApple, FaGithub, FaLink } from "react-icons/fa6";
 import CreateTripLauncher from "@/components/CreateTripLauncher";
 
 const APP_STORE_URL = "https://apps.apple.com/app/id6746379502";
 const GITHUB_URL = "https://github.com/dhaliwalg/checksinmyhead";
-const DEMO_URL = "https://youtube.com/shorts/T1GHR6JgOX8";
 
 export default function HomeHeroActions() {
   const [showTripLauncher, setShowTripLauncher] = useState(false);
@@ -35,15 +34,6 @@ export default function HomeHeroActions() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-5 text-xs font-mono text-[#dcebe8]">
-        <a
-          href={DEMO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 hover:text-[#ffe3a4]"
-        >
-          <FaPlay size={10} />
-          Watch 60s demo
-        </a>
         <a
           href={GITHUB_URL}
           target="_blank"

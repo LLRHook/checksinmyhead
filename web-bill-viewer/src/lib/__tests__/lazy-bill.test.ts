@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampSplitWays,
   formatItemClaimSubtitle,
   formatShortNames,
   formatSplitBadge,
@@ -192,5 +193,15 @@ describe("itemSlotSummary and formatItemClaimSubtitle", () => {
         "Tap to claim",
       ),
     ).toBe("Alex (1 of 3 · $15.00 each)");
+  });
+
+  it("clamps custom split counts between 1 and 50 and formats large groups", () => {
+    expect(clampSplitWays(0)).toBe(1);
+    expect(clampSplitWays(-4)).toBe(1);
+    expect(clampSplitWays(12)).toBe(12);
+    expect(clampSplitWays(99)).toBe(50);
+    expect(clampSplitWays(Number.NaN)).toBe(1);
+    expect(formatSplitLabel(12)).toBe("12 ways");
+    expect(formatSplitBadge(12)).toBe("Split 12 ways");
   });
 });

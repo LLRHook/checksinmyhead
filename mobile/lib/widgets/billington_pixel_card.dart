@@ -79,6 +79,7 @@ class PixelCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final Color? color;
   final Color? borderColor;
+  final Color? shadowColor;
   final double borderRadius;
   final VoidCallback? onTap;
 
@@ -89,6 +90,7 @@ class PixelCard extends StatelessWidget {
     this.margin,
     this.color,
     this.borderColor,
+    this.shadowColor,
     this.borderRadius = 12,
     this.onTap,
   });
@@ -97,8 +99,7 @@ class PixelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolvedBorder = borderColor ?? BillingtonPalette.border(context);
     final resolvedColor = color ?? BillingtonPalette.cardSurface(context);
-    final resolvedShadow =
-        borderColor ?? BillingtonPalette.shadow(context);
+    final resolvedShadow = shadowColor ?? BillingtonPalette.shadow(context);
 
     final decoration = BoxDecoration(
       color: resolvedColor,

@@ -4,7 +4,8 @@ import BillyMark from "@/components/BillyMark";
 import BrandLogo from "@/components/BrandLogo";
 import HomeHeroActions from "@/components/HomeHeroActions";
 import {
-  PixelCoin,
+  PixelChatLink,
+  PixelChest,
   PixelKnight,
   PixelScroll,
   PixelShield,
@@ -23,13 +24,13 @@ const STEPS = [
   },
   {
     code: "Step 2",
-    icon: BillyMark,
+    icon: PixelChatLink,
     title: "Tap what you had",
-    body: "Drop the link in the group chat. Friends tap their own food, or split shared plates and Ubers 2, 3, or 4 ways.",
+    body: "Drop the link in the group chat. Friends tap their own food, or split shared plates and Ubers any number of ways.",
   },
   {
     code: "Step 3",
-    icon: PixelCoin,
+    icon: PixelChest,
     title: "Pay back in one tap",
     body: "Everyone sees their exact total with tax, tip, and your Venmo or Zelle. On trips, combine debts so everyone makes fewer payments.",
   },
@@ -81,26 +82,26 @@ export default function HomePage() {
           <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-10 px-5 py-12 sm:py-16 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-7">
               <div className="pixel-stamp stamp-gold">
-                <PixelKnight size={14} />
-                <span>iOS + Web · Free · No accounts</span>
+                <PixelKnight size={14} className="billy-bob" />
+                <span>iOS + Web · Free</span>
               </div>
 
               <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.06] [text-shadow:3px_3px_0_var(--pixel-shadow)]">
                 Split the check.
                 <br />
-                Skip the signup.
+                Send the link.
               </h1>
 
               <p className="mt-4 max-w-lg text-base leading-relaxed text-[#e6f1ef] sm:text-lg">
                 Scan a dinner receipt or drop a trip link in the group chat.
-                Friends open the link and tap what they ordered. No app
-                download, no accounts, and tax and tip split fairly.
+                Friends open the link and tap what they ordered. Tax and tip
+                split fairly in any browser.
               </p>
 
               <HomeHeroActions />
 
               <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 border-t-2 border-dashed border-white/25 pt-4 font-pixel text-[10px] uppercase text-[#dcebe8]">
-                <span>No accounts</span>
+                <span>Free forever</span>
                 <span>Any currency</span>
                 <span>Works in any browser</span>
                 <span>Auto-deletes in 60 days</span>
@@ -121,29 +122,37 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {STEPS.map((step) => {
-              const Icon = step.icon;
-              return (
-                <div
-                  key={step.code}
-                  className="pixel-card p-5 text-[var(--accent)]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="pixel-stamp stamp-gold">{step.code}</span>
-                    <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-[1.5px] border-[var(--ink-border)] bg-[var(--secondary)]">
-                      <Icon size={22} />
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className="hidden md:block absolute top-11 left-12 right-12 border-t-2 border-dashed border-[#eab949]/60"
+            />
+            <div className="relative grid grid-cols-1 gap-5 md:grid-cols-3">
+              {STEPS.map((step) => {
+                const Icon = step.icon;
+                return (
+                  <div
+                    key={step.code}
+                    className="pixel-card p-5 text-[var(--accent)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="pixel-stamp stamp-gold">
+                        {step.code}
+                      </span>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-[3px] border-2 border-[var(--ink-border)] bg-[var(--secondary)]">
+                        <Icon size={24} />
+                      </div>
                     </div>
+                    <h3 className="mt-4 text-base font-bold text-[var(--accent)]">
+                      {step.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                      {step.body}
+                    </p>
                   </div>
-                  <h3 className="mt-4 text-base font-bold text-[var(--accent)]">
-                    {step.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {step.body}
-                  </p>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </section>
 

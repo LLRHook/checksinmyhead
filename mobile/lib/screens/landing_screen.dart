@@ -175,9 +175,6 @@ class _LandingScreenState extends State<LandingScreen>
     // Get the app's color scheme for consistent styling
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Get screen dimensions to create responsive layout
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
       backgroundColor: colorScheme.primary,
       resizeToAvoidBottomInset: false,
@@ -211,167 +208,190 @@ class _LandingScreenState extends State<LandingScreen>
                       opacity: _fadeInAnimation,
                       child: Column(
                         children: [
-                // Logo — crisp 8-bit brand header
-                SizedBox(height: size.height * 0.03),
-                Semantics(
-                  label: 'Billington app logo',
-                  image: true,
-                  child: Column(
-                    children: [
-                      Image.asset(
-                        'assets/images/billy.png',
-                        width: 72,
-                        height: 72,
-                        filterQuality: FilterQuality.none,
-                      ),
-                      const SizedBox(height: 8),
-                      Image.asset(
-                        'assets/images/billington.png',
-                        width: 140,
-                        filterQuality: FilterQuality.none,
-                      ),
-                    ],
-                  ),
-                ),
+                          const Spacer(flex: 2),
 
-                OfflineQueueBanner(
-                  margin: const EdgeInsets.only(top: 16),
-                  onParseScan: _parseQueuedScan,
-                ),
-
-                const Spacer(),
-
-                // Primary Hero: Lazy-first Split a Bill (no upfront roster)
-                PixelCard(
-                  color: BillingtonPalette.paperLight,
-                  borderColor: BillingtonPalette.borderLight,
-                  onTap: _showLazySplitFlow,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 22,
-                    horizontal: 20,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.receipt_long_rounded,
-                            size: 26,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            'Split a Bill',
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: BillingtonPalette.borderLight,
+                          // Logo — crisp 8-bit brand header
+                          Semantics(
+                            label: 'Billington app logo',
+                            image: true,
+                            child: Column(
+                              children: [
+                                Image.asset(
+                                  'assets/images/billy.png',
+                                  width: 80,
+                                  height: 80,
+                                  filterQuality: FilterQuality.none,
+                                ),
+                                const SizedBox(height: 14),
+                                Image.asset(
+                                  'assets/images/billington.png',
+                                  width: 196,
+                                  filterQuality: FilterQuality.none,
+                                ),
+                              ],
                             ),
                           ),
+
+                          OfflineQueueBanner(
+                            margin: const EdgeInsets.only(top: 16),
+                            onParseScan: _parseQueuedScan,
+                          ),
+
+                          const Spacer(flex: 2),
+
+                          // Primary Hero: Lazy-first Split a Bill (no upfront roster)
+                          PixelCard(
+                            color: BillingtonPalette.paperLight,
+                            borderColor: BillingtonPalette.borderLight,
+                            shadowColor: const Color(0xFF153233),
+                            onTap: _showLazySplitFlow,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 20,
+                              horizontal: 20,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEAB949),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: BillingtonPalette.borderLight,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.receipt_long_rounded,
+                                        size: 20,
+                                        color: BillingtonPalette.borderLight,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    const Text(
+                                      'Split a Bill',
+                                      style: TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w800,
+                                        color: BillingtonPalette.borderLight,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Scan or enter once · Share a 1-tap claim link',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: BillingtonPalette.inkMutedLight,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          // Secondary option: Classic upfront participant selection
+                          TextButton.icon(
+                            onPressed: _showQuickSplitSheet,
+                            icon: const Icon(Icons.group_add_outlined, size: 18),
+                            label: const Text(
+                              'Assign People First',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // Secondary row: Trips and Recent Bills
+                          Row(
+                            children: [
+                              Expanded(
+                                child: PixelCard(
+                                  color: const Color(0xFF153233),
+                                  borderColor: const Color(0xFF0D2021),
+                                  shadowColor: const Color(0xFF0A1819),
+                                  onTap: _navigateToTabs,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                    horizontal: 12,
+                                  ),
+                                  child: const Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.luggage_outlined,
+                                        size: 24,
+                                        color: Color(0xFFEAB949),
+                                      ),
+                                      SizedBox(height: 6),
+                                      Text(
+                                        'Trips',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: PixelCard(
+                                  color: const Color(0xFF153233),
+                                  borderColor: const Color(0xFF0D2021),
+                                  shadowColor: const Color(0xFF0A1819),
+                                  onTap: _navigateToRecentBills,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                    horizontal: 12,
+                                  ),
+                                  child: const Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.history,
+                                        size: 24,
+                                        color: Color(0xFFEAB949),
+                                      ),
+                                      SizedBox(height: 6),
+                                      Text(
+                                        'Recent Bills',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const Spacer(flex: 3),
+                          const SizedBox(height: 24),
                         ],
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Scan or enter once · Share a 1-tap claim link',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: BillingtonPalette.inkMutedLight,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // Secondary option: Classic upfront participant selection
-                TextButton.icon(
-                  onPressed: _showQuickSplitSheet,
-                  icon: const Icon(Icons.group_add_outlined, size: 18),
-                  label: const Text(
-                    'Assign People First',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Secondary row: Trips and Recent Bills
-                Row(
-                  children: [
-                    Expanded(
-                      child: PixelCard(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderColor: Colors.white.withValues(alpha: 0.7),
-                        onTap: _navigateToTabs,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.luggage_outlined,
-                              size: 26,
-                              color: Colors.white,
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Trips',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: PixelCard(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderColor: Colors.white.withValues(alpha: 0.7),
-                        onTap: _navigateToRecentBills,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.history,
-                              size: 26,
-                              color: Colors.white,
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Recent Bills',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                SizedBox(height: size.height * 0.08),
-              ],
                       ),
                     ),
                   ),

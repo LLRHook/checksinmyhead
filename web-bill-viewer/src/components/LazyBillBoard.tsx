@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FaCheck, FaCopy, FaTrash } from "react-icons/fa6";
+import SplitWaysPicker from "@/components/SplitWaysPicker";
 import {
   type Bill,
   deleteBill,
@@ -21,7 +22,6 @@ import {
   lazyBillRemainingCurrency,
   lazyBillRemainingTotal,
   readSavedTapperName,
-  SPLIT_PRESETS,
   writeSavedTapperName,
 } from "@/lib/lazy-bill";
 import { buildVenmoPayUrl, buildVenmoWebPayUrl } from "@/lib/venmo";
@@ -485,21 +485,12 @@ export default function LazyBillBoard({
                     <span className="font-pixel text-[9px] uppercase text-[var(--text-secondary)] mr-1">
                       Split:
                     </span>
-                    {SPLIT_PRESETS.map((ways) => (
-                      <button
-                        key={ways}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleSetSplitWays(item.id, ways)}
-                        className={`rounded-[2px] border-[1.5px] px-2 py-1 font-pixel text-[9px] font-bold uppercase cursor-pointer ${
-                          (item.split_ways ?? 1) === ways
-                            ? "border-[var(--ink-border)] bg-[var(--primary)] text-white"
-                            : "border-[var(--border-light)] bg-[var(--card-bg)] text-[var(--accent)]"
-                        }`}
-                      >
-                        {formatSplitLabel(ways)}
-                      </button>
-                    ))}
+                    <SplitWaysPicker
+                      value={item.split_ways ?? 1}
+                      disabled={busy}
+                      commitOnSubmit
+                      onChange={(ways) => handleSetSplitWays(item.id, ways)}
+                    />
                   </div>
                 )}
               </div>

@@ -15,13 +15,13 @@ const linky = createLinky({
 const copy = {
   bill: {
     title: "A bill to split",
-    description: "Open the receipt and tap what you had. No account needed.",
+    description: "Open the receipt and tap what you had.",
     alt: "Billington: Split the check. A pixel receipt scroll with a gold check mark.",
   },
   tab: {
     title: "A group trip",
     description: "Open the trip to add receipts or see who owes what.",
-    alt: "Billington: One trip, zero signup. A stack of pixel receipt scrolls.",
+    alt: "Billington: One trip, one link. A stack of pixel receipt scrolls.",
   },
 };
 
