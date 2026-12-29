@@ -208,7 +208,7 @@ func TestReceiptOutputSchemaHasExpectedReceiptFields(t *testing.T) {
 	if !ok {
 		t.Fatal("receipt output schema properties are missing")
 	}
-	for _, field := range []string{"vendor", "currency_code", "currency_symbol", "currency_confidence", "items", "subtotal", "tax", "tip", "total"} {
+	for _, field := range []string{"vendor", "currency_code", "currency_symbol", "currency_confidence", "items", "subtotal", "tax", "tax_included", "service_charge", "tip", "total"} {
 		if _, exists := properties[field]; !exists {
 			t.Errorf("schema is missing %q", field)
 		}
@@ -318,5 +318,39 @@ func TestDailyLimiter_BlocksAfterCap(t *testing.T) {
 	}
 	if limiter.Allow() {
 		t.Fatal("third call should be blocked after reaching daily cap")
+	}
+}
+
+func TestNormalizeParsedReceipt_DetectsTaxIncludedReceipts(t *testing.T) {
+	tax := 8.10
+	total := 108.10
+	svcCharge := 0.0
+	r := &ParsedReceipt{
+		Items: []ParsedItem{
+			{Name: "Fondue", Price: 68.10},
+			{Name: "Wine", Price: 40.00},
+		},
+		Tax:           &tax,
+		ServiceCharge: &svcCharge,
+		Total:         &total,
+		TaxIncluded:   false,
+	}
+	normalizeParsedReceipt(r)
+	if !r.TaxIncluded {
+		t.Fatal("expected MwSt/IGV receipt whose items already sum to total to set TaxIncluded=true")
+	}
+
+	// US receipt where items + tax == total must stay TaxIncluded=false.
+	usTax := 8.0
+	usTotal := 108.0
+	us := &ParsedReceipt{
+		Items:       []ParsedItem{{Name: "Steak", Price: 100.0}},
+		Tax:         &usTax,
+		Total:       &usTotal,
+		TaxIncluded: false,
+	}
+	normalizeParsedReceipt(us)
+	if us.TaxIncluded {
+		t.Fatal("expected US tax-added receipt to stay TaxIncluded=false")
 	}
 }

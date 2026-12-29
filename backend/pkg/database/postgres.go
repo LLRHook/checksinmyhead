@@ -54,7 +54,7 @@ func InitDB() (*gorm.DB, error) {
 	// skip dozens of information_schema round-trips against serverless Postgres.
 	if os.Getenv("SKIP_AUTO_MIGRATE") != "true" {
 		// Migrate parent tables first (Tab before Bill, since Bill has FK to Tab)
-		err = db.AutoMigrate(&models.Tab{}, &models.TabMember{}, &models.TabSettlement{}, &models.Bill{}, &models.Person{}, &models.BillItem{}, &models.ItemAssignment{}, &models.PersonShare{})
+		err = db.AutoMigrate(&models.Tab{}, &models.TabMember{}, &models.TabSettlement{}, &models.TabPayment{}, &models.Bill{}, &models.Person{}, &models.BillItem{}, &models.ItemAssignment{}, &models.PersonShare{})
 		if err != nil {
 			return nil, err
 		}
@@ -64,6 +64,72 @@ func InitDB() (*gorm.DB, error) {
 	}
 
 	return db, nil
+}
+
+// PurgeExpiredRecords deletes expired tabs (with their bills/children) and
+// expired standalone bills. Rows with a NULL expires_at are left intact.
+func PurgeExpiredRecords(db *gorm.DB) error {
+	now := time.Now().UTC()
+	return db.Transaction(func(tx *gorm.DB) error {
+		var expiredTabIDs []uint
+		if err := tx.Model(&models.Tab{}).Where("expires_at IS NOT NULL AND expires_at < ?", now).Pluck("id", &expiredTabIDs).Error; err != nil {
+			return err
+		}
+		if len(expiredTabIDs) > 0 {
+			var tabBillIDs []uint
+			if err := tx.Model(&models.Bill{}).Where("tab_id IN ?", expiredTabIDs).Pluck("id", &tabBillIDs).Error; err != nil {
+				return err
+			}
+			if err := deleteBillsCascade(tx, tabBillIDs); err != nil {
+				return err
+			}
+			if err := tx.Where("tab_id IN ?", expiredTabIDs).Delete(&models.TabPayment{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("tab_id IN ?", expiredTabIDs).Delete(&models.TabSettlement{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("tab_id IN ?", expiredTabIDs).Delete(&models.TabMember{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("id IN ?", expiredTabIDs).Delete(&models.Tab{}).Error; err != nil {
+				return err
+			}
+		}
+
+		var expiredBillIDs []uint
+		if err := tx.Model(&models.Bill{}).Where("tab_id IS NULL AND expires_at IS NOT NULL AND expires_at < ?", now).Pluck("id", &expiredBillIDs).Error; err != nil {
+			return err
+		}
+		return deleteBillsCascade(tx, expiredBillIDs)
+	})
+}
+
+func deleteBillsCascade(tx *gorm.DB, billIDs []uint) error {
+	if len(billIDs) == 0 {
+		return nil
+	}
+	var itemIDs []uint
+	if err := tx.Model(&models.BillItem{}).Where("bill_id IN ?", billIDs).Pluck("id", &itemIDs).Error; err != nil {
+		return err
+	}
+	if len(itemIDs) > 0 {
+		if err := tx.Where("bill_item_id IN ?", itemIDs).Delete(&models.ItemAssignment{}).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Where("bill_id IN ?", billIDs).Delete(&models.BillItem{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("bill_id IN ?", billIDs).Delete(&models.PersonShare{}).Error; err != nil {
+		return err
+	}
+	if tx.Migrator().HasTable("bill_participants") {
+		if err := tx.Exec("DELETE FROM bill_participants WHERE bill_id IN ?", billIDs).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Where("id IN ?", billIDs).Delete(&models.Bill{}).Error
 }
 
 func envInt(name string, fallback int) int {

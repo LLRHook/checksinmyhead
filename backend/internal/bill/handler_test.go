@@ -58,7 +58,7 @@ func TestCreateBill_ReturnsAuthoritativeUSDAudit(t *testing.T) {
 	}
 }
 
-func TestGetExchangeRate_RejectsUnsupportedCurrencyBeforeProvider(t *testing.T) {
+func TestGetExchangeRate_RejectsMalformedCurrencyBeforeProvider(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	provider := &fakeExchangeRateProvider{}
 	handler := NewBillHandler(NewBillService(newMockRepo(), provider))
@@ -66,13 +66,13 @@ func TestGetExchangeRate_RejectsUnsupportedCurrencyBeforeProvider(t *testing.T) 
 	router.GET("/api/exchange-rates/:currency", handler.GetExchangeRate)
 
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/exchange-rates/ZZZ", nil))
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/exchange-rates/12A", nil))
 
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", response.Code, response.Body.String())
 	}
 	if provider.calls != 0 {
-		t.Fatalf("unsupported currency reached provider %d time(s)", provider.calls)
+		t.Fatalf("malformed currency reached provider %d time(s)", provider.calls)
 	}
 }
 
@@ -231,5 +231,28 @@ func TestTripTokenCanOpenAttachedBillReadOnly(t *testing.T) {
 	router.ServeHTTP(patchRes, patchReq)
 	if patchRes.Code != http.StatusForbidden {
 		t.Fatalf("expected trip token to be read-only, got %d", patchRes.Code)
+	}
+}
+
+func TestDeleteBillRequiresBillToken(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := newMockRepo()
+	repo.bills[12] = &models.Bill{ID: 12, AccessToken: "tok", Name: "Lunch"}
+	handler := NewBillHandler(NewBillService(repo))
+	router := gin.New()
+	router.DELETE("/api/bills/:id", handler.DeleteBill)
+
+	badReq := httptest.NewRequest(http.MethodDelete, "/api/bills/12", nil)
+	badRes := httptest.NewRecorder()
+	router.ServeHTTP(badRes, badReq)
+	if badRes.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without token, got %d", badRes.Code)
+	}
+
+	okReq := httptest.NewRequest(http.MethodDelete, "/api/bills/12?t=tok", nil)
+	okRes := httptest.NewRecorder()
+	router.ServeHTTP(okRes, okReq)
+	if okRes.Code != http.StatusOK || repo.deletedID != 12 {
+		t.Fatalf("expected 200 delete of bill 12, got %d (deleted=%d)", okRes.Code, repo.deletedID)
 	}
 }

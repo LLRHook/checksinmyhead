@@ -39,6 +39,8 @@ type mockTabRepository struct {
 	removedBillTabID      uint
 	removedBillID         uint
 	finalizedID           uint
+	deletedTabID          uint
+	createdPayments       []models.TabPayment
 	createdSettlements    []models.TabSettlement
 	updatedAssignments    []models.ItemAssignment
 }
@@ -78,6 +80,11 @@ func (m *mockTabRepository) GetForFinalization(id uint) (*models.Tab, error) {
 }
 
 func (m *mockTabRepository) Update(tab *models.Tab) error { return m.updateErr }
+func (m *mockTabRepository) Delete(id uint) error {
+	m.deletedTabID = id
+	delete(m.tabs, id)
+	return nil
+}
 func (m *mockTabRepository) AddBill(tabID uint, billID uint, billToken string, memberID *uint) error {
 	m.addBillTabID = tabID
 	m.addBillBillID = billID
@@ -85,6 +92,30 @@ func (m *mockTabRepository) AddBill(tabID uint, billID uint, billToken string, m
 	m.addBillMemberID = memberID
 	m.addBillPaidByMemberID = memberID
 	return m.addBillErr
+}
+func (m *mockTabRepository) CreateBillInTab(bill *models.Bill) error {
+	if bill.TabID != nil {
+		if tab, ok := m.tabs[*bill.TabID]; ok {
+			bill.ID = uint(len(tab.Bills) + 1)
+			tab.Bills = append(tab.Bills, *bill)
+		}
+	}
+	return nil
+}
+func (m *mockTabRepository) GetBillInTab(tabID uint, billID uint) (*models.Bill, error) {
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		return nil, errors.New("record not found")
+	}
+	for i := range tab.Bills {
+		if tab.Bills[i].ID == billID {
+			return &tab.Bills[i], nil
+		}
+	}
+	return nil, errors.New("record not found")
+}
+func (m *mockTabRepository) UpdateBillInTab(_ uint, _ uint, _ map[string]any) error {
+	return nil
 }
 
 func (m *mockTabRepository) RemoveBill(tabID uint, billID uint) error {
@@ -107,6 +138,35 @@ func (m *mockTabRepository) UpdateBillItemAssignmentsBatch(_ uint, _ uint, updat
 
 func (m *mockTabRepository) UpdateBillPersonSharePaid(tabID uint, billID uint, shareID uint, paid bool) error {
 	return nil
+}
+
+func (m *mockTabRepository) ToggleBillItemClaim(_ uint, _ uint, _ uint, _ string, _ *int, _ bool) error {
+	return m.updateAssignmentsErr
+}
+
+func (m *mockTabRepository) SplitBillUnclaimed(_ uint, _ uint, _ []string) error {
+	return nil
+}
+
+func (m *mockTabRepository) CreatePayment(payment *models.TabPayment) error {
+	payment.ID = uint(len(m.createdPayments) + 1)
+	m.createdPayments = append(m.createdPayments, *payment)
+	if tab, ok := m.tabs[payment.TabID]; ok {
+		tab.Payments = append(tab.Payments, *payment)
+	}
+	return nil
+}
+
+func (m *mockTabRepository) DeletePayment(tabID uint, paymentID uint) error {
+	if tab, ok := m.tabs[tabID]; ok {
+		for i, p := range tab.Payments {
+			if p.ID == paymentID {
+				tab.Payments = append(tab.Payments[:i], tab.Payments[i+1:]...)
+				return nil
+			}
+		}
+	}
+	return errors.New("record not found")
 }
 
 func (m *mockTabRepository) Finalize(id uint) error {
@@ -875,4 +935,96 @@ func TestComputeNetBalances_MultiPayerWithPaidByNameAndNonAppFriends(t *testing.
 
 func ptrUint(v uint) *uint {
 	return &v
+}
+
+func TestComputeTabSummary_SimplifiedVsDirectWithProofAndPayments(t *testing.T) {
+	// Alice pays $30 for Bob (Bob -> Alice $30)
+	// Bob pays $30 for Charlie (Charlie -> Bob $30)
+	// Simplified must collapse to Charlie -> Alice $30 with Replaces proof!
+	tab := &models.Tab{
+		ID:              1,
+		DisplayCurrency: "USD",
+		Bills: []models.Bill{
+			{
+				ID:             1,
+				Total:          30,
+				Subtotal:       30,
+				PaidByName:     "Alice",
+				PaymentMethods: []models.PaymentMethod{{Name: "Venmo", Identifier: "@alice"}},
+				PersonShares:   []models.PersonShare{{PersonName: "Bob", Total: 30}},
+			},
+			{
+				ID:         2,
+				Total:      30,
+				Subtotal:   30,
+				PaidByName: "Bob",
+				PersonShares: []models.PersonShare{
+					{PersonName: "Charlie", Total: 30},
+				},
+			},
+		},
+	}
+
+	ComputeTabSummary(tab)
+	if len(tab.DirectBalances) != 2 {
+		t.Fatalf("expected 2 direct balances, got %+v", tab.DirectBalances)
+	}
+	if len(tab.NetBalances) != 1 {
+		t.Fatalf("expected 1 simplified balance, got %+v", tab.NetBalances)
+	}
+	sb := tab.NetBalances[0]
+	if sb.From != "Charlie" || sb.To != "Alice" || sb.Amount != 30 {
+		t.Fatalf("unexpected simplified transfer: %+v", sb)
+	}
+	if len(sb.Replaces) != 2 {
+		t.Fatalf("expected 2-hop proof in Replaces, got %+v", sb.Replaces)
+	}
+	if len(sb.PaymentMethods) != 1 || sb.PaymentMethods[0].Identifier != "@alice" {
+		t.Fatalf("expected Alice's Venmo attached to transfer, got %+v", sb.PaymentMethods)
+	}
+
+	// Recording Charlie -> Alice $30 zeroes out net balances.
+	tab.Payments = []models.TabPayment{{ID: 1, TabID: 1, FromName: "Charlie", ToName: "Alice", Amount: 30}}
+	ComputeTabSummary(tab)
+	if len(tab.NetBalances) != 0 {
+		t.Fatalf("expected 0 simplified balances after payment, got %+v", tab.NetBalances)
+	}
+}
+
+func TestComputeTabSummary_CardOverrideAndUnclaimedTracking(t *testing.T) {
+	override := 64.18
+	tab := &models.Tab{
+		ID:              1,
+		DisplayCurrency: "USD",
+		Bills: []models.Bill{
+			{
+				ID:                 1,
+				Name:               "Lima Dinner",
+				PaidByName:         "Gagan",
+				CurrencyCode:       "PEN",
+				SettlementCurrency: "USD",
+				Subtotal:           200,
+				Total:              200,
+				CardOverrideTotal:  &override,
+				SettlementTotal:    override,
+				Items: []models.BillItem{
+					{Name: "Ceviche", Price: 100, Assignments: []models.ItemAssignment{{PersonName: "Alex", Percentage: 100}}},
+					{Name: "Pisco", Price: 100},
+				},
+				PersonShares: []models.PersonShare{
+					{PersonName: "Alex", Total: 100},
+				},
+			},
+		},
+	}
+	ComputeTabSummary(tab)
+	if tab.TotalAmount != 64.18 {
+		t.Fatalf("expected card override total 64.18, got %.2f", tab.TotalAmount)
+	}
+	if tab.UnclaimedItemCount != 1 || tab.UnclaimedTotal != 32.09 {
+		t.Fatalf("expected 1 unclaimed item worth 32.09, got count=%d total=%.2f", tab.UnclaimedItemCount, tab.UnclaimedTotal)
+	}
+	if len(tab.NetBalances) != 1 || tab.NetBalances[0].Amount != 32.09 {
+		t.Fatalf("expected Alex to owe only claimed half 32.09, got %+v", tab.NetBalances)
+	}
 }
