@@ -34,20 +34,22 @@ export default function TabHeader({
           {description}
         </p>
       )}
-      <div className="inline-flex items-center gap-2 bg-[var(--secondary)] dark:bg-white/10 px-5 py-2 rounded-full">
-        <span className="text-sm text-[var(--text-secondary)]">Total</span>
+      <div className="pixel-card inline-flex items-center gap-2.5 rounded-lg px-4 py-2">
+        <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+          Total
+        </span>
         <span className="text-xl font-bold font-mono text-[var(--accent)] dark:text-white">
           {formatMoney(total, currency)}
         </span>
       </div>
-      <div className="mt-2 flex items-center justify-center lg:justify-start gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] px-3 py-1 rounded-full">
-          <FaReceipt className="text-[var(--primary)]" size={11} />
+      <div className="mt-2.5 flex items-center justify-center lg:justify-start gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded border border-[var(--border-light)] bg-[var(--card-bg-light)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-secondary)] dark:border-[var(--border-dark)] dark:bg-[var(--card-bg-dark)]">
+          <FaReceipt className="text-[var(--primary)]" size={10} />
           {billCount} bill{billCount === 1 ? "" : "s"}
         </span>
         {finalized && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 rounded-full">
-            <FaCircleCheck size={11} />
+          <span className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+            <FaCircleCheck size={10} />
             Finalized
           </span>
         )}

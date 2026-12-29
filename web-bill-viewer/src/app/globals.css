@@ -101,3 +101,56 @@ body {
     border-top-color: var(--border-dark);
   }
 }
+
+.pixel-dot-bg {
+  background-image: radial-gradient(
+    rgba(26, 36, 38, 0.08) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pixel-dot-bg {
+    background-image: radial-gradient(
+      rgba(238, 242, 241, 0.06) 1px,
+      transparent 1px
+    );
+  }
+}
+
+.receipt-teeth-top,
+.receipt-teeth-bottom {
+  height: 8px;
+  width: 100%;
+  background-repeat: repeat-x;
+  background-size: 16px 8px;
+}
+
+.receipt-teeth-top {
+  background-image:
+    linear-gradient(135deg, var(--card-bg-light) 25%, transparent 25%),
+    linear-gradient(225deg, var(--card-bg-light) 25%, transparent 25%);
+  background-position: 0 8px;
+}
+
+.receipt-teeth-bottom {
+  background-image:
+    linear-gradient(45deg, var(--card-bg-light) 25%, transparent 25%),
+    linear-gradient(315deg, var(--card-bg-light) 25%, transparent 25%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .receipt-teeth-top {
+    background-image:
+      linear-gradient(135deg, var(--card-bg-dark) 25%, transparent 25%),
+      linear-gradient(225deg, var(--card-bg-dark) 25%, transparent 25%);
+    background-position: 0 8px;
+  }
+
+  .receipt-teeth-bottom {
+    background-image:
+      linear-gradient(45deg, var(--card-bg-dark) 25%, transparent 25%),
+      linear-gradient(315deg, var(--card-bg-dark) 25%, transparent 25%);
+  }
+}

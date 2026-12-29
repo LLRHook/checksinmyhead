@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaCheck, FaCopy, FaTrash } from "react-icons/fa6";
 import {
   type Bill,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import { formatMoney, roundCurrency } from "@/lib/currency";
 import {
+  formatItemClaimSubtitle,
   isLazyItemPaid,
   itemSlotSummary,
   lazyBillPaidTotal,
@@ -69,6 +70,17 @@ export default function LazyBillBoard({
   const [deleted, setDeleted] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if ((editingName || pendingItemId != null) && nameInputRef.current) {
+      nameInputRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+      nameInputRef.current.focus();
+    }
+  }, [editingName, pendingItemId]);
 
   const currency = bill.currency_code ?? "USD";
   const remainingCurrency = lazyBillRemainingCurrency(bill);
@@ -287,7 +299,11 @@ export default function LazyBillBoard({
   return (
     <div className="space-y-4">
       {/* Identity bar */}
-      <div className="pixel-card rounded-xl px-4 py-3">
+      <div
+        className={`pixel-card rounded-xl px-4 py-3 ${
+          pendingItemId != null ? "border-[var(--primary)]" : ""
+        }`}
+      >
         {!name || editingName ? (
           <div className="space-y-2.5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -301,6 +317,7 @@ export default function LazyBillBoard({
               </label>
               <div className="flex flex-1 gap-2">
                 <input
+                  ref={nameInputRef}
                   id="lazy-name-input"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
@@ -435,15 +452,13 @@ export default function LazyBillBoard({
                         {item.name}
                       </span>
                       <span className="block text-[11px] text-[var(--text-secondary)]">
-                        {paid
-                          ? `${namesLabel || "Someone"} · Paid`
-                          : assignments.length === 0
-                            ? summary.effectiveSlots > 1
-                              ? `0/${summary.effectiveSlots} spots · ${formatMoney(summary.perSlotPrice, currency)} each`
-                              : "Tap to claim"
-                            : summary.effectiveSlots > 1
-                              ? `${namesLabel} (${summary.claimedCount}/${summary.effectiveSlots} · ${formatMoney(summary.perSlotPrice, currency)} ea)`
-                              : `Claimed by ${namesLabel} · tap to split`}
+                        {formatItemClaimSubtitle(
+                          summary,
+                          namesLabel,
+                          formatMoney(summary.perSlotPrice, currency),
+                          paid,
+                          "Tap to claim",
+                        )}
                       </span>
                     </span>
                   </button>

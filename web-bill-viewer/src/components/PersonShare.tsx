@@ -64,10 +64,8 @@ export default function PersonShare({
 
   return (
     <div
-      className={`bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-2xl overflow-hidden shadow-sm dark:shadow-none transition-all duration-200 ${
-        paid
-          ? "dark:border dark:border-emerald-800/50 opacity-75"
-          : "dark:border dark:border-[var(--border-dark)]"
+      className={`pixel-card rounded-xl overflow-hidden transition-all duration-200 ${
+        paid ? "border-emerald-700/60 opacity-80" : ""
       }`}
     >
       <div className="w-full px-5 py-4 flex items-center justify-between">
@@ -189,7 +187,7 @@ export default function PersonShare({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full mt-3 h-11 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] text-white font-semibold text-sm rounded-xl flex items-center justify-center hover:opacity-90 transition-opacity no-underline"
+                  className="pixel-btn w-full mt-3 h-11 bg-[var(--primary)] text-white font-bold text-sm rounded-lg flex items-center justify-center no-underline"
                 >
                   <span className="flex items-center gap-2">
                     <SiVenmo size={18} />

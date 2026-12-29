@@ -195,8 +195,8 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     if (state.errorType === "invalid_token") {
       return (
         <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-          <div className="text-center bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-3xl p-12 shadow-xl dark:shadow-none dark:border dark:border-[var(--border-dark)] max-w-md">
-            <FaTriangleExclamation className="text-5xl text-red-500 mb-6 mx-auto" />
+          <div className="pixel-card text-center rounded-xl p-8 max-w-md">
+            <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
             <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
               Invalid Access Token
             </h1>
@@ -211,8 +211,8 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     if (state.errorType === "not_found") {
       return (
         <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-          <div className="text-center bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-3xl p-12 shadow-xl dark:shadow-none dark:border dark:border-[var(--border-dark)] max-w-md">
-            <FaTriangleExclamation className="text-5xl text-red-500 mb-6 mx-auto" />
+          <div className="pixel-card text-center rounded-xl p-8 max-w-md">
+            <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
             <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
               Bill Not Found
             </h1>
@@ -227,8 +227,8 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
     // errorType === "failed" — all retries exhausted
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--secondary)] dark:bg-[var(--dark-bg)]">
-        <div className="text-center bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-3xl p-12 shadow-xl dark:shadow-none dark:border dark:border-[var(--border-dark)] max-w-md">
-          <FaTriangleExclamation className="text-5xl text-red-500 mb-6 mx-auto" />
+        <div className="pixel-card text-center rounded-xl p-8 max-w-md">
+          <FaTriangleExclamation className="text-4xl text-red-500 mb-4 mx-auto" />
           <h1 className="text-2xl font-bold mb-4 text-[var(--accent)] dark:text-white">
             Something Went Wrong
           </h1>

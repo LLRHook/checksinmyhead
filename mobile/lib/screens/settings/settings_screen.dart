@@ -313,6 +313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               'assets/images/billy.png',
                               width: 140,
                               height: 140,
+                              filterQuality: FilterQuality.none,
                             ),
                           ),
                         ),
@@ -380,36 +381,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           color:
                                               Theme.of(context).brightness ==
                                                       Brightness.dark
-                                                  ? Colors.white38
+                                                  ? Colors.white54
                                                   : Colors.black26,
                                         ),
                                         filled: true,
                                         fillColor:
                                             Theme.of(context).brightness ==
                                                     Brightness.dark
-                                                ? Colors.white.withValues(
-                                                  alpha: .1,
-                                                )
+                                                ? const Color(0xFF141A1C)
                                                 : Colors.white,
                                         prefixIcon: Icon(
                                           Icons.person_outline,
                                           color:
-                                              _selectedAccentColor
-                                                          .computeLuminance() <
-                                                      0.08
-                                                  ? (Theme.of(
-                                                            context,
-                                                          ).brightness ==
-                                                          Brightness.dark
-                                                      ? Colors.white70
-                                                      : Colors.black54)
-                                                  : colorScheme.primary,
+                                              Theme.of(context).brightness ==
+                                                      Brightness.dark
+                                                  ? const Color(0xFF80CBC4)
+                                                  : (_selectedAccentColor
+                                                              .computeLuminance() <
+                                                          0.08
+                                                      ? Colors.black54
+                                                      : colorScheme.primary),
                                         ),
                                         border: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(
                                             12,
                                           ),
-                                          borderSide: BorderSide.none,
+                                          borderSide:
+                                              Theme.of(context).brightness ==
+                                                      Brightness.dark
+                                                  ? const BorderSide(
+                                                    color: Color(0xFF3A4E52),
+                                                    width: 1.5,
+                                                  )
+                                                  : BorderSide.none,
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          borderSide:
+                                              Theme.of(context).brightness ==
+                                                      Brightness.dark
+                                                  ? const BorderSide(
+                                                    color: Color(0xFF3A4E52),
+                                                    width: 1.5,
+                                                  )
+                                                  : BorderSide.none,
                                         ),
                                         focusedBorder: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(

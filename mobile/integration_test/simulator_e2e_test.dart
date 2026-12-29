@@ -110,21 +110,53 @@ void main() {
       expect(find.text('÷2'), findsWidgets);
     }
 
-    final billContinue = find.text('Continue').last;
-    await _scrollTo(tester, billContinue);
-    await tester.tap(billContinue);
+    await _scrollTo(tester, find.text('Continue'));
+    await tester.tap(find.text('Continue').last);
     await tester.pumpAndSettle();
 
     await _pumpUntilFound(tester, find.byType(BillSummaryScreen));
     expect(find.text('What did you have?'), findsOneWidget);
+    expect(find.text('Bill title (optional)'), findsOneWidget);
     expect(find.text('Create Link'), findsOneWidget);
 
-    // Pop back to Landing for Flow C.
+    // Pop back to Landing for Flow C (items-first auto-subtotal + no-subtotal gate removed!).
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
 
-    // Flow C: 0-item flat Uber expense with ÷3 spots
+    await _pumpUntilFound(tester, find.text('Split a Bill'));
+    await tester.tap(find.text('Split a Bill'));
+    await tester.pumpAndSettle();
+    await _pumpUntilFound(tester, find.text('Enter Bill Details'));
+
+    final itemName2 = find.widgetWithText(TextFormField, 'Item name');
+    final itemPrice2 = find.widgetWithText(TextFormField, 'Item price');
+    await _scrollTo(tester, itemName2);
+    await tester.enterText(itemName2, 'Tacos');
+    await tester.enterText(itemPrice2, '12.00');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(ElevatedButton, Icons.add).first);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(itemName2, 'Horchata');
+    await tester.enterText(itemPrice2, '4.50');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(ElevatedButton, Icons.add).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tacos'), findsOneWidget);
+    expect(find.text('Horchata'), findsOneWidget);
+    await _scrollTo(tester, find.text('Continue'));
+    await tester.tap(find.text('Continue').last);
+    await tester.pumpAndSettle();
+    await _pumpUntilFound(tester, find.byType(BillSummaryScreen));
+
+    // Pop back to Landing for Flow D (0-item Uber + ÷3 + 1-tap No tip 0%).
+    final nav1 = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav1.popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+
+    // Flow D: 0-item flat Uber expense with ÷3 spots and No tip (0%)
     await _pumpUntilFound(tester, find.text('Split a Bill'));
     await tester.tap(find.text('Split a Bill'));
     await tester.pumpAndSettle();
@@ -132,7 +164,7 @@ void main() {
 
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Subtotal'),
-      '30.00',
+      '45.00',
     );
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -142,6 +174,11 @@ void main() {
     await tester.tap(div3);
     await tester.pumpAndSettle();
 
+    final noTipChip = find.text('No tip (0%)');
+    await tester.ensureVisible(noTipChip);
+    await tester.tap(noTipChip);
+    await tester.pumpAndSettle();
+
     final splitContinue = find.text('Split Evenly & Continue');
     await _scrollTo(tester, splitContinue);
     await tester.tap(splitContinue);
@@ -149,13 +186,14 @@ void main() {
 
     await _pumpUntilFound(tester, find.byType(BillSummaryScreen));
     expect(find.textContaining('1/3 spot'), findsWidgets);
+    expect(find.textContaining('\$15.00'), findsWidgets);
 
-    // Pop back to Landing for Flow D.
+    // Pop back to Landing for Flow E.
     final nav2 = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav2.popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
 
-    // Flow D: Trips screen renders cleanly and opens New Trip currency sheet
+    // Flow E: Trips screen renders cleanly and opens New Trip currency sheet
     await _pumpUntilFound(tester, find.text('Trips'));
     await tester.tap(find.text('Trips'));
     await tester.pumpAndSettle();

@@ -58,6 +58,35 @@ export function itemSlotSummary(
   };
 }
 
+/**
+ * Formats the per-item claim status line, correctly handling items whose
+ * unclaimed remainder was split evenly (so a fully claimed 2-of-3 item no
+ * longer shows a stale "2/3" label).
+ */
+export function formatItemClaimSubtitle(
+  summary: ItemSlotSummary,
+  namesLabel: string,
+  perSlotFormatted: string,
+  isPaid: boolean,
+  emptyFallback: string,
+): string {
+  if (isPaid) {
+    return `${namesLabel || "Someone"} · Paid`;
+  }
+  if (summary.claimedCount === 0) {
+    return summary.effectiveSlots > 1
+      ? `0/${summary.effectiveSlots} spots · ${perSlotFormatted} ea`
+      : emptyFallback;
+  }
+  if (summary.isFullyClaimed && summary.claimedCount < summary.effectiveSlots) {
+    return `Split evenly · ${namesLabel}`;
+  }
+  if (summary.effectiveSlots > 1) {
+    return `${namesLabel} (${summary.claimedCount}/${summary.effectiveSlots} · ${perSlotFormatted} ea)`;
+  }
+  return `Claimed by ${namesLabel} · tap to split`;
+}
+
 export function updateLazyAssignmentDraft(
   drafts: Record<number, LazyAssignmentDraft> | null,
   itemId: number,

@@ -122,13 +122,6 @@ class _ItemsSectionState extends State<ItemsSection>
   /// - Ensures price is a valid positive number
   /// - Checks that adding the item won't exceed the subtotal
   void _addItem(BillData billData) {
-    // First check: Validate that a subtotal has been entered
-    if (billData.subtotal <= 0) {
-      widget.showSnackBar('Please enter a subtotal before adding items');
-      HapticFeedback.vibrate();
-      return;
-    }
-
     final name = billData.itemNameController.text.trim();
     final priceText = billData.itemPriceController.text.trim();
 
@@ -156,11 +149,16 @@ class _ItemsSectionState extends State<ItemsSection>
       return;
     }
 
-    // Check if adding this item would exceed the subtotal
-    final newTotalItems = billData.itemsTotal + price;
-    if (billData.subtotal > 0 && newTotalItems > billData.subtotal + 0.005) {
-      // Show error message with remaining amount
-      final remaining = (billData.subtotal - billData.itemsTotal).clamp(
+    final prevItemsTotal = billData.itemsTotal;
+    final autoSyncSubtotal =
+        billData.subtotal <= 0 ||
+        (billData.subtotal - prevItemsTotal).abs() <= 0.02;
+
+    // Only block if user manually entered a different fixed subtotal target.
+    if (!autoSyncSubtotal &&
+        billData.subtotal > 0 &&
+        (prevItemsTotal + price) > billData.subtotal + 0.005) {
+      final remaining = (billData.subtotal - prevItemsTotal).clamp(
         0.0,
         double.infinity,
       );
@@ -175,6 +173,14 @@ class _ItemsSectionState extends State<ItemsSection>
     HapticFeedback.mediumImpact();
 
     billData.addItem(name, price);
+    if (autoSyncSubtotal) {
+      final decimals =
+          CurrencyFormatter.isZeroDecimal(billData.currencyCode) ? 0 : 2;
+      billData.subtotalController.text =
+          billData.itemsTotal > 0
+              ? billData.itemsTotal.toStringAsFixed(decimals)
+              : '';
+    }
     billData.itemNameController.clear();
     billData.itemPriceController.clear();
     _updateAnimation(billData);
@@ -194,7 +200,19 @@ class _ItemsSectionState extends State<ItemsSection>
   /// Removes an item from the bill
   void _removeItem(BillData billData, int index) {
     HapticFeedback.mediumImpact();
+    final prevItemsTotal = billData.itemsTotal;
+    final autoSyncSubtotal =
+        billData.subtotal <= 0 ||
+        (billData.subtotal - prevItemsTotal).abs() <= 0.02;
     billData.removeItem(index);
+    if (autoSyncSubtotal) {
+      final decimals =
+          CurrencyFormatter.isZeroDecimal(billData.currencyCode) ? 0 : 2;
+      billData.subtotalController.text =
+          billData.itemsTotal > 0
+              ? billData.itemsTotal.toStringAsFixed(decimals)
+              : '';
+    }
     _updateAnimation(billData);
   }
 
@@ -261,16 +279,10 @@ class _ItemsSectionState extends State<ItemsSection>
             ? colorScheme.surfaceContainerHighest.withValues(alpha: .3)
             : Colors.grey.withValues(alpha: .1);
 
-    // Enable/disable UI based on subtotal presence
-    final isSubtotalSet = billData.subtotal > 0;
+    // Help text
+    const itemDescription = 'Add items — subtotal updates automatically';
 
-    // Help text based on subtotal status
-    final itemDescription =
-        isSubtotalSet
-            ? 'Add items that add to your subtotal'
-            : 'Please enter a subtotal before adding items';
-
-    final itemIcon = isSubtotalSet ? Icons.restaurant_menu : Icons.info_outline;
+    const itemIcon = Icons.restaurant_menu;
 
     // Control visibility of expand/collapse toggle
     final shouldShowCollapseControl =
@@ -302,7 +314,6 @@ class _ItemsSectionState extends State<ItemsSection>
           ),
           textCapitalization: TextCapitalization.sentences,
           onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-          enabled: isSubtotalSet, // Disable if no subtotal
         ),
 
         const SizedBox(height: 16),
@@ -321,7 +332,7 @@ class _ItemsSectionState extends State<ItemsSection>
                       billData.currencyCode == 'USD'
                           ? '\$'
                           : '${billData.currencyCode} ',
-                  hintText: isSubtotalSet ? '0.00' : 'Enter subtotal first',
+                  hintText: '0.00',
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -333,24 +344,20 @@ class _ItemsSectionState extends State<ItemsSection>
                   color: colorScheme.onSurface,
                 ),
                 onFieldSubmitted: (_) => _addItem(billData),
-                enabled: isSubtotalSet, // Disable if no subtotal
               ),
             ),
             const SizedBox(width: 12),
             SizedBox(
               height: 56, // Match height with TextField
               child: ElevatedButton(
-                onPressed: isSubtotalSet ? () => _addItem(billData) : null,
+                onPressed: () => _addItem(billData),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      isSubtotalSet
-                          ? colorScheme.primary
-                          : Colors.grey.withValues(alpha: .3),
+                  backgroundColor: colorScheme.primary,
                   foregroundColor: colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  elevation: isSubtotalSet ? 2 : 0,
+                  elevation: 2,
                   padding: const EdgeInsets.all(16),
                 ),
                 child: Semantics(

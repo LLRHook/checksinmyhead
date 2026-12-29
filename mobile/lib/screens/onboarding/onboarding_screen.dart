@@ -104,9 +104,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 label: 'Billington app logo',
                 image: true,
                 child: Image.asset(
-                'assets/images/billington.png',
-                width: 180,
-                height: 180,
+                  'assets/images/billington.png',
+                  width: 180,
+                  height: 180,
+                  filterQuality: FilterQuality.none,
                 ),
               ),
 
@@ -168,21 +169,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         hintStyle: TextStyle(
                           color:
                               Theme.of(context).brightness == Brightness.dark
-                                  ? Colors.white38
+                                  ? Colors.white54
                                   : Colors.black26,
                         ),
                         filled: true,
                         fillColor:
                             Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white.withValues(alpha: 0.1)
+                                ? const Color(0xFF141A1C)
                                 : Colors.white,
                         prefixIcon: Icon(
                           Icons.person_outline,
-                          color: colorScheme.primary,
+                          color:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFF80CBC4)
+                                  : colorScheme.primary,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
+                          borderSide:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const BorderSide(
+                                    color: Color(0xFF3A4E52),
+                                    width: 1.5,
+                                  )
+                                  : BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const BorderSide(
+                                    color: Color(0xFF3A4E52),
+                                    width: 1.5,
+                                  )
+                                  : BorderSide.none,
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
