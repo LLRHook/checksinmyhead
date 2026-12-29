@@ -16,7 +16,6 @@
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import 'package:checks_frontend/screens/quick_split/bill_summary/models/bill_summary_data.dart';
-import 'package:checks_frontend/screens/quick_split/bill_summary/widgets/bill_name_sheet.dart';
 import 'package:checks_frontend/screens/quick_split/bill_summary/widgets/enhanced_share_sheet.dart';
 import 'package:checks_frontend/screens/recent_bills/models/recent_bill_manager.dart';
 import 'package:checks_frontend/database/database_provider.dart';
@@ -167,15 +166,12 @@ class DoneButtonHandler {
       // Capture ALL context-dependent references FIRST (before any async)
       final navigator = Navigator.of(context);
 
-      // Get bill name
-      final billName = await BillNameSheet.show(
-        context: context,
-        initialName: data.billName,
-      );
-
-      if (billName.isEmpty) {
-        return; // User cancelled
-      }
+      // Resolve inline bill title immediately (no blocking modal popup!)
+      final now = DateTime.now();
+      final fallbackName =
+          'Bill ${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
+      final billName =
+          data.billName.trim().isNotEmpty ? data.billName.trim() : fallbackName;
 
       // Check context.mounted before using context
       if (!context.mounted) {

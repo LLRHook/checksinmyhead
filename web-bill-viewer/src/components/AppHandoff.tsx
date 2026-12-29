@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FaArrowUpRightFromSquare, FaDownload } from "react-icons/fa6";
+import { FaApple, FaArrowUpRightFromSquare } from "react-icons/fa6";
 
 interface AppHandoffProps {
   kind: "bill" | "tab";
@@ -22,49 +22,40 @@ export default function AppHandoff({ kind, id, token }: AppHandoffProps) {
     setIsIOS(ios);
   }, []);
 
-  if (kind === "bill") {
-    if (!isIOS) return null;
-    const appUrl = `billington://bill/${id}?t=${encodeURIComponent(token)}`;
-    return (
-      <a
-        href={appUrl}
-        className="mb-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-light)] px-4 py-3 text-sm font-semibold text-[var(--accent)] no-underline transition-colors hover:bg-black/5 dark:border-[var(--border-dark)] dark:text-white dark:hover:bg-white/5"
-      >
-        <FaArrowUpRightFromSquare size={13} />
-        Open in Billington
-      </a>
-    );
-  }
+  const appUrl =
+    kind === "bill"
+      ? `billington://bill/${id}?t=${encodeURIComponent(token)}`
+      : `billington://tab/${id}?t=${encodeURIComponent(token)}`;
 
-  const appUrl = `billington://tab/${id}?t=${encodeURIComponent(token)}`;
   return (
-    <div className="mb-6 rounded-2xl border border-[var(--border-light)] dark:border-[var(--border-dark)] bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] px-5 py-4 shadow-sm">
-      <p className="text-sm font-semibold text-[var(--accent)] dark:text-white">
-        {isIOS
-          ? "This trip lives in the Billington app"
-          : "Viewing shared trip summary"}
+    <div className="pixel-card mb-5 rounded-lg px-4 py-3">
+      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--primary)]">
+        No app required
       </p>
       <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-        {isIOS
-          ? "Open the app to join, add expenses, and settle up. This page is a read-only trip summary."
-          : "Friends with an iPhone can join and add receipts in the Billington iOS app."}
+        {kind === "tab"
+          ? "Claim spots, add receipts, and settle up right here in your browser."
+          : "Tap what you had and pay right here in your browser."}
       </p>
-      {isIOS && (
+      {isIOS ? (
         <a
           href={appUrl}
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] px-4 py-3 text-sm font-semibold text-white no-underline transition-opacity hover:opacity-90"
+          className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--border-light)] bg-[var(--secondary)] px-3 py-2 font-mono text-[11px] font-bold text-[var(--accent)] no-underline hover:border-[var(--primary)] dark:border-[var(--border-dark)] dark:bg-white/5 dark:text-white"
         >
-          <FaArrowUpRightFromSquare size={13} />
-          Open in Billington
+          <FaArrowUpRightFromSquare size={10} />
+          Open in iOS App
+        </a>
+      ) : (
+        <a
+          href={APP_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)] dark:hover:text-white"
+        >
+          <FaApple size={11} />
+          Get the iOS app
         </a>
       )}
-      <a
-        href={APP_STORE_URL}
-        className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-light)] dark:border-[var(--border-dark)] px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] no-underline transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-      >
-        <FaDownload size={12} />
-        {isIOS ? "Get the iOS app" : "View on the App Store"}
-      </a>
     </div>
   );
 }

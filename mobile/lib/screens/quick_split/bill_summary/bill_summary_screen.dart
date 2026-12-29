@@ -92,6 +92,7 @@ class BillSummaryScreen extends StatefulWidget {
 class _BillSummaryScreenState extends State<BillSummaryScreen> {
   // Bill summary data
   late BillSummaryData _summaryData;
+  final TextEditingController _billTitleController = TextEditingController();
   final Set<int> _ownerClaimedItems = <int>{};
   String _ownerName = 'Host';
   double _ownerShareTotal = 0.0;
@@ -128,6 +129,7 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
           '${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
       billName = '${widget.scannedVendor} $date';
     }
+    _billTitleController.text = billName;
 
     // Consolidate bill data into a single object for easier passing to widgets
     _summaryData = BillSummaryData(
@@ -155,6 +157,12 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
       _summaryData = _summaryData.copyWith(paidByName: _paidByName);
       _initPayerName();
     }
+  }
+
+  @override
+  void dispose() {
+    _billTitleController.dispose();
+    super.dispose();
   }
 
   Future<void> _initPayerName() async {
@@ -303,6 +311,26 @@ class _BillSummaryScreenState extends State<BillSummaryScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      // Inline optional bill title (eliminates modal popup on Done/Create Link)
+                      TextField(
+                        controller: _billTitleController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: 'Bill title (optional)',
+                          hintText: 'Dinner Check',
+                          prefixIcon: const Icon(Icons.edit_outlined, size: 18),
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onChanged: (value) {
+                          _summaryData = _summaryData.copyWith(billName: value);
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+
                       // Bill total card shows overall bill with items breakdown
                       BillTotalCard(data: _summaryData),
 

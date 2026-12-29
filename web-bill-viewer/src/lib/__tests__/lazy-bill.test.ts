@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeLazyPersonPreview,
+  formatItemClaimSubtitle,
   isLazyItemPaid,
   isLazyItemSelectionLocked,
   itemSlotSummary,
@@ -273,5 +274,29 @@ describe("itemSlotSummary and tax-included lazy previews", () => {
     expect(preview?.subtotal).toBe(100);
     expect(preview?.tax_share).toBe(5);
     expect(preview?.total).toBe(105);
+  });
+
+  it("shows Split evenly instead of stale 2/3 after splitting unclaimed remainder", () => {
+    const summary = itemSlotSummary(
+      {
+        price: 45,
+        split_ways: 3,
+        assignments: [
+          { person_name: "Alex", percentage: 50 },
+          { person_name: "Maya", percentage: 50 },
+        ],
+      },
+      "USD",
+    );
+    expect(summary.isFullyClaimed).toBe(true);
+    expect(
+      formatItemClaimSubtitle(
+        summary,
+        "Alex & Maya",
+        "$15.00",
+        false,
+        "Tap to claim",
+      ),
+    ).toBe("Split evenly · Alex & Maya");
   });
 });

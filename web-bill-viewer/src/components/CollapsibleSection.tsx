@@ -20,7 +20,7 @@ export default function CollapsibleSection({
   const { isOpen, toggle, contentRef, height } = useCollapsible(defaultOpen);
 
   return (
-    <div className="bg-[var(--card-bg-light)] dark:bg-[var(--card-bg-dark)] rounded-2xl overflow-hidden shadow-sm dark:shadow-none dark:border dark:border-[var(--border-dark)]">
+    <div className="pixel-card rounded-xl overflow-hidden">
       <button
         type="button"
         onClick={toggle}

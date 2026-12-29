@@ -24,8 +24,8 @@ export default function BillHeader({
       <h1 className="text-2xl font-bold text-[var(--accent)] dark:text-white mb-3 leading-tight">
         {name}
       </h1>
-      <div className="inline-flex items-center gap-2 bg-[var(--secondary)] dark:bg-white/10 px-4 py-1.5 rounded-full">
-        <span className="text-sm text-[var(--text-secondary)]">
+      <div className="pixel-card inline-flex items-center gap-2.5 rounded-lg px-4 py-2">
+        <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-secondary)]">
           {totalLabel}
         </span>
         <span className="text-lg font-bold font-mono text-[var(--accent)] dark:text-white">

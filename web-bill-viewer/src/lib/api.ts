@@ -164,6 +164,39 @@ export async function getTab(id: string, token: string): Promise<Tab> {
   return getAuthorizedResource<Tab>(`/api/tabs/${id}`, token, "tab");
 }
 
+export async function createTab(payload: {
+  name: string;
+  display_currency?: string;
+  description?: string;
+}): Promise<{
+  tab_id: number;
+  access_token: string;
+  display_currency: string;
+  share_url: string;
+}> {
+  const response = await fetch(`${API_BASE_URL}/api/tabs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: payload.name,
+      display_currency: (payload.display_currency || "USD").toUpperCase(),
+      description: payload.description ?? "",
+    }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    throw new Error(body.error || "Could not create trip link");
+  }
+  return response.json() as Promise<{
+    tab_id: number;
+    access_token: string;
+    display_currency: string;
+    share_url: string;
+  }>;
+}
+
 async function getAuthorizedResource<T>(
   path: string,
   token: string,

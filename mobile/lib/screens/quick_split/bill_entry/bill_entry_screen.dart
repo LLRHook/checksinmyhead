@@ -539,6 +539,18 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                                 selected: billData.flatSplitWays == n,
                                 onSelected: (_) => billData.setFlatSplitWays(n),
                               ),
+                            FilterChip(
+                              label: const Text('No tip (0%)'),
+                              selected:
+                                  !billData.useCustomTipAmount &&
+                                  billData.tipPercentage == 0,
+                              onSelected: (_) {
+                                billData.toggleCustomTipAmount(false);
+                                billData.setTipPercentage(
+                                  billData.tipPercentage == 0 ? 18 : 0,
+                                );
+                              },
+                            ),
                           ],
                         ),
                       );

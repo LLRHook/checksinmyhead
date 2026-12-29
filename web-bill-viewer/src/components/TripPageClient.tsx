@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FaCheck,
   FaChevronDown,
+  FaCopy,
   FaPlus,
   FaReceipt,
   FaTrash,
@@ -29,7 +30,11 @@ import {
   updateTabBill,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/currency";
-import { isLazyItemPaid, itemSlotSummary } from "@/lib/lazy-bill";
+import {
+  formatItemClaimSubtitle,
+  isLazyItemPaid,
+  itemSlotSummary,
+} from "@/lib/lazy-bill";
 
 interface TripPageClientProps {
   initialTab: Tab;
@@ -76,7 +81,29 @@ export default function TripPageClient({
   );
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if ((editingName || pendingClaim != null) && nameInputRef.current) {
+      nameInputRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+      nameInputRef.current.focus();
+    }
+  }, [editingName, pendingClaim]);
+
+  const handleCopyTripLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Clipboard may be unavailable outside HTTPS.
+    }
+  };
 
   const storageKey = `billington_member_${tabId}`;
   const currency = (tab.display_currency || "USD").toUpperCase();
@@ -353,9 +380,22 @@ export default function TripPageClient({
       <button
         type="button"
         onClick={() => setShowAddModal(true)}
-        className="pixel-btn mb-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white cursor-pointer"
+        className="pixel-btn mb-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white cursor-pointer"
       >
         <FaPlus size={12} /> Add receipt or expense
+      </button>
+
+      <button
+        type="button"
+        onClick={() => void handleCopyTripLink()}
+        className="pixel-card mb-5 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-mono text-xs font-bold text-[var(--accent)] hover:border-[var(--primary)] dark:text-white cursor-pointer"
+      >
+        {copiedLink ? (
+          <FaCheck size={11} className="text-emerald-600" />
+        ) : (
+          <FaCopy size={11} />
+        )}
+        {copiedLink ? "Copied trip link" : "Copy trip link"}
       </button>
 
       <AppHandoff kind="tab" id={tabId} token={token} />
@@ -369,7 +409,11 @@ export default function TripPageClient({
   return (
     <DesktopLayout sidebar={sidebar}>
       {/* Zero-roster identity bar */}
-      <div className="pixel-card mb-4 rounded-xl px-4 py-3">
+      <div
+        className={`pixel-card mb-4 rounded-xl px-4 py-3 ${
+          pendingClaim != null ? "border-[var(--primary)]" : ""
+        }`}
+      >
         {!name || editingName ? (
           <div className="space-y-2">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -381,6 +425,7 @@ export default function TripPageClient({
               </label>
               <div className="flex flex-1 gap-2">
                 <input
+                  ref={nameInputRef}
                   id="trip-name-input"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
@@ -612,13 +657,16 @@ export default function TripPageClient({
                                         {item.name}
                                       </span>
                                       <span className="block text-[11px] text-[var(--text-secondary)]">
-                                        {assignments.length === 0
-                                          ? summary.effectiveSlots > 1
-                                            ? `0/${summary.effectiveSlots} spots · ${formatMoney(summary.perSlotPrice, billCurrency)} ea`
-                                            : "Tap to claim"
-                                          : summary.effectiveSlots > 1
-                                            ? `${namesLabel} (${summary.claimedCount}/${summary.effectiveSlots} · ${formatMoney(summary.perSlotPrice, billCurrency)} ea)`
-                                            : `${namesLabel} · tap to split`}
+                                        {formatItemClaimSubtitle(
+                                          summary,
+                                          namesLabel,
+                                          formatMoney(
+                                            summary.perSlotPrice,
+                                            billCurrency,
+                                          ),
+                                          paid,
+                                          "Tap to claim",
+                                        )}
                                       </span>
                                     </span>
                                   </button>
