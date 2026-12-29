@@ -33,7 +33,7 @@ env:
 
 jobs:
   build-and-upload:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     defaults:
       run:
@@ -49,22 +49,28 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          # Prefer the newest installed Xcode 26.x; App Store uploads require
-          # the iOS 26 SDK and the runner image ships several side by side.
-          for candidate in $(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -Vr) /Applications/Xcode.app; do
-            if [ -d "$candidate" ]; then
-              sudo xcode-select -s "$candidate"
-              break
-            fi
+          # Prefer the newest GA Xcode 27+ (skip beta / Release_Candidate symlinks
+          # such as Xcode_27.3.app -> Xcode_27.3_Release_Candidate.app).
+          SELECTED_XCODE=""
+          for candidate in $(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -Vr) /Applications/Xcode.app; do
+            [ -d "$candidate" ] || continue
+            RESOLVED="$(cd "$candidate" 2>/dev/null && pwd -P || true)"
+            case "$RESOLVED" in
+              *[Bb]eta*|*[Rr]elease_[Cc]andidate*|*RC*) continue ;;
+            esac
+            SELECTED_XCODE="$RESOLVED"
+            break
           done
+          if [ -n "$SELECTED_XCODE" ]; then
+            echo "Selecting stable Xcode: ${SELECTED_XCODE}"
+            sudo xcode-select -s "$SELECTED_XCODE"
+          fi
 
           xcodebuild -version
           IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
           echo "iOS SDK: ${IOS_SDK_VERSION}"
-          # Numeric compare, not a 26.* glob: the glob would reject iOS 27+
-          # and fail every upload with an error claiming "26 or later".
-          if [[ "${IOS_SDK_VERSION%%.*}" -lt 26 ]]; then
-            echo "::error::App Store uploads require the iOS 26 SDK or later. Found iOS SDK ${IOS_SDK_VERSION}."
+          if [[ "${IOS_SDK_VERSION%%.*}" -lt 27 ]]; then
+            echo "::error::App Store uploads require the iOS 27 SDK or later. Found iOS SDK ${IOS_SDK_VERSION}."
             exit 1
           fi
 
