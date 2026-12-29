@@ -3,6 +3,7 @@ import {
   computeLazyPersonPreview,
   isLazyItemPaid,
   isLazyItemSelectionLocked,
+  itemSlotSummary,
   lazyAssignmentsEqual,
   lazyBillPaidTotal,
   lazyBillRemainingCurrency,
@@ -235,5 +236,42 @@ describe("lazyBillPaidTotal and computeLazyPersonPreview", () => {
     });
     expect(preview?.total).toBe(0);
     expect(preview?.subtotal).toBe(0);
+  });
+});
+
+describe("itemSlotSummary and tax-included lazy previews", () => {
+  it("computes effective slots as max(split_ways, claimed) for Ubers", () => {
+    const summary = itemSlotSummary(
+      {
+        price: 45,
+        split_ways: 3,
+        assignments: [{ person_name: "Alex", percentage: 33.333333 }],
+      },
+      "USD",
+    );
+    expect(summary.effectiveSlots).toBe(3);
+    expect(summary.claimedCount).toBe(1);
+    expect(summary.openSlots).toBe(2);
+    expect(summary.perSlotPrice).toBe(15);
+    expect(summary.isFullyClaimed).toBe(false);
+  });
+
+  it("does not double-tax receipts marked tax_included", () => {
+    const swissBill = {
+      currency_code: "CHF",
+      subtotal: 100,
+      tax: 8.1,
+      tax_included: true,
+      service_charge: 5,
+      tip_amount: 0,
+      items: [{ id: 1, name: "Fondue", price: 100, assignments: [] }],
+      person_shares: [],
+    };
+    const preview = computeLazyPersonPreview(swissBill, "Alex", {
+      1: { assignments: [{ person_name: "Alex", percentage: 100 }] },
+    });
+    expect(preview?.subtotal).toBe(100);
+    expect(preview?.tax_share).toBe(5);
+    expect(preview?.total).toBe(105);
   });
 });

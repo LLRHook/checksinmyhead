@@ -52,8 +52,8 @@ export default function ReceiptDemo() {
   const myTotal = roundCents(mySubtotal + myTax + myTip);
 
   return (
-    <div className="rounded-3xl border border-[var(--border-light)] bg-[var(--card-bg-light)] p-5 shadow-sm dark:border-[var(--border-dark)] dark:bg-[var(--card-bg-dark)] sm:p-6">
-      <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--border-light)] dark:border-[var(--border-dark)]">
+    <div className="pixel-card rounded-xl p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-2 pb-4 border-b-[1.5px] border-dashed border-[var(--border-light)] dark:border-[var(--border-dark)]">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">
             Try it live

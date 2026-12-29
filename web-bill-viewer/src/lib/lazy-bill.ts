@@ -1,4 +1,5 @@
-import type { Bill, ItemAssignment, PersonShare } from "./api";
+import type { Bill, BillItem, ItemAssignment, PersonShare } from "./api";
+import { roundCurrency } from "./currency";
 
 type LazyBillBalance = {
   total: number;
@@ -8,10 +9,6 @@ type LazyBillBalance = {
   display_currency?: string;
   currency_code?: string;
 };
-
-function roundMoney(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
 
 function billDisplayRate(bill: LazyBillBalance): number {
   const exchangeRate = bill.exchange_rate;
@@ -28,6 +25,38 @@ export type LazyAssignmentDraft = {
   assignments: ItemAssignment[];
   expectedUpdatedAt?: string;
 };
+
+export interface ItemSlotSummary {
+  effectiveSlots: number;
+  claimedCount: number;
+  openSlots: number;
+  perSlotPrice: number;
+  claimedPct: number;
+  isFullyClaimed: boolean;
+}
+
+/**
+ * Mirrors backend ToggleSlotClaim: effective slots = max(split_ways, claimers).
+ */
+export function itemSlotSummary(
+  item: Pick<BillItem, "price" | "split_ways" | "assignments">,
+  currency = "USD",
+): ItemSlotSummary {
+  const assignments = (item.assignments ?? []).filter((a) => a.percentage > 0);
+  const claimedCount = assignments.length;
+  const splitWays = Math.max(1, item.split_ways ?? 1);
+  const effectiveSlots = Math.max(splitWays, claimedCount);
+  const claimedPct = assignments.reduce((sum, a) => sum + a.percentage, 0);
+  const openSlots = Math.max(0, effectiveSlots - claimedCount);
+  return {
+    effectiveSlots,
+    claimedCount,
+    openSlots,
+    perSlotPrice: roundCurrency(item.price / effectiveSlots, currency),
+    claimedPct,
+    isFullyClaimed: claimedPct >= 99.99,
+  };
+}
 
 export function updateLazyAssignmentDraft(
   drafts: Record<number, LazyAssignmentDraft> | null,
@@ -48,24 +77,33 @@ export function updateLazyAssignmentDraft(
 }
 
 export function lazyBillPaidTotal(bill: LazyBillBalance): number {
+  const currency = lazyBillRemainingCurrency(bill);
   const paidTotal = bill.person_shares
     .filter((share) => share.paid)
     .reduce((sum, share) => sum + share.total, 0);
-  return roundMoney(paidTotal * billDisplayRate(bill));
+  return roundCurrency(paidTotal * billDisplayRate(bill), currency);
 }
 
 export function lazyBillRemainingTotal(bill: LazyBillBalance): number {
+  const currency = lazyBillRemainingCurrency(bill);
   const paidTotal = bill.person_shares
     .filter((share) => share.paid)
     .reduce((sum, share) => sum + share.total, 0);
   const remaining = Math.max(0, bill.total - paidTotal);
-  return roundMoney(remaining * billDisplayRate(bill));
+  return roundCurrency(remaining * billDisplayRate(bill), currency);
 }
 
 export function computeLazyPersonPreview(
   bill: Pick<
     Bill,
-    "items" | "person_shares" | "subtotal" | "tax" | "tip_amount"
+    | "items"
+    | "person_shares"
+    | "subtotal"
+    | "tax"
+    | "tax_included"
+    | "service_charge"
+    | "tip_amount"
+    | "currency_code"
   >,
   personName: string,
   draftAssignments: Record<number, LazyAssignmentDraft> | null,
@@ -82,6 +120,7 @@ export function computeLazyPersonPreview(
   const trimmedName = personName.trim();
   if (!trimmedName) return null;
   const key = trimmedName.toLowerCase();
+  const currency = bill.currency_code ?? "USD";
 
   const currentShare = bill.person_shares.find(
     (share) => share.person_name.trim().toLowerCase() === key,
@@ -102,7 +141,7 @@ export function computeLazyPersonPreview(
     );
     return sum + (mine ? (item.price * mine.percentage) / 100 : 0);
   }, 0);
-  const subtotal = roundMoney(rawSubtotal);
+  const subtotal = roundCurrency(rawSubtotal, currency);
   if (subtotal <= 0) {
     return {
       id: currentShare?.id ?? 0,
@@ -118,8 +157,10 @@ export function computeLazyPersonPreview(
   const itemsSum = bill.items.reduce((sum, item) => sum + item.price, 0);
   const proportionBase = bill.subtotal > 0 ? bill.subtotal : itemsSum;
   const proportion = proportionBase > 0 ? rawSubtotal / proportionBase : 0;
-  const taxShare = roundMoney(bill.tax * proportion);
-  const tipShare = roundMoney(bill.tip_amount * proportion);
+  const effectiveTaxAndFees =
+    (bill.service_charge ?? 0) + (bill.tax_included ? 0 : bill.tax);
+  const taxShare = roundCurrency(effectiveTaxAndFees * proportion, currency);
+  const tipShare = roundCurrency(bill.tip_amount * proportion, currency);
 
   return {
     id: currentShare?.id ?? 0,
@@ -127,7 +168,7 @@ export function computeLazyPersonPreview(
     subtotal,
     tax_share: taxShare,
     tip_share: tipShare,
-    total: roundMoney(subtotal + taxShare + tipShare),
+    total: roundCurrency(subtotal + taxShare + tipShare, currency),
     paid: currentShare?.paid ?? false,
   };
 }

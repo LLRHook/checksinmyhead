@@ -73,5 +73,13 @@ describe("bill currency display", () => {
     });
 
     expect(formatOriginalMoney(jpyBill.total, jpyBill)).toBe("JPY\u00a01,000");
+    expect(formatMoney(3200, "JPY")).toBe(
+      new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: "JPY",
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(3200),
+    );
   });
 });

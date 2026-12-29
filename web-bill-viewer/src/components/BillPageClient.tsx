@@ -9,7 +9,7 @@ import DesktopLayout from "@/components/DesktopLayout";
 import LazyBillBoard from "@/components/LazyBillBoard";
 import PaymentDetails from "@/components/PaymentDetails";
 import PersonShare from "@/components/PersonShare";
-import { type Bill, getBill } from "@/lib/api";
+import { type Bill, deleteBill, getBill } from "@/lib/api";
 import { lazyBillRemainingTotal } from "@/lib/lazy-bill";
 
 interface BillPageClientProps {
@@ -28,6 +28,8 @@ const RETRY_DELAYS = [5000, 10000, 15000];
 export default function BillPageClient({ id, token }: BillPageClientProps) {
   const [state, setState] = useState<LoadingState>({ status: "loading" });
   const [progress, setProgress] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   const fetchBill = useCallback(async () => {
     setState({ status: "loading" });
@@ -237,10 +239,25 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
           <button
             type="button"
             onClick={fetchBill}
-            className="px-6 py-3 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] text-white font-semibold rounded-xl hover:opacity-90 transition-opacity"
+            className="pixel-btn px-6 py-3 bg-[var(--primary)] text-white font-bold rounded-lg cursor-pointer"
           >
             Try Again
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (deleted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--light-bg)] dark:bg-[var(--dark-bg)]">
+        <div className="pixel-card rounded-xl p-10 text-center max-w-md">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+            Deleted
+          </p>
+          <h1 className="mt-2 text-xl font-bold text-[var(--accent)] dark:text-white">
+            This shared bill has been removed.
+          </h1>
         </div>
       </div>
     );
@@ -358,6 +375,39 @@ export default function BillPageClient({ id, token }: BillPageClientProps) {
       </div>
 
       <BillBreakdown bill={bill} />
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-secondary)]">
+        <span>Auto-deletes 60 days after last activity</span>
+        {!confirmDelete ? (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className="font-medium hover:text-red-600 cursor-pointer"
+          >
+            Delete shared bill
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                await deleteBill(bill.id, token);
+                setDeleted(true);
+              }}
+              className="font-bold text-red-600 hover:underline cursor-pointer"
+            >
+              Confirm delete
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(false)}
+              className="hover:underline cursor-pointer"
+            >
+              Cancel
+            </button>
+          </span>
+        )}
+      </div>
     </DesktopLayout>
   );
 }

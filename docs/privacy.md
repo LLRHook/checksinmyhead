@@ -21,7 +21,7 @@ Information is processed by the providers needed for the feature you use: Anthro
 
 ## Storage, retention, and choices
 
-Shared bills and tabs remain in the online database until removed by service operators. There is no in-app control to delete a bill or tab, and share tokens do not currently expire automatically. Local app data can be removed by clearing app data or uninstalling; browser data can be cleared in browser settings. Removing local data does not remove a copy already shared online.
+Shared bills and tabs automatically expire and are deleted 60 days after their last activity. Anyone with the share link can also delete a bill or trip immediately from the page footer. Local app data can be removed by clearing app data or uninstalling; browser data can be cleared in browser settings. Removing local data does not remove a copy already shared online until deleted or expired.
 
 To ask about or request removal of shared information, email [checkmateapp@duck.com](mailto:checkmateapp@duck.com) and include the relevant bill or tab link. Because there are no accounts, we may need enough information to verify control of the content before acting. Copies in backups or provider logs may persist according to the relevant provider's retention practices.
 
