@@ -338,14 +338,20 @@ class _ReceiptReviewSheetState extends State<ReceiptReviewSheet> {
                     ),
                   const SizedBox(height: 10),
                   _buildSummaryField('Tax', _taxController, colorScheme, brightness),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: const Text('Tax already included in item prices'),
-                    subtitle: const Text('VAT / MwSt / IGV / 内税 — avoids double-taxing'),
-                    value: _taxIncluded,
-                    onChanged: (value) => setState(() => _taxIncluded = value),
-                  ),
+                  if (_taxIncluded ||
+                      (double.tryParse(_taxController.text.trim()) ?? 0) > 0 ||
+                      (widget.receipt.currencyCode ?? 'USD').toUpperCase() !=
+                          'USD')
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('Tax already included in item prices'),
+                      subtitle: const Text(
+                        'Avoids adding VAT or sales tax twice',
+                      ),
+                      value: _taxIncluded,
+                      onChanged: (value) => setState(() => _taxIncluded = value),
+                    ),
                   const SizedBox(height: 6),
                   _buildSummaryField(
                     'Service',

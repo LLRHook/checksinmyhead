@@ -1028,7 +1028,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                               const Center(
                                 child: Text(
-                                  'Version 2.2.2',
+                                  'Version 2.2.3',
                                   style: TextStyle(
                                     color: Colors.white60,
                                     fontSize: 14,

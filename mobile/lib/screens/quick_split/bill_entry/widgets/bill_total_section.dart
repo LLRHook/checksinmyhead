@@ -50,6 +50,10 @@ class BillTotalSection extends StatelessWidget {
         settlementCurrency != null &&
         settlementCurrency!.toUpperCase() !=
             billData.currencyCode.toUpperCase();
+    final showTaxIncludedToggle =
+        billData.taxIncluded ||
+        billData.tax > 0 ||
+        billData.currencyCode.toUpperCase() != 'USD';
 
     return SectionCard(
       title: 'Bill Total',
@@ -85,14 +89,16 @@ class BillTotalSection extends StatelessWidget {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
 
-        const SizedBox(height: 8),
+        if (showTaxIncludedToggle) ...[
+          const SizedBox(height: 8),
 
-        // Tax-included toggle prevents double-taxing VAT/MwSt/IGV receipts
-        FilterChip(
-          label: const Text('Tax already included in subtotal'),
-          selected: billData.taxIncluded,
-          onSelected: billData.setTaxIncluded,
-        ),
+          // Tax-included toggle surfaces as an override for taxed or non-USD receipts
+          FilterChip(
+            label: const Text('Tax already included in subtotal'),
+            selected: billData.taxIncluded,
+            onSelected: billData.setTaxIncluded,
+          ),
+        ],
 
         if (billData.serviceCharge > 0 || billData.taxIncluded) ...[
           const SizedBox(height: 12),

@@ -382,17 +382,24 @@ func parseResponseText(text string) (*ParsedReceipt, error) {
 }
 
 // normalizeParsedReceipt prevents double-taxing receipts whose printed item
-// prices already include VAT/MwSt/IGV/内税 even if the model missed tax_included.
+// prices or subtotal already include VAT/MwSt/IGV/内税 even if the model missed tax_included.
 func normalizeParsedReceipt(r *ParsedReceipt) {
-	if r == nil || r.Total == nil || len(r.Items) == 0 {
+	if r == nil || r.Total == nil {
 		return
 	}
 	if r.Tax == nil || *r.Tax <= 0 {
 		return
 	}
-	var itemsSum float64
-	for _, item := range r.Items {
-		itemsSum += item.Price
+	var baseSum float64
+	if len(r.Items) > 0 {
+		for _, item := range r.Items {
+			baseSum += item.Price
+		}
+	} else if r.Subtotal != nil && *r.Subtotal > 0 {
+		baseSum = *r.Subtotal
+	}
+	if baseSum <= 0 {
+		return
 	}
 	var extra float64
 	if r.ServiceCharge != nil {
@@ -401,7 +408,7 @@ func normalizeParsedReceipt(r *ParsedReceipt) {
 	if r.Tip != nil {
 		extra += *r.Tip
 	}
-	if math.Abs((itemsSum+extra)-*r.Total) <= 0.05 && (itemsSum+extra+*r.Tax) > *r.Total+0.05 {
+	if math.Abs((baseSum+extra)-*r.Total) <= 0.05 && (baseSum+extra+*r.Tax) > *r.Total+0.05 {
 		r.TaxIncluded = true
 	}
 }
