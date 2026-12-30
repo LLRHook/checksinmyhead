@@ -20,6 +20,7 @@ import 'package:checks_frontend/screens/quick_split/bill_entry/components/input_
 import 'package:checks_frontend/screens/quick_split/bill_entry/components/section_card.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/models/bill_data.dart';
 import 'package:checks_frontend/screens/quick_split/bill_entry/utils/currency_formatter.dart';
+import 'package:checks_frontend/widgets/split_ways_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -670,14 +671,19 @@ class _ItemsSectionState extends State<ItemsSection>
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // ÷N spot count chip (cycles 1 -> 2 -> 3 -> 4 -> 1)
+                        // Split count chip (1..6 presets or custom up to 50)
                         InkWell(
                           borderRadius: BorderRadius.circular(6),
-                          onTap: () {
+                          onTap: () async {
                             HapticFeedback.selectionClick();
-                            final next =
-                                item.splitWays >= 4 ? 1 : item.splitWays + 1;
-                            billData.setItemSplitWays(originalIndex, next);
+                            final chosen = await showSplitWaysSheet(
+                              context,
+                              currentWays: item.splitWays,
+                              itemName: item.name,
+                            );
+                            if (chosen != null) {
+                              billData.setItemSplitWays(originalIndex, chosen);
+                            }
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -702,7 +708,7 @@ class _ItemsSectionState extends State<ItemsSection>
                               ),
                             ),
                             child: Text(
-                              item.splitWays > 1 ? '÷${item.splitWays}' : '÷1',
+                              formatSplitWaysBadge(item.splitWays),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,

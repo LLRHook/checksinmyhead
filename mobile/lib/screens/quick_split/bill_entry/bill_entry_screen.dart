@@ -27,6 +27,7 @@ import 'package:provider/provider.dart';
 import 'package:checks_frontend/models/person.dart';
 import 'package:checks_frontend/models/bill_item.dart';
 import 'package:checks_frontend/models/tab.dart';
+import 'package:checks_frontend/widgets/split_ways_picker.dart';
 
 // Models
 import 'models/bill_data.dart';
@@ -526,19 +527,17 @@ class _BillEntryScreenState extends State<BillEntryScreen> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              'Split into spots:',
+                              'Split how many ways:',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            for (final n in [1, 2, 3, 4])
-                              ChoiceChip(
-                                label: Text(n == 1 ? '1' : '÷$n'),
-                                selected: billData.flatSplitWays == n,
-                                onSelected: (_) => billData.setFlatSplitWays(n),
-                              ),
+                            SplitWaysChipRow(
+                              value: billData.flatSplitWays,
+                              onChanged: billData.setFlatSplitWays,
+                            ),
                             FilterChip(
                               label: const Text('No tip (0%)'),
                               selected:

@@ -1,27 +1,23 @@
 # App Review Notes
 
-## What is new in 1.4.1
+## Overview
 
-Billington 1.4.1 contains two visible product changes:
+Billington lets people split dinner receipts and multi-payer group trips quickly without requiring accounts. Only the person creating the bill or trip needs the iOS app; friends can open the shared link in any web browser and tap what they had.
 
-1. Open an active shared tab link, choose **Join this trip**, enter a display name, and open any receipt. Guests can select an unclaimed item or split it with other people. The updated assignments and shares persist after refresh. Finalize the tab in the app to confirm the same link becomes read-only and no longer offers Join.
-2. When entering a receipt in the app, select its original currency. For a non-USD currency the app shows the latest available daily conversion to USD before continuing. The receipt keeps its original amounts and rate audit details; shared tab totals, balances, and settlements use the frozen USD value.
+## What is new in 2.2.x
 
-If the daily reference rate cannot be retrieved, Billington explicitly asks the user to retry or use USD and does not save an unverified conversion.
-
-## Previous 1.4.0 reviewer context
-
-Billington 1.4.0 adds a visible, user-facing Lazy Mode workflow for receipt-based bill splitting. It is available directly from the main screen under “I'm Lazy”; there are no reviewer-only switches, hidden menus, or environment-specific features.
-
-The creator scans or enters a receipt, selects their own items in the app, and shares the remaining bill. Friends use the linked web bill to select or split items, review the tax and tip calculation, choose a listed payment method, and mark their share as paid.
+1. **Lazy-first Split a Bill**: Tap **Split a Bill** on the home screen to scan or enter a receipt right away with no upfront participant list. Share the generated link so friends claim items or split shared dishes and Ubers.
+2. **Classic offline mode**: Tap **I'll split it myself** under Split a Bill to assign people and items directly on the phone (works offline and supports birthday/treat splitting).
+3. **Custom split counts (up to 50 ways)**: Tap any item's **Split** chip (or the flat split row for Ubers/group expenses) to pick `Just me`, `2 ways` to `6 ways`, or **Custom** to enter any number up to 50.
+4. **Multi-payer Trips & international receipts**: Create a trip with a locked settlement currency, add receipts or quick expenses from any payer, handle 160+ ISO currencies with exact card-charge overrides, and auto-detect tax-included receipts (VAT/MwSt/IGV/内税) so tax is never added twice.
+5. **Offline receipt photo queue**: Receipt photos taken offline are stored locally, parsed once back online, and deleted from the device right after parsing.
 
 ## Review walkthrough
 
-1. Open the app and choose “I'm Lazy” from the main screen.
-2. Scan a receipt or enter a bill manually.
-3. On the summary screen, select the items the creator had and tap “Create Link”.
-4. Open the generated link in a browser or on a second device.
-5. Tap “What was yours?”, enter a display name, select items, and optionally split an item.
-6. Review the personal subtotal, tax, tip, and total. Use the Venmo button or the displayed external payment details, then tap “Mark as paid”.
+1. Open the app and tap **Split a Bill** on the home screen.
+2. Scan a receipt or enter items manually (for example, tap an item's **Split** chip to split 3 ways or enter a custom count like 10).
+3. On the summary screen, optionally select what you had, add a bill title, and tap **Create Link**.
+4. Open the generated link in a browser or on a second device, enter a display name, tap items, review tax/tip totals, copy or open an external payment handle (Venmo, Zelle, etc.), and tap **Mark my share paid**.
+5. To test Trips, go back to the home screen, tap **Trips**, create a trip with a currency, add an expense, and inspect the Fewer payments / By receipt settlement toggle.
 
-Receipt scanning requires camera or photo-library permission. The app does not process payments; it only displays the creator's payment details and records the user's self-reported paid state.
+Receipt scanning requires camera or photo library permission. Billington does not process payments; it only displays the payer's external payment handle and records self-reported paid status.
