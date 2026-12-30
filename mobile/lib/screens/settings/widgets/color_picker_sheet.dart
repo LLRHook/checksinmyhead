@@ -335,7 +335,7 @@ class _ColorPickerSheetState extends State<ColorPickerSheet>
                 },
                 style: FilledButton.styleFrom(
                   backgroundColor: colorScheme.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: colorScheme.onPrimary,
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

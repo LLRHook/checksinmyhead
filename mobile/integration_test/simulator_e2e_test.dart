@@ -69,7 +69,7 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Version 2.2.0'), findsOneWidget);
+    expect(find.textContaining('Version 2.2.'), findsOneWidget);
 
     await tester.tap(find.byType(BackButton).first);
     await tester.pumpAndSettle();

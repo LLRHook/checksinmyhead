@@ -16,6 +16,7 @@
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import 'package:checks_frontend/config/dialogUtils/dialog_utils.dart';
+import 'package:checks_frontend/widgets/billington_pixel_card.dart';
 import 'package:flutter/material.dart';
 
 /// A widget that displays a payment method with edit and delete options
@@ -72,13 +73,24 @@ class PaymentMethodItem extends StatelessWidget {
         onDelete();
       },
       child: ListTile(
-        title: Text(methodName, style: const TextStyle(color: Colors.white)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        title: Text(
+          methodName,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         subtitle: Text(
           identifier,
-          style: TextStyle(color: Colors.white.withValues(alpha: .7)),
+          style: TextStyle(color: BillingtonPalette.mutedInk(context)),
         ),
         trailing: IconButton(
-          icon: const Icon(Icons.more_horiz, color: Colors.white70, size: 20),
+          icon: Icon(
+            Icons.more_horiz,
+            color: BillingtonPalette.mutedInk(context),
+            size: 20,
+          ),
           onPressed: () {
             _showOptions(context);
           },
