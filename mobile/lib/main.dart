@@ -15,44 +15,49 @@
 //     You should have received a copy of the GNU General Public License
 //     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'package:checks_frontend/screens/tabs/tabs_screen.dart';
 import 'package:flutter/material.dart';
-import 'screens/splash_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'config/theme.dart';
 import 'screens/landing_screen.dart';
 import 'screens/lazy_bill_claim_screen.dart';
-import 'screens/settings/settings_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
-import 'package:checks_frontend/screens/tabs/tabs_screen.dart';
 import 'screens/settings/services/preferences_service.dart';
-import 'config/theme.dart';
+import 'screens/settings/settings_screen.dart';
+import 'screens/update_required_screen.dart';
 import 'services/invite_link_service.dart';
 import 'services/version_policy_service.dart';
-
-// Purpose: Entry point for the Billington bill-splitting application.
-// This file initializes the app and sets up the global theme and navigation routes.
-//
-// Features:
-// - Configures app-wide theming with light/dark mode support
-// - Sets up navigation routes to key screens
-// - Initializes Flutter binding
-// - Loads saved accent color preference on startup
 
 /// App entry point
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load saved accent color before running the app
+  // Load saved accent color and first-launch flag before showing the first frame
   final prefsService = PreferencesService();
   final savedColor = await prefsService.getAccentColor();
   if (savedColor != null) {
     AppTheme.setPrimaryColor(Color(savedColor));
   }
 
-  final updatePolicyFuture = VersionPolicyService().check();
+  final prefs = await SharedPreferences.getInstance();
+  final isFirstLaunch = prefs.getBool('is_first_launch') ?? true;
+
   await InviteLinkService().initialize();
 
-  runApp(MyApp(versionPolicyFuture: updatePolicyFuture));
+  runApp(MyApp(isFirstLaunch: isFirstLaunch));
   InviteLinkService.pendingShareLink.addListener(_routePendingShareLink);
   WidgetsBinding.instance.addPostFrameCallback((_) => _routePendingShareLink());
+
+  // Check minimum version policy in the background without blocking startup
+  VersionPolicyService().check().then((policy) {
+    if (!policy.updateRequired) return;
+    _rootNavigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => UpdateRequiredScreen(storeUrl: policy.storeUrl),
+      ),
+      (_) => false,
+    );
+  });
 }
 
 bool _isRoutingShareLink = false;
@@ -106,9 +111,9 @@ Future<void> _routePendingShareLink() async {
 
 /// Root application widget that configures global app settings
 class MyApp extends StatelessWidget {
-  final Future<VersionPolicyDecision> versionPolicyFuture;
+  final bool isFirstLaunch;
 
-  const MyApp({super.key, required this.versionPolicyFuture});
+  const MyApp({super.key, required this.isFirstLaunch});
 
   @override
   Widget build(BuildContext context) {
@@ -118,18 +123,14 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           navigatorKey: _rootNavigatorKey,
           title: 'Billington',
-          // Theme configuration
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: ThemeMode.system, // Follow system light/dark preference
+          themeMode: ThemeMode.system,
           debugShowCheckedModeBanner: false,
-          // Initial screen is always the splash screen
-          home: SplashScreen(
-            versionPolicyFuture: versionPolicyFuture,
-            onStartupReady: _markAppReadyForShareLinks,
-          ),
-
-          // Named routes for navigation throughout the app
+          home:
+              isFirstLaunch
+                  ? const OnboardingScreen()
+                  : LandingScreen(onStartupReady: _markAppReadyForShareLinks),
           routes: {
             '/landing':
                 (context) =>
