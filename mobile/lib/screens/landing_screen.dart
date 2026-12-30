@@ -303,7 +303,7 @@ class _LandingScreenState extends State<LandingScreen>
                             onPressed: _showQuickSplitSheet,
                             icon: const Icon(Icons.group_add_outlined, size: 18),
                             label: const Text(
-                              'Assign People First',
+                              'I\'ll split it myself',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,

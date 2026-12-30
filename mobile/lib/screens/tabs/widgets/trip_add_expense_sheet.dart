@@ -717,6 +717,7 @@ class _TripAddExpenseSheetState extends State<TripAddExpenseSheet> {
                         Expanded(
                           child: TextField(
                             controller: _taxController,
+                            onChanged: (_) => setState(() {}),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -741,13 +742,19 @@ class _TripAddExpenseSheetState extends State<TripAddExpenseSheet> {
                         ),
                       ],
                     ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: const Text('Tax already included (VAT / MwSt / IGV)'),
-                      value: _taxIncluded,
-                      onChanged: (v) => setState(() => _taxIncluded = v),
-                    ),
+                    if (_taxIncluded ||
+                        (double.tryParse(_taxController.text.trim()) ?? 0) >
+                            0 ||
+                        _currency.toUpperCase() != 'USD')
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text(
+                          'Tax already included in item prices',
+                        ),
+                        value: _taxIncluded,
+                        onChanged: (v) => setState(() => _taxIncluded = v),
+                      ),
                     TextField(
                       controller: _serviceChargeController,
                       keyboardType: const TextInputType.numberWithOptions(

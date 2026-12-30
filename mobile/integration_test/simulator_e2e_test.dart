@@ -62,7 +62,7 @@ void main() {
     }
 
     await _pumpUntilFound(tester, find.text('Split a Bill'));
-    expect(find.text('Assign People First'), findsOneWidget);
+    expect(find.text('I\'ll split it myself'), findsOneWidget);
     expect(find.text('Trips'), findsOneWidget);
 
     // Open Settings and verify Version 2.2.0

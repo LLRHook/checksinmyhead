@@ -353,4 +353,19 @@ func TestNormalizeParsedReceipt_DetectsTaxIncludedReceipts(t *testing.T) {
 	if us.TaxIncluded {
 		t.Fatal("expected US tax-added receipt to stay TaxIncluded=false")
 	}
+
+	// Summary-only receipt (no items) where subtotal == total and tax > 0.
+	summarySub := 50.0
+	summaryTax := 9.0
+	summaryTotal := 50.0
+	summary := &ParsedReceipt{
+		Subtotal:    &summarySub,
+		Tax:         &summaryTax,
+		Total:       &summaryTotal,
+		TaxIncluded: false,
+	}
+	normalizeParsedReceipt(summary)
+	if !summary.TaxIncluded {
+		t.Fatal("expected summary-only receipt whose subtotal already equals total to set TaxIncluded=true")
+	}
 }
