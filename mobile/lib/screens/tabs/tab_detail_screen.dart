@@ -27,6 +27,7 @@ import 'package:checks_frontend/services/api_service.dart';
 import 'package:checks_frontend/services/offline_receipt_queue.dart';
 import 'package:checks_frontend/widgets/billington_pixel_card.dart';
 import 'package:checks_frontend/widgets/offline_queue_banner.dart';
+import 'package:checks_frontend/widgets/split_ways_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1222,14 +1223,23 @@ class _TabDetailScreenState extends State<TabDetailScreen> {
               onTap:
                   _isMutating
                       ? null
-                      : () => _toggleItemClaim(
-                        bill,
-                        item,
-                        splitWays: splitWays >= 4 ? 1 : splitWays + 1,
-                        setSplitOnly: true,
-                      ),
+                      : () async {
+                        final chosen = await showSplitWaysSheet(
+                          context,
+                          currentWays: effectiveSlots,
+                          itemName: itemName,
+                        );
+                        if (chosen != null && mounted) {
+                          await _toggleItemClaim(
+                            bill,
+                            item,
+                            splitWays: chosen,
+                            setSplitOnly: true,
+                          );
+                        }
+                      },
               child: PixelBadge(
-                label: '÷$effectiveSlots',
+                label: formatSplitWaysBadge(effectiveSlots),
                 monospace: true,
               ),
             ),

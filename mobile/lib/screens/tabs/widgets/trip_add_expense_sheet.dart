@@ -23,6 +23,7 @@ import 'package:checks_frontend/services/offline_receipt_queue.dart';
 import 'package:checks_frontend/services/receipt_api_service.dart';
 import 'package:checks_frontend/services/receipt_parser.dart';
 import 'package:checks_frontend/widgets/billington_pixel_card.dart';
+import 'package:checks_frontend/widgets/split_ways_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -567,7 +568,7 @@ class _TripAddExpenseSheetState extends State<TripAddExpenseSheet> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Split into spots (Uber / shared flat cost)',
+                      'Split how many ways?',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -575,16 +576,10 @@ class _TripAddExpenseSheetState extends State<TripAddExpenseSheet> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final n in [1, 2, 3, 4])
-                          ChoiceChip(
-                            label: Text(n == 1 ? '1' : '÷$n'),
-                            selected: _splitWays == n,
-                            onSelected: (_) => setState(() => _splitWays = n),
-                          ),
-                      ],
+                    SplitWaysChipRow(
+                      value: _splitWays,
+                      onChanged: (n) => setState(() => _splitWays = n),
+                      itemName: _nameController.text.trim(),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -674,16 +669,20 @@ class _TripAddExpenseSheetState extends State<TripAddExpenseSheet> {
                             ),
                             const SizedBox(width: 4),
                             InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _items[i].splitWays =
-                                      _items[i].splitWays >= 4
-                                          ? 1
-                                          : _items[i].splitWays + 1;
-                                });
+                              onTap: () async {
+                                final chosen = await showSplitWaysSheet(
+                                  context,
+                                  currentWays: _items[i].splitWays,
+                                  itemName: _items[i].nameController.text.trim(),
+                                );
+                                if (chosen != null) {
+                                  setState(() => _items[i].splitWays = chosen);
+                                }
                               },
                               child: PixelBadge(
-                                label: '÷${_items[i].splitWays}',
+                                label: formatSplitWaysBadge(
+                                  _items[i].splitWays,
+                                ),
                                 monospace: true,
                               ),
                             ),

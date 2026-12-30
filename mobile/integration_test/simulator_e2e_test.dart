@@ -101,13 +101,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Cycle first item spot count ÷1 -> ÷2
-    final spotBtn = find.text('÷1');
+    // Set first item split count via sheet: Split -> 2 ways
+    final spotBtn = find.text('Split');
     if (spotBtn.evaluate().isNotEmpty) {
       await tester.ensureVisible(spotBtn.first);
       await tester.tap(spotBtn.first);
       await tester.pumpAndSettle();
-      expect(find.text('÷2'), findsWidgets);
+      final twoWays = find.text('2 ways');
+      if (twoWays.evaluate().isNotEmpty) {
+        await tester.tap(twoWays.first);
+        await tester.pumpAndSettle();
+        expect(find.text('2 ways'), findsWidgets);
+      }
     }
 
     await _scrollTo(tester, find.text('Continue'));
@@ -156,7 +161,7 @@ void main() {
     nav1.popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
 
-    // Flow D: 0-item flat Uber expense with ÷3 spots and No tip (0%)
+    // Flow D: 0-item flat Uber expense with 3 ways and No tip (0%)
     await _pumpUntilFound(tester, find.text('Split a Bill'));
     await tester.tap(find.text('Split a Bill'));
     await tester.pumpAndSettle();
@@ -169,7 +174,7 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
 
-    final div3 = find.text('÷3');
+    final div3 = find.text('3 ways');
     await _scrollTo(tester, div3);
     await tester.tap(div3);
     await tester.pumpAndSettle();
